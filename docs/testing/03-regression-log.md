@@ -16640,3 +16640,16 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - E2E mới (describe "…(R-1346)" trong `medical-record-consent-services.spec.ts`): (1) dịch vụ ngoài bộ hiện chưa tick kèm ghi chú → tick, lưu → phiếu vào bộ, mọi lựa chọn `inSet`, tải lại hết ghi chú → bỏ tick, lưu → phiếu vẫn ở bộ; (2) bộ thứ hai: PUT dịch vụ của phiếu 2 → phiếu 2 vào bộ đó, bộ đầu không đổi; dòng của bệnh nhân khác → 403/0041, không đổi gì. Fixture `clickAddSheet` chỉ tick hàng của bộ.
 - Chạy (sau khi rebase lên develop có R-1342/R-1343; build production `vite preview` :8112, BE host :5000 + PostgreSQL thật): `medical-record-consent-services` + `medical-record-set` + `medical-record-index` + `medical-record-surgical-checklists` + `patient-medical-record`, 2 worker: 50 passed, 12 failed; chạy lại 12 test đó 1 worker: 10 xanh, còn "picking the day…" (đỏ có sẵn từ R-1331/R-1324, chứng minh trên HEAD 800309fb) và "a long name under a signature…" — chạy riêng xanh (flake theo tải/thứ tự). tsc sạch.
 - Mức retest: 2 (F-30 bệnh án — mẫu 5 + bộ hồ sơ).
+
+## R-1347 — Mẫu 2: mỗi mục bớt 1–2 dòng chấm; bỏ R-1343 (2026-11-30, mức 2: Bệnh án — mẫu 2 màn hình và bản in)
+- Yêu cầu BA: "revert lại phần code bỏ các khoảng trống đi, rồi ở mẫu 2 mỗi mục bạn cho ít dòng trống chấm lại, giảm tải mỗi mục cỡ 1 2 dòng".
+- Revert R-1343 (commit riêng): bản in giữ mọi dòng chấm như trước, bỏ `spareLines.ts`, `outpatientPageFit.ts` và e2e của nó.
+- `templates/outpatientDental.ts`: 14 dòng cuối của các mục được đánh dấu `data-spare-line` (mục ≥5 dòng bớt 2, 2–4 dòng bớt 1, mục 1 dòng giữ nguyên):
+  - Trang 1–2: 1. Quá trình bệnh lý 2→1 (bỏ text.22); 2. Bệnh chuyên khoa 6→4 (35, 36); 4. Tóm tắt bệnh án 5→3 (41, 42); 5. Chẩn đoán giữ 1; 6. Đã xử lý của tuyến dưới 7→5 (51, 52).
+  - Tổng kết: 1. Quá trình bệnh lý và diễn biến lâm sàng 10→8 (73, 74); 2. Tóm tắt kết quả xét nghiệm 4→3 (79); 4. Phương pháp điều trị 4→3 (86); 5. Tình trạng người bệnh ra viện 5→3 (91, 92); 6. Hướng điều trị 4→3 (97).
+- `renderSheet.dropUnwrittenSpareLines` (khôi phục từ trước R-1339, nay giữ cả dòng có dòng Enter neo vào): dòng đánh dấu bị bỏ khỏi phiếu khi trống — phiếu cũ đã viết vào dòng đó (hoặc có `custom.line.<dòng>.n`) vẫn giữ, không mất chữ; bỏ hẳn chứ không ẩn, nên Enter ở dòng trên thêm dòng mới. BE gợi ý "Bệnh chuyên khoa" vẫn đọc text.30–35 (phiếu cũ), không đổi.
+- Đo bản in (patient local 3a24f4cc-1793-…, dữ liệu như ảnh BA: mục 4 ba dòng chữ, 5 "Mất răng (răng 36)", 6 "Không"): trang 2 bớt 6 dòng nhưng mục 7 + khối ký vẫn sang trang 3 (5 trang) — trang 2 cần bớt ~12 dòng nữa thì khối ký mới lên được. Phiếu trống vẫn 5 trang ("every form shares…").
+- E2E (build production `vite preview` :8094, BE Docker build lại sau R-1344 + PostgreSQL thật): `patient-medical-record` + `medical-record-field-suggestions` 50/53 — 3 đỏ có sẵn trước đây ("a row added mid-table…", "mẫu 5: crown and implant parts…", "picking the day…"); "print their MS" lần đầu "Failed to fetch", chạy lại xanh.
+  - Cập nhật: "every form draws…" mẫu 2 140 → 126 ô; "lines pasted…" (mục 4 còn 38–40 nên 8 dòng dán thêm `40.1–40.4`, dòng dài + "Tái khám" ở text.50 → `50.1`); "Ctrl+Z…" Enter ở text.34 thay 36.
+  - Mới: "mẫu 2: the dotted lines taken out stay on a sheet already written on them".
+- Mức retest: 2 (F-30 bệnh án — mẫu 2).

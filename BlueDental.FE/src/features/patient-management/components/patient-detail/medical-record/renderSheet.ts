@@ -186,6 +186,22 @@ function closeUpGaps(root: Element) {
   });
 }
 
+/**
+ * A dotted line the form used to print and no longer does (mẫu 2's sections,
+ * one or two lines fewer each, BA 2026-11-30, R-1347): kept on a sheet already
+ * written on it, or with a line added under it with Enter; gone from one that
+ * is not — gone, not hidden, so Enter on the line above adds a line rather
+ * than stepping into one nobody can see.
+ */
+function dropUnwrittenSpareLines(root: Element) {
+  root.querySelectorAll("[data-spare-line]").forEach((line) => {
+    if (line.textContent?.trim()) return;
+    const id = line.querySelector("[data-medical-record-field]")?.getAttribute("data-medical-record-field");
+    if (id && root.querySelector(`[data-medical-record-field^="custom.line.${id}."]`)) return;
+    line.remove();
+  });
+}
+
 /** The filled body of one record, ready to be dropped into the sheet frame. */
 export function renderSheetHtml(template: string, options: RenderOptions): string {
   const parsed = new DOMParser().parseFromString(`<div>${template}</div>`, "text/html");
@@ -201,6 +217,7 @@ export function renderSheetHtml(template: string, options: RenderOptions): strin
   markGridCells(root);
   closeUpGaps(root);
   fillFields(root, options);
+  dropUnwrittenSpareLines(root);
   // After the boxes are ticked: the parts that show only for a ticked box.
   applySections(root);
   fillTokens(root, { ...options.auto, ...options.stored });
