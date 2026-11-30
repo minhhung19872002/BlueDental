@@ -52,13 +52,10 @@ public class TaxonomyAppService : ApplicationService, ITaxonomyAppService
             query = query.Where(x => branchFilter.Contains(x.ClinicBranchId));
         }
 
+        // Dịch vụ Labo has no fixed groups since R-1340 — only Vật liệu nha khoa does.
         if (input.Group == TaxonomyGroups.DentalMaterial)
         {
             await EnsureFixedGroupsAsync(TaxonomyGroups.DentalMaterial, DentalMaterialGroups.All, branchFilter);
-        }
-        else if (input.Group == TaxonomyGroups.LaboMaterial)
-        {
-            await EnsureFixedGroupsAsync(TaxonomyGroups.LaboMaterial, Labo.LaboMaterialGroups.All, branchFilter);
         }
 
         if (!string.IsNullOrWhiteSpace(input.Group))
@@ -174,8 +171,7 @@ public class TaxonomyAppService : ApplicationService, ITaxonomyAppService
     /// <summary>
     /// The fixed groups of a catalog, made for each branch the list is read for
     /// the first time it is — so the tab, and whatever adds to it (mẫu 5 adding a
-    /// type of "Vật liệu nha khoa", the Phiếu yêu cầu's tables of "Vật liệu &amp;
-    /// loại phục hình"), always find the group of each kind. A group is told by
+    /// type of "Vật liệu nha khoa") always finds the group of each kind. A group is told by
     /// its <c>SubGroup</c>, so a rename never makes a second one.
     /// </summary>
     private async Task EnsureFixedGroupsAsync(

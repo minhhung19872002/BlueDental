@@ -25,8 +25,8 @@ interface LaboServiceMaterialScreenProps {
 }
 
 /**
- * Dịch vụ Labo (BA P1011, P1311): the Dịch vụ on the left — the three fixed
- * ones, locked, then those the branch adds, renames and deletes — and the
+ * Dịch vụ Labo (BA P1011, P1311): the Dịch vụ on the left — those the branch
+ * adds, renames and deletes, no fixed ones since R-1340 — and the
  * Vật liệu of the selected one on the right. A group made before P1011 stays
  * in the database for old orders but is not listed.
  */
@@ -98,7 +98,7 @@ export function LaboServiceMaterialScreen({ canCreate, canUpdate, canDelete }: L
     <GroupPanel
       title={t("Labo:Material:PanelTitle")}
       subtitle={t("Labo:Material:PanelSubtitle")}
-      groups={groups.map((one) => ({ ...one, isSystem: one.code !== undefined }))}
+      groups={groups}
       isLoading={groupsQuery.isLoading}
       isSearching={groupsQuery.isFetching && !groupsQuery.isLoading}
       keyword={groupKeyword}
@@ -109,7 +109,7 @@ export function LaboServiceMaterialScreen({ canCreate, canUpdate, canDelete }: L
       onRename={groupEditor.onRename}
       onDelete={groupEditor.onDelete}
       createLabel={t("Labo:MaterialGroup:CreateTitle")}
-      // Order comes from the fixed groups, then each Dịch vụ's priority.
+      // Order comes from each Dịch vụ's priority.
       onReorder={() => undefined}
       searchPlaceholder={t("Labo:Material:SearchGroup")}
       emptyText={t("Labo:Material:NoGroup")}

@@ -3,15 +3,17 @@ import { login, runId } from "./fixtures/auth";
 import { BRANCH_ONE, call, LABO_ORDERS, LaboStatus, type Paged } from "./fixtures/laboApi";
 import {
   CaseType,
-  fixedGroups,
   fullSlip,
   Layout,
   newMaterial,
   newPatient,
+  laboServiceRows,
   readBack,
+  RemovedFixedGroups,
   save,
   slipCatalog,
   slipNo,
+  slipServices,
   taxonomy,
   type Restoration,
   type SlipOrderView,
@@ -24,8 +26,8 @@ import {
  * one Dịch vụ and any of its Vật liệu of this branch (P1311, no Trên
  * implant), Màu răng in six zones, Đường hoàn tất several at once, Kiểu nhịp
  * and Khớp cắn, all of it entered once and stored on every tooth, no slip
- * link. The Dịch vụ are the groups of Dịch vụ Labo: three fixed, plus the
- * ones the branch adds (P1311).
+ * link. The Dịch vụ are the groups of Dịch vụ Labo, all of them added by the
+ * branch (P1311) — the three fixed ones were dropped (R-1340).
  *
  * Every call is a real HTTP request from the logged-in page — cookie session,
  * antiforgery header, real database. Every write is read back with its own GET.
@@ -39,7 +41,6 @@ const TOOTH_SPEC_INCOMPLETE = code(34);
 const MATERIAL_CODE_TAKEN = code(47);
 const SUPPLIER_REQUIRED = code(62);
 const SERVICE_HAS_MATERIALS = code(63);
-const SYSTEM_TAXONOMY_LOCKED = "BlueDental:Catalogs:0007";
 const TAXONOMIES = "/api/v1/app/taxonomies";
 const MATERIALS = "/api/v1/app/labo-materials";
 const BRANCH_TWO = "22222222-2222-2222-2222-222222222222";
@@ -49,7 +50,7 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     await login(page);
   });
 
-  test("each material is filed under one of the branch's fixed groups and reads back with its Mã", async ({ page }) => {
+  test("each material is filed under one of the branch's Dịch vụ and reads back with its Mã", async ({ page }) => {
     const c = await slipCatalog(page);
     const res = await call<Paged<{ id: string; code: string | null; taxonomyId: string }>>(
       page,
@@ -58,20 +59,23 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     );
     expect(res.status, res.text).toBe(200);
     const byId = new Map((res.body.items ?? []).map((m) => [m.id, m]));
-    expect(byId.get(c.ceramic.id)).toMatchObject({ code: c.ceramic.code, taxonomyId: c.groups.TOAN_SU.id });
-    expect(byId.get(c.alloy.id)).toMatchObject({ code: c.alloy.code, taxonomyId: c.groups.HOP_KIM.id });
+    expect(byId.get(c.ceramic.id)).toMatchObject({ code: c.ceramic.code, taxonomyId: c.groups.ceramic.id });
+    expect(byId.get(c.alloy.id)).toMatchObject({ code: c.alloy.code, taxonomyId: c.groups.alloy.id });
     expect(byId.get(c.implantOther.id)).toMatchObject({
       code: c.implantOther.code,
-      taxonomyId: c.groups.KHAC_TREN_IMPLANT.id,
+      taxonomyId: c.groups.implantOther.id,
     });
   });
 
-  test("every branch has the three fixed groups, seeded once", async ({ page }) => {
+  test("no branch lists the three fixed groups, and reading the list does not seed them back (R-1340)", async ({ page }) => {
     for (const branchId of [BRANCH_ONE, BRANCH_TWO]) {
-      const first = await fixedGroups(page, branchId);
-      const again = await fixedGroups(page, branchId);
-      expect(again).toEqual(first);
-      expect(new Set(Object.values(first).map((g) => g.id)).size).toBe(3);
+      for (let read = 0; read < 2; read++) {
+        const rows = await laboServiceRows(page, branchId);
+        const fixed = rows.filter(
+          (one) => one.isSystem || RemovedFixedGroups.some((code) => code === one.subGroup),
+        );
+        expect(fixed, `fixed Dịch vụ Labo of ${branchId}`).toEqual([]);
+      }
     }
   });
 
@@ -80,14 +84,14 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     const noCode = await call(page, MATERIALS, {
       method: "POST",
       branchId: BRANCH_ONE,
-      json: { code: "  ", name: `Không mã ${runId()}`, taxonomyId: c.groups.TOAN_SU.id, clinicBranchId: BRANCH_ONE },
+      json: { code: "  ", name: `Không mã ${runId()}`, taxonomyId: c.groups.ceramic.id, clinicBranchId: BRANCH_ONE },
     });
     expect([400, 403], noCode.text).toContain(noCode.status);
 
     const taken = await call<{ error?: { code?: string } }>(page, MATERIALS, {
       method: "POST",
       branchId: BRANCH_ONE,
-      json: { code: c.ceramic.code, name: `Trùng mã ${runId()}`, taxonomyId: c.groups.HOP_KIM.id, clinicBranchId: BRANCH_ONE },
+      json: { code: c.ceramic.code, name: `Trùng mã ${runId()}`, taxonomyId: c.groups.alloy.id, clinicBranchId: BRANCH_ONE },
     });
     expect(taken.status, taken.text).toBe(403);
     expect(taken.body.error?.code).toBe(MATERIAL_CODE_TAKEN);
@@ -99,7 +103,7 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
       json: {
         code: c.ceramic.code,
         name: `CN2 ${runId()}`,
-        taxonomyId: (await fixedGroups(page, BRANCH_TWO)).TOAN_SU.id,
+        taxonomyId: (await slipServices(page, BRANCH_TWO)).ceramic.id,
         clinicBranchId: BRANCH_TWO,
       },
     });
@@ -116,7 +120,7 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     const readActive = async () => {
       const res = await call<Paged<{ id: string; isActive: boolean }>>(
         page,
-        `${MATERIALS}?ClinicBranchId=${BRANCH_ONE}&TaxonomyId=${c.groups.TOAN_SU.id}&MaxResultCount=1000`,
+        `${MATERIALS}?ClinicBranchId=${BRANCH_ONE}&TaxonomyId=${c.groups.ceramic.id}&MaxResultCount=1000`,
         { branchId: BRANCH_ONE },
       );
       expect(res.status, res.text).toBe(200);
@@ -275,10 +279,10 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     ]);
     await refused("imp", [{ materialId: c.implantOther.id, onImplant: true }]);
 
-    const foreign = await newMaterial(page, (await fixedGroups(page, BRANCH_TWO)).TOAN_SU, `CN2 vật liệu ${id}`, BRANCH_TWO);
+    const foreign = await newMaterial(page, (await slipServices(page, BRANCH_TWO)).ceramic, `CN2 vật liệu ${id}`, BRANCH_TWO);
     await refused("cn2", [{ materialId: foreign.id, onImplant: false }]);
 
-    const retired = await newMaterial(page, c.groups.HOP_KIM, `Ngưng e2e ${id}`);
+    const retired = await newMaterial(page, c.groups.alloy, `Ngưng e2e ${id}`);
     const off = await call(page, `${MATERIALS}/${retired.id}/active`, { method: "PUT", branchId: BRANCH_ONE, json: { isActive: false } });
     expect(off.status, off.text).toBe(200);
     await refused("off", [{ materialId: retired.id, onImplant: false }]);
@@ -288,7 +292,7 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     expect(other.status, other.text).toBe(200);
 
     // Several of one Dịch vụ — the same one twice is kept once — on every tooth.
-    const second = await newMaterial(page, c.groups.TOAN_SU, `Emax e2e ${id}`);
+    const second = await newMaterial(page, c.groups.ceramic, `Emax e2e ${id}`);
     const many = await save(
       page,
       fullSlip(c, patientId, slipNo("many"), {
@@ -331,7 +335,7 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     });
     expect(read.body).toMatchObject({ name, sortOrder: 3, subGroup: "DICH_VU" });
 
-    // A slip picks its material like a fixed group's.
+    // A slip picks its material like any other Dịch vụ's.
     const material = await newMaterial(page, { id: serviceId, name }, `Lithium e2e ${id}`);
     const patientId = await newPatient(page, "added");
     const slip = await save(page, fullSlip(c, patientId, slipNo("add"), { restorations: [{ materialId: material.id, onImplant: false }] }));
@@ -348,12 +352,6 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     expect(gone.status, gone.text).toBeLessThan(300);
     expect((await call(page, `${TAXONOMIES}/${serviceId}`, { branchId: BRANCH_ONE })).status).toBe(404);
 
-    const locked = await call<{ error?: { code?: string } }>(page, `${TAXONOMIES}/${c.groups.HOP_KIM.id}`, {
-      method: "DELETE",
-      branchId: BRANCH_ONE,
-    });
-    expect(locked.status, locked.text).toBe(403);
-    expect(locked.body.error?.code).toBe(SYSTEM_TAXONOMY_LOCKED);
   });
 
   test("Kiểu nhịp and Khớp cắn of another branch or another Danh mục are dropped", async ({ page }) => {

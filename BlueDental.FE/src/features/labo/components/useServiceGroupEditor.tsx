@@ -14,8 +14,8 @@ interface Grants {
 }
 
 /**
- * Thêm / sửa / xoá a Dịch vụ of Dịch vụ Labo (P1311). The three fixed ones
- * stay locked; the server refuses to delete a Dịch vụ that still has Vật liệu.
+ * Thêm / sửa / xoá a Dịch vụ of Dịch vụ Labo (P1311). The server refuses to
+ * delete a Dịch vụ that still has Vật liệu.
  * Returns the GroupPanel handlers the grants allow, and the dialogs to render.
  */
 export function useServiceGroupEditor({ canCreate, canUpdate, canDelete }: Grants) {

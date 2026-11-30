@@ -629,7 +629,11 @@ interception.
     two Dịch vụ get `Labo:0045`.
   - A Dịch vụ created through the taxonomy API is stamped `DICH_VU`. Deleting
     it while it holds a material gets `Labo:0063`; once the material is gone
-    the delete succeeds. The fixed groups stay locked (`Catalogs:0007`).
+    the delete succeeds. ~~The fixed groups stay locked (`Catalogs:0007`).~~
+    R-1340: no branch lists a fixed group (`IsSystem` or sub-group
+    `TOAN_SU`/`HOP_KIM`/`KHAC_TREN_IMPLANT`), even after a second read. The
+    fixture (`slipServices`) files its materials under three shared added
+    Dịch vụ — "Sứ e2e", "Hợp kim e2e", "Trên implant e2e" — in each branch.
 - **`e2e/labo-request-slip-ui.spec.ts`**:
   - The first case picks the supplier, checks the address placeholder and
     "Chưa chọn nhà cung cấp", and reads `supplierName` back.

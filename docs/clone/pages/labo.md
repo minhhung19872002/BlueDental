@@ -784,15 +784,18 @@ What in §5 no longer describes BlueDental:
 
 - The tab `/labo/service-material` is named **Vật liệu & loại phục hình**.
 - Groups:
-  - There are exactly three fixed groups per branch, seeded the first time the
+  - ~~There are exactly three fixed groups per branch, seeded the first time the
     list is read: `TOAN_SU` Toàn sứ, `HOP_KIM` Hợp kim and `KHAC_TREN_IMPLANT`
-    Phục hình khác trên implant.
-  - Each is a `labo_material` taxonomy row with `IsSystem` and `SubGroup` = the
-    code (`LaboMaterialGroups`, `TaxonomyAppService.EnsureFixedGroupsAsync`).
-  - There is no "Thêm" button, and no pencil or bin on a group.
+    Phục hình khác trên implant.~~ **Superseded by R-1340 (BA, 2026-11-30):** the
+    three fixed groups are dropped and no longer seeded. Migration
+    `RemoveFixedLaboServicesR1340` soft-deleted the empty ones and turned any
+    that held a Vật liệu (even a deleted one) into an ordinary added Dịch vụ
+    (`IsSystem = false`, `SubGroup = "DICH_VU"`), so old orders keep the name.
+  - ~~There is no "Thêm" button, and no pencil or bin on a group.~~ (P1311 added
+    group CRUD — see F-96 below.)
   - Groups made before P1011 stay in the database, because old orders still
     name their materials, but neither the screen nor the slip lists them.
-  - The right pane's head shows the group name with its code chip and the
+  - The right pane's head shows the group name (its code chip dropped in R-1340) and the
     hint "Vật liệu = dòng trên phiếu · Loại phục hình = cột ô tích trên phiếu".
 - Material dialog (kept as a modal; the owner, 2026-11-11):
   - Fields: Mã\*, Tên vật liệu\*, Nhóm vật liệu\* and Trạng thái (Đang dùng /
@@ -1042,7 +1045,7 @@ What in §11–§13 no longer describes BlueDental (develop):
 - Loại phục hình:
   - One picker, `RestorationPicker`: the classic Đặt hàng rows
     (`LaboChoiceRow`, three chips + «Xem thêm» popup with recent / search).
-    Row 1 Dịch vụ = the three fixed groups of §11; row 2 Vật liệu = the
+    Row 1 Dịch vụ = the three fixed groups of §11 (none since R-1340); row 2 Vật liệu = the
     active materials of that group. Changing Dịch vụ lets go of a material it
     does not offer.
   - The three cards / columns and the "Trên implant" ticks are gone. The
@@ -1104,7 +1107,9 @@ What in §11–§14 no longer describes BlueDental (develop):
   - An added Dịch vụ can be renamed and given a priority (Chỉnh sửa).
   - Xoá is refused with `Labo:0063` while any Vật liệu is filed under the
     Dịch vụ, a stopped (Ngừng) one included. A deleted one does not count.
-  - The three fixed groups stay locked (`Catalogs:0007`, no menu, info icon).
+  - ~~The three fixed groups stay locked (`Catalogs:0007`, no menu, info icon).~~
+    R-1340: there are no fixed groups; every Dịch vụ listed is an added one.
+    With none, the panel shows "Chưa có dịch vụ" and the slip "Chưa có dịch vụ nào".
   - This reverses F-92's "no group CRUD".
 - **Nhà cung cấp (Labo)\* is required** (`SupplierField`).
   - The send is refused with `Labo:0062` without a supplier, or with a
@@ -1126,8 +1131,8 @@ What in §11–§14 no longer describes BlueDental (develop):
     as Đặt hàng does. A draft keeps the supplier too.
 - **Loại phục hình is one Dịch vụ, then any of its Vật liệu**
   (`RestorationPicker`). This replaces R-1216's 1 + 1 chips.
-  - Dịch vụ is a radio list (`ServiceRadioList`): the three fixed groups
-    first, then the added ones.
+  - Dịch vụ is a radio list (`ServiceRadioList`): the added Dịch vụ in the
+    catalog's priority order (the three fixed ones first until R-1340).
   - Vật liệu is a checkbox list (`MaterialMultiPicker`).
     - Its search box "Tìm vật liệu" ignores accents and case, and is disabled
       until a Dịch vụ is picked.

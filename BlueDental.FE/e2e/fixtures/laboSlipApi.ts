@@ -60,9 +60,15 @@ export interface SlipBody {
   submit: boolean;
 }
 
-/** The three fixed groups of Vật liệu & loại phục hình (BA P1011), by their code. */
-export const MaterialGroup = { AllCeramic: "TOAN_SU", Alloy: "HOP_KIM", OtherOnImplant: "KHAC_TREN_IMPLANT" } as const;
-export type MaterialGroupCode = (typeof MaterialGroup)[keyof typeof MaterialGroup];
+/**
+ * The specs' own Dịch vụ Labo, one name each so the runs share them instead of
+ * piling up — Dịch vụ Labo has no fixed groups since R-1340.
+ */
+export const SlipService = { ceramic: "Sứ e2e", alloy: "Hợp kim e2e", implantOther: "Trên implant e2e" } as const;
+export type SlipServiceKey = keyof typeof SlipService;
+
+/** The three fixed groups R-1340 removed, by their old code. */
+export const RemovedFixedGroups = ["TOAN_SU", "HOP_KIM", "KHAC_TREN_IMPLANT"] as const;
 
 export interface SlipGroup {
   id: string;
@@ -77,7 +83,7 @@ export interface SlipMaterial {
 }
 
 /**
- * What the Phiếu yêu cầu picks from: a material in each fixed group — the
+ * What the Phiếu yêu cầu picks from: a material in each of three Dịch vụ — the
  * group is the Dịch vụ, the material the Vật liệu under it (R-1216) — two
  * finish lines, and a Kiểu nhịp and a Khớp cắn.
  */
@@ -85,7 +91,7 @@ export interface SlipCatalog {
   dentistId: string;
   /** An active supplier of branch 1 (P1311). */
   supplier: { id: string; name: string };
-  groups: Record<MaterialGroupCode, SlipGroup>;
+  groups: Record<SlipServiceKey, SlipGroup>;
   ceramic: SlipMaterial;
   alloy: SlipMaterial;
   implantOther: SlipMaterial;
@@ -102,35 +108,44 @@ export async function post<T>(page: Page, url: string, json: unknown, branchId =
   return res.body as T & { id: string; name: string };
 }
 
-/** The branch's three fixed groups — the first list read seeds them. */
-export async function fixedGroups(page: Page, branchId = BRANCH_ONE): Promise<Record<MaterialGroupCode, SlipGroup>> {
-  const res = await call<Paged<{ id: string; name: string; subGroup: string | null; isSystem: boolean }>>(
+interface LaboServiceRow {
+  id: string;
+  name: string;
+  subGroup: string | null;
+  isSystem: boolean;
+}
+
+/** Every Dịch vụ Labo row of the branch, as the taxonomy list returns it. */
+export async function laboServiceRows(page: Page, branchId = BRANCH_ONE): Promise<LaboServiceRow[]> {
+  const res = await call<Paged<LaboServiceRow>>(
     page,
     `/api/v1/app/taxonomies?ClinicBranchId=${branchId}&Group=labo_material&MaxResultCount=1000`,
     { branchId },
   );
   expect(res.status, res.text).toBe(200);
-  const pick = (code: MaterialGroupCode): SlipGroup => {
-    const row = (res.body.items ?? []).find((one) => one.isSystem && one.subGroup === code);
-    expect(row, `fixed group ${code} of ${branchId}`).toBeTruthy();
-    return { id: row!.id, name: row!.name };
-  };
+  return res.body.items ?? [];
+}
+
+/** The branch's Dịch vụ named `name`, added as Thêm dịch vụ does when it is not there yet. */
+export async function laboService(page: Page, name: string, branchId = BRANCH_ONE): Promise<SlipGroup> {
+  const held = (await laboServiceRows(page, branchId)).find((one) => one.name === name && one.subGroup === "DICH_VU");
+  if (held) return { id: held.id, name: held.name };
+  const made = await post(page, "/api/v1/app/taxonomies", { group: "labo_material", name, clinicBranchId: branchId }, branchId);
+  return { id: made.id, name: made.name };
+}
+
+/** The specs' three Dịch vụ in a branch. */
+export async function slipServices(page: Page, branchId = BRANCH_ONE): Promise<Record<SlipServiceKey, SlipGroup>> {
   return {
-    TOAN_SU: pick(MaterialGroup.AllCeramic),
-    HOP_KIM: pick(MaterialGroup.Alloy),
-    KHAC_TREN_IMPLANT: pick(MaterialGroup.OtherOnImplant),
+    ceramic: await laboService(page, SlipService.ceramic, branchId),
+    alloy: await laboService(page, SlipService.alloy, branchId),
+    implantOther: await laboService(page, SlipService.implantOther, branchId),
   };
 }
 
-/** Every Dịch vụ of the branch's Dịch vụ Labo — the three fixed groups and those a branch added (P1311). */
+/** Every Dịch vụ of the branch's Dịch vụ Labo (P1311). */
 export async function laboServices(page: Page, branchId = BRANCH_ONE): Promise<SlipGroup[]> {
-  const res = await call<Paged<SlipGroup>>(
-    page,
-    `/api/v1/app/taxonomies?ClinicBranchId=${branchId}&Group=labo_material&MaxResultCount=1000`,
-    { branchId },
-  );
-  expect(res.status, res.text).toBe(200);
-  return (res.body.items ?? []).map((one) => ({ id: one.id, name: one.name }));
+  return (await laboServiceRows(page, branchId)).map((one) => ({ id: one.id, name: one.name }));
 }
 
 /** A material with a fresh Mã in one group, as Tạo vật liệu saves it. */
@@ -155,7 +170,7 @@ export async function slipCatalog(page: Page): Promise<SlipCatalog> {
   if (catalog) return catalog;
   const id = runId();
   const { dentistId, supplierId, supplierName } = await laboCatalog(page, BRANCH_ONE, id);
-  const groups = await fixedGroups(page);
+  const groups = await slipServices(page);
   const finishLines = [
     await post(page, "/api/v1/app/taxonomies", { group: "labo_finish_line", name: `Chamfer e2e ${id}`, clinicBranchId: BRANCH_ONE }),
     await post(page, "/api/v1/app/taxonomies", { group: "labo_finish_line", name: `Shoulder e2e ${id}`, clinicBranchId: BRANCH_ONE }),
@@ -164,9 +179,9 @@ export async function slipCatalog(page: Page): Promise<SlipCatalog> {
     dentistId,
     supplier: { id: supplierId, name: supplierName },
     groups,
-    ceramic: await newMaterial(page, groups.TOAN_SU, `Zirconia e2e ${id}`),
-    alloy: await newMaterial(page, groups.HOP_KIM, `Titan e2e ${id}`),
-    implantOther: await newMaterial(page, groups.KHAC_TREN_IMPLANT, `Abutment e2e ${id}`),
+    ceramic: await newMaterial(page, groups.ceramic, `Zirconia e2e ${id}`),
+    alloy: await newMaterial(page, groups.alloy, `Titan e2e ${id}`),
+    implantOther: await newMaterial(page, groups.implantOther, `Abutment e2e ${id}`),
     finishLines: finishLines.map(({ id: lineId, name }) => ({ id: lineId, name })),
     rhythm: await taxonomy(page, "labo_rhythm", `Nhịp cầu e2e ${id}`),
     bite: await taxonomy(page, "labo_bite", `Cắn chéo e2e ${id}`),

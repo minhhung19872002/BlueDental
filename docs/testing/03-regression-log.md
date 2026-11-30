@@ -16583,3 +16583,18 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Test "mẫu 7: Word's margins…" cập nhật: 16px, lề 10/17/10/20mm, dòng 1,15, 11 hàng TRÌNH TỰ 23pt kẻ chấm, không ô nơi ký, dòng ký "… Giờ…Ngày …/…/20…", và phiếu có `LONG_DIAGNOSIS` in **1 trang** (R-1286 từng ra 2 trang).
   - "every form draws…": mẫu 7 40 ô (thêm dòng 11, bỏ ô nơi ký, không còn dòng dự phòng). "every form shares…": mẫu 7 16px; ô bảng mẫu 7 in không chấm (chỉ mẫu 8, 9 có).
 - Mức retest: 2 (F-30 bệnh án — mẫu 7 màn hình và bản in).
+
+## R-1340 — Dịch vụ Labo: bỏ 3 nhóm cố định Toàn sứ / Hợp kim / Phục hình khác trên implant (2026-11-30, mức 2: Labo — Dịch vụ Labo + Phiếu yêu cầu)
+- Yêu cầu BA: bỏ ba nhóm cố định của P1011 trong Vận hành › Labo › Dịch vụ Labo. Chủ dự án xác nhận prod chưa có dữ liệu trong ba nhóm này.
+- BE: server không seed lại nhóm cố định nữa (`TaxonomyAppService` chỉ còn seed Vật liệu nha khoa); `LaboMaterialGroups` chỉ còn `Added = "DICH_VU"`.
+- Migration chỉ SQL `20261130090000_RemoveFixedLaboServicesR1340` (Down rỗng): nhóm cố định từng có vật liệu (kể cả đã xoá) → thành Dịch vụ thường `DICH_VU`, `IsSystem=false` (phiếu cũ giữ tên, admin sửa/xoá được như dịch vụ khác); nhóm rỗng → xoá mềm. Chạy thử trong BEGIN/ROLLBACK với nhóm rỗng giả lập: cả hai nhánh đúng. Local: HOP_KIM + KHAC_TREN_IMPLANT rỗng bị xoá mềm, 4 nhóm có vật liệu thành DICH_VU.
+- FE: danh sách và Phiếu yêu cầu chỉ hiện Dịch vụ chi nhánh thêm (`isAddedLaboService`); bỏ chip mã nhóm ở đầu bảng vật liệu (`.bd-labo-material-groupcode`). Phiếu cũ đang giữ dịch vụ không còn trong danh sách vẫn hiện dịch vụ đó. Chi nhánh chưa có dịch vụ: "Chưa có dịch vụ" / "Chưa có dịch vụ nào".
+- E2E: fixture `laboSlipApi.ts` tự tạo ba dịch vụ tên cố định ("Sứ e2e", "Hợp kim e2e", "Trên implant e2e"); test "mọi chi nhánh có 3 nhóm cố định" thay bằng "không chi nhánh nào còn 3 nhóm cố định, đọc lại danh sách không seed lại"; panel Dịch vụ Labo: mọi dòng đều có "Thêm thao tác".
+- Chạy (build production, `vite preview` :8141, BE host riêng :5341 + PostgreSQL thật, `--workers=1`): `e2e/labo*` 96 passed, 8 skipped (skip có sẵn từ trước), 0 failed.
+- Mức retest: 2 (F-92/F-96 Dịch vụ Labo, Phiếu yêu cầu Labo).
+
+## R-1341 — Danh mục › Dịch vụ: ẩn mã dịch vụ dưới tên (2026-11-30, mức 2: /taxonomy tab Dịch vụ)
+- Yêu cầu BA: không hiện mã (vd "Yv0RX") dưới tên dịch vụ trong bảng /taxonomy/service.
+- `CatalogEntryTable` thêm prop `hideCode` (mặc định false), `TaxonomyPage` truyền `hideCode={isService}`; dòng combo (`ComboNameCell`) cũng ẩn mã. Các tab khác (Thuốc, Chẩn đoán, …) giữ nguyên; hộp xác nhận xoá vẫn ghi "(mã …)" (`taxonomy-service-in-use.spec.ts` dựa vào đó).
+- E2E bảo vệ §17 (taxonomy*, payment-qr, branch-*): xem kết quả ở commit/báo cáo kèm theo.
+- Mức retest: 2 (màn Danh mục đã chốt — chạy lại bộ test §17).

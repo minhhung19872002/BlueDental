@@ -22,42 +22,14 @@ export const LABO_TAXONOMY = {
 } as const;
 
 /**
- * The three fixed groups of Vật liệu & loại phục hình (BA P1011), by the code
- * the server seeds them with, in their order — BlueDental.Labo.LaboMaterialGroups.
- * Toàn sứ and Hợp kim give every material a plain and a "Trên implant" column;
- * Phục hình khác trên implant has one column, always on an implant.
- */
-export const LABO_MATERIAL_GROUP = {
-  AllCeramic: "TOAN_SU",
-  Alloy: "HOP_KIM",
-  OtherOnImplant: "KHAC_TREN_IMPLANT",
-} as const;
-
-export type LaboMaterialGroupCode = (typeof LABO_MATERIAL_GROUP)[keyof typeof LABO_MATERIAL_GROUP];
-
-const FIXED_GROUP_ORDER: readonly LaboMaterialGroupCode[] = Object.values(LABO_MATERIAL_GROUP);
-
-/** A taxonomy row's fixed-group code; undefined for a group made before P1011. */
-export function laboMaterialGroupCode(row: {
-  subGroup?: string | null;
-  isSystem?: boolean;
-}): LaboMaterialGroupCode | undefined {
-  if (!row.isSystem) return undefined;
-  return FIXED_GROUP_ORDER.find((code) => code === row.subGroup);
-}
-
-/** Where a fixed group sits among the three: the panel and the slip list them in this order. */
-export const laboMaterialGroupRank = (code: LaboMaterialGroupCode): number =>
-  FIXED_GROUP_ORDER.indexOf(code);
-
-/**
  * The sub-group the server stamps on a Dịch vụ the branch adds in Dịch vụ Labo
  * (P1311) — BlueDental.Labo.LaboMaterialGroups.Added. It tells such a group
  * from one made before P1011, which the tab and the slip no longer list.
+ * Since R-1340 there are no fixed Dịch vụ: every one listed is one the branch added.
  */
 export const LABO_MATERIAL_GROUP_ADDED = "DICH_VU";
 
-/** A Dịch vụ the branch added (P1311), not one of the three fixed ones. */
+/** A Dịch vụ the branch added (P1311), not a group made before P1011. */
 export const isAddedLaboService = (row: { subGroup?: string | null; isSystem?: boolean }): boolean =>
   !row.isSystem && row.subGroup === LABO_MATERIAL_GROUP_ADDED;
 
@@ -118,11 +90,9 @@ export interface LaboServiceOption extends PickerOption {
   group?: string;
   /** The line under the name. */
   description?: string;
-  /** One of the three fixed groups (P1011); undefined for an older group. */
-  code?: LaboMaterialGroupCode;
   /** A Dịch vụ the branch added in Dịch vụ Labo (P1311). */
   added?: boolean;
-  /** The catalog's priority: the order added Dịch vụ follow the fixed three in. */
+  /** The catalog's priority. */
   sortOrder?: number;
 }
 
@@ -144,15 +114,13 @@ export function useLaboServiceOptions(clinicBranchId: string, enabled = true) {
         })
         .then((r) =>
           r.data.items.map((row) => {
-            const code = laboMaterialGroupCode(row);
             const added = isAddedLaboService(row);
             return {
               value: row.id,
               label: row.name,
-              // A fixed or added group's sub-group is its marker, not a section of the popup.
-              group: code || added ? undefined : row.subGroup?.trim() || undefined,
+              // An added group's sub-group is its marker, not a section of the popup.
+              group: added ? undefined : row.subGroup?.trim() || undefined,
               description: row.description?.trim() || undefined,
-              code,
               added,
               sortOrder: row.sortOrder,
             };

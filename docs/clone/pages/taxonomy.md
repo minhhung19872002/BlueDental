@@ -823,6 +823,12 @@ không đồng bộ được. Nay server sinh mã khi tạo dịch vụ (dialog 
 nếu không có mã; nhập Excel để trống ô "Mã dịch vụ" không xoá mã đã có.
 Dịch vụ cũ không có mã giữ nguyên ("Chưa có mã"), như bản gốc.
 
+**R-1341 (BA, 2026-11-30, không theo bản gốc):** bảng tab Dịch vụ không còn hiện
+mã dưới tên dịch vụ (dòng xám `bd-cat-subtle`), và dòng phụ của combo bỏ mã, chỉ
+còn "N thành phần · M đơn vị". Mã vẫn được sinh và lưu như trên, vẫn dùng cho
+đồng bộ và vẫn hiện trong hộp "Xác nhận xoá" ("(mã …)"). Các tab khác (Thuốc,
+Chẩn đoán, …) vẫn hiện mã dưới tên.
+
 ### Cấu hình kết nối
 
 Không có màn nào trên staging (xem unknowns). BlueDental có API

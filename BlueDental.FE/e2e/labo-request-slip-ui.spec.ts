@@ -6,7 +6,6 @@ import {
   fullSlip,
   laboServices,
   Layout,
-  MaterialGroup,
   newMaterial,
   newPatient,
   nextSlipNo,
@@ -316,14 +315,14 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
     const c = await slipCatalog(page);
     const patientId = await newPatient(page, "pick");
     const id = runId();
-    const second = await newMaterial(page, c.groups.TOAN_SU, `Emax e2e ${id}`);
+    const second = await newMaterial(page, c.groups.ceramic, `Emax e2e ${id}`);
     const dialog = await startSlip(page, patientId);
     const rows = restorationRows(dialog);
 
-    await test.step("the three fixed groups lead the Dịch vụ list; Vật liệu waits for one", async () => {
-      await expect(rows.services.nth(0)).toHaveText(c.groups.TOAN_SU.name);
-      await expect(rows.services.nth(1)).toHaveText(c.groups.HOP_KIM.name);
-      await expect(rows.services.nth(2)).toHaveText(c.groups.KHAC_TREN_IMPLANT.name);
+    await test.step("the branch's Dịch vụ are offered, none fixed (R-1340); Vật liệu waits for one", async () => {
+      for (const service of [c.groups.ceramic, c.groups.alloy, c.groups.implantOther]) {
+        await expect(rows.service(service.name)).toHaveCount(1);
+      }
       await expect(rows.materials).toHaveCount(0);
       await expect(rows.empty).toHaveText("Chọn dịch vụ trước");
       await expect(rows.search).toBeDisabled();
@@ -358,10 +357,10 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
     await test.step("another Dịch vụ lets every pick go", async () => {
       await pickRestoration(page, dialog, c.ceramic);
       await pickRestoration(page, dialog, second);
-      await rows.service(c.groups.HOP_KIM.name).check();
+      await rows.service(c.groups.alloy.name).check();
       await expect(rows.chips).toHaveCount(0);
       await expect(rows.materials.filter({ hasText: c.ceramic.name })).toHaveCount(0);
-      await rows.service(c.groups.TOAN_SU.name).check();
+      await rows.service(c.groups.ceramic.name).check();
       await pickRestoration(page, dialog, c.ceramic);
       await pickRestoration(page, dialog, second);
     });
@@ -467,7 +466,7 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
     }
   });
 
-  test("Dịch vụ Labo: a Dịch vụ is added, renamed, refused deletion while it holds a material, then deleted; the fixed three stay locked (P1311)", async ({
+  test("Dịch vụ Labo: a Dịch vụ is added, renamed, refused deletion while it holds a material, then deleted (P1311)", async ({
     page,
   }) => {
     const c = await slipCatalog(page);
@@ -479,14 +478,11 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
     const first = `Veneer UI ${id}`;
     const renamed = `Veneer sứ UI ${id}`;
 
-    await test.step("the fixed three lead the list and offer no commands", async () => {
-      const buttons = nav.locator(".bd-group-btn");
-      await expect(buttons.nth(0)).toHaveText(c.groups.TOAN_SU.name);
-      await expect(buttons.nth(1)).toHaveText(c.groups.HOP_KIM.name);
-      await expect(buttons.nth(2)).toHaveText(c.groups.KHAC_TREN_IMPLANT.name);
-      for (const name of [c.groups.TOAN_SU.name, c.groups.HOP_KIM.name, c.groups.KHAC_TREN_IMPLANT.name]) {
-        const row = nav.locator(".bd-group-row").filter({ hasText: name });
-        await expect(row.getByRole("button", { name: "Thêm thao tác" })).toHaveCount(0);
+    await test.step("no Dịch vụ is fixed any more: each offers its commands (R-1340)", async () => {
+      for (const name of [c.groups.ceramic.name, c.groups.alloy.name, c.groups.implantOther.name]) {
+        const row = nav.locator(".bd-group-row").filter({ has: page.getByText(name, { exact: true }) });
+        await expect(row).toHaveCount(1);
+        await expect(row.getByRole("button", { name: "Thêm thao tác" })).toHaveCount(1);
       }
     });
 
@@ -539,10 +535,10 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
     await page.goto(`/labo/service-material?branchId=${BRANCH_ONE}`);
     await assertRealApiTraffic(page, "/labo-materials");
 
-    await test.step("the code shown in the head", async () => {
+    await test.step("the head shows the Dịch vụ's name alone, no group code (R-1340)", async () => {
       const nav = page.getByRole("navigation", { name: "Danh mục dịch vụ" });
-      await nav.getByText(c.groups.HOP_KIM.name, { exact: true }).click();
-      await expect(page.locator(".bd-labo-material-title")).toContainText(MaterialGroup.Alloy);
+      await nav.getByText(c.groups.alloy.name, { exact: true }).click();
+      await expect(page.locator(".bd-labo-material-title")).toHaveText(c.groups.alloy.name);
       await expect(page.locator(".bd-labo-material-hint")).toHaveText(
         "Nhóm = Dịch vụ trên phiếu · Vật liệu = chọn sau khi chọn Dịch vụ",
       );
@@ -577,7 +573,7 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
       await expect(row).toContainText("Ngừng");
 
       await page.reload();
-      await page.getByRole("navigation", { name: "Danh mục dịch vụ" }).getByText(c.groups.HOP_KIM.name, { exact: true }).click();
+      await page.getByRole("navigation", { name: "Danh mục dịch vụ" }).getByText(c.groups.alloy.name, { exact: true }).click();
       await page.getByRole("textbox", { name: "Tìm kiếm vật liệu" }).fill(code);
       const again = page.locator("tbody tr.ant-table-row").filter({ hasText: name });
       await expect(again.getByRole("switch", { name: `Trạng thái ${name}` })).not.toBeChecked();
@@ -592,7 +588,7 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
       );
       expect(res.status, res.text).toBe(200);
       expect(res.body.items).toEqual([
-        expect.objectContaining({ code, name, isActive: false, taxonomyId: c.groups.HOP_KIM.id }),
+        expect.objectContaining({ code, name, isActive: false, taxonomyId: c.groups.alloy.id }),
       ]);
     });
   });
@@ -601,7 +597,7 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
     page,
   }) => {
     const c = await slipCatalog(page);
-    const stopped = await newMaterial(page, c.groups.TOAN_SU, `Ngừng e2e ${runId()}`);
+    const stopped = await newMaterial(page, c.groups.ceramic, `Ngừng e2e ${runId()}`);
     const set = await call(page, `/api/v1/app/labo-materials/${stopped.id}/active`, {
       method: "PUT",
       branchId: BRANCH_ONE,
@@ -611,7 +607,7 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
 
     const dialog = await startSlip(page, await newPatient(page, "stop"));
     const rows = restorationRows(dialog);
-    await rows.service(c.groups.TOAN_SU.name).check();
+    await rows.service(c.groups.ceramic.name).check();
     await expect(rows.materials.filter({ hasText: c.ceramic.name })).toHaveCount(1);
     await expect(rows.materials.filter({ hasText: stopped.name })).toHaveCount(0);
     await rows.search.fill(stopped.name);

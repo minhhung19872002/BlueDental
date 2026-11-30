@@ -464,6 +464,7 @@ function CatalogWorkspace({ tab }: { tab: TaxonomyTab }) {
               priced={Boolean(tab.priced)}
               showGroupColumn={grouped}
               restoration={tab.dialog === "dental-material"}
+              hideCode={isService}
               isLoading={entriesQuery.isFetching && !reorderEntriesMutation.isPending}
               emptyText={
                 grouped && groups.length === 0
