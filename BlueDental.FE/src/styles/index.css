@@ -1906,10 +1906,8 @@ body::-webkit-scrollbar-track {
 
 /* The row-tick column (owner, 2026-10-19, R-984): sized to its 20px
    box plus 8px either side — the table's `rowSelection.columnWidth` says how
-   much, and the card's 16px edge still applies when it leads the row. The box
-   gets a border that reads on white: the theme's `colorBorder` (--bd-line) all
-   but vanishes. Only the variable is swapped, so hover and ticked keep AntD's
-   own primary. */
+   much, and the card's 16px edge still applies when it leads the row. Its box
+   border comes from the app-wide tick-box rule below. */
 .ant-table-wrapper .ant-table-thead > tr > th.ant-table-selection-column,
 .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-selection-column {
   padding-right: 8px;
@@ -1920,7 +1918,14 @@ body::-webkit-scrollbar-track {
   padding-left: 8px;
 }
 
-.ant-table-wrapper .ant-table-selection-column .ant-checkbox {
+/* Every tick box and radio circle gets a border that reads on white (BA,
+   2026-11-30 — once only the tables' row ticks, R-984): the theme's
+   `colorBorder` (--bd-line) all but vanishes. Only the variable is swapped, so
+   hover and ticked keep AntD's own primary; a locked box keeps the faint
+   disabled look. Radio-button groups (.ant-radio-button-wrapper) are not
+   touched. */
+.ant-checkbox:not(.ant-checkbox-disabled),
+.ant-radio:not(.ant-radio-disabled) {
   --ant-color-border: var(--bd-dim);
   border-width: 1.5px;
 }
