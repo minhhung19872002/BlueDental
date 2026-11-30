@@ -2360,55 +2360,6 @@ test.describe("Bệnh án", () => {
   });
 
   /**
-   * A written answer prints without the empty dotted lines left under it (BA
-   * 2026-11-30, R-1343): "4. Tóm tắt bệnh án:" and "6. Đã xử lý của tuyến
-   * dưới:" lose theirs, a heading nothing was written under keeps all of its
-   * lines, and on screen every line stays. With those lines gone the
-   * signatures stay on page 2, under "7. Điều trị ngoại trú" — they had gone
-   * over to a page of their own.
-   */
-  test("mẫu 2: a written answer prints without its empty lines, and the signatures stay on page 2", async ({ page }) => {
-    await openMedicalRecord(page);
-    await openFreshSheet(page, "Bệnh án ngoại trú Răng Hàm Mặt", {
-      "outpatient-dental.text.37":
-        "Bệnh nhân nữ 30 tuổi đến khám do mất răng cối hàm dưới T, qua thăm khám hỏi bệnh thấy: Mất răng 36 nhiều năm, khoảng phục hình tốt, nướu sừng hóa tốt, vị trí mất răng không bị viêm, ấn không đau,",
-      "outpatient-dental.text.43": "Mất răng (răng 36)",
-      "outpatient-dental.text.45": "Không",
-    });
-    const lineIds = (from: number, to: number) =>
-      Array.from({ length: to - from + 1 }, (_, at) => `outpatient-dental.text.${from + at}`);
-    // Whether each blank's line is drawn: a flowed line carries no field id, so only the blank's own.
-    const drawn = (root: Element, ids: string[]) =>
-      ids.map((id) => getComputedStyle(root.querySelector(`[data-medical-record-field="${id}"]`)!.closest("p")!).display !== "none");
-    const written = [...lineIds(38, 42), "outpatient-dental.text.44", ...lineIds(46, 52)];
-    // "2. Bệnh chuyên khoa:" has nothing written: its six lines stay.
-    const unwritten = lineIds(31, 36);
-
-    expect(await sheet(page).locator(".nfc-tpl").evaluate(drawn, written), "on screen every line stays").toEqual(
-      written.map(() => true),
-    );
-
-    await page.evaluate(() => {
-      window.print = () => undefined;
-    });
-    await page.locator(".pd-medical-bar").getByRole("button", { name: "In biểu mẫu" }).click();
-    const copy = page.locator(".mr-print-copy .nfc-tpl");
-    await expect(copy).toBeAttached();
-    await page.waitForTimeout(800);
-    await page.emulateMedia({ media: "print" });
-    const writtenOnPaper = await copy.evaluate(drawn, written);
-    const unwrittenOnPaper = await copy.evaluate(drawn, unwritten);
-    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
-    await page.emulateMedia({ media: "screen" });
-    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
-
-    expect(writtenOnPaper, "the empty lines under a written answer").toEqual(written.map(() => false));
-    expect(unwrittenOnPaper, "the lines under an unwritten heading").toEqual(unwritten.map(() => true));
-    const printed = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length;
-    expect(printed, "two sheets of two pages, the signatures on page 2").toBe(4);
-  });
-
-  /**
    * Mẫu 6 as the clinic's own copy (2026-10-29, R-1068): 15mm on every edge of
    * the sheet and of every printed page; the boxes that open a line on the left
    * margin; the blanks after "Tôi tên là", "Chức danh", "Chẩn đoán" running to the

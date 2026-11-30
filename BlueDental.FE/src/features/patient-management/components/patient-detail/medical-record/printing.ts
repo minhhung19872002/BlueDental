@@ -1,9 +1,7 @@
 import { holdLines } from "./holdLines";
-import { fitOutpatientRecords } from "./outpatientPageFit";
 import { fitProcedureRecords } from "./procedurePageFit";
 import { PRINT_COPY_CSS } from "./sheetCss";
 import { typeReady } from "./sheetFont";
-import { hideUnwrittenSpareLines } from "./spareLines";
 
 /**
  * Getting a record onto paper.
@@ -74,8 +72,6 @@ export function copySheetsForPrint(frames: readonly HTMLIFrameElement[]): () => 
     // From another document, so it has to be imported rather than adopted.
     const copy = document.importNode(sheet, true);
     carryTickBoxes(sheet, copy);
-    // An answer written on paper keeps no empty lines under it (spareLines).
-    hideUnwrittenSpareLines(copy);
     holder.append(copy);
   }
 
@@ -100,8 +96,7 @@ export function copySheetsForPrint(frames: readonly HTMLIFrameElement[]): () => 
  * The letters likewise: on a machine without Times New Roman the copy is set in
  * the face the app carries (sheetFont), fetched into this document only now.
  *
- * Then, set in its type, mẫu 7 is fitted to its page (procedurePageFit), and
- * mẫu 2's signatures to theirs (outpatientPageFit).
+ * Then, set in its type, mẫu 7 is fitted to its page (procedurePageFit).
  */
 export async function copiesReadyToPrint(within = 4000): Promise<void> {
   const pictures = Array.from(document.querySelectorAll<HTMLImageElement>(`.${COPY_CLASS} img`));
@@ -110,10 +105,7 @@ export async function copiesReadyToPrint(within = 4000): Promise<void> {
     typeReady(document, within),
   ]);
   await Promise.race([loaded, new Promise((settle) => window.setTimeout(settle, within))]);
-  document.querySelectorAll(`.${COPY_CLASS}`).forEach((copy) => {
-    fitProcedureRecords(copy);
-    fitOutpatientRecords(copy);
-  });
+  document.querySelectorAll(`.${COPY_CLASS}`).forEach(fitProcedureRecords);
 }
 
 /**
