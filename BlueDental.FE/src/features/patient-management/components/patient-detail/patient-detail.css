@@ -290,9 +290,13 @@
   color: var(--bd-sub);
   font-weight: 500;
 }
-/* Tiểu sử bệnh on record — only the value, the label keeps its grey. */
+/* Tiểu sử bệnh on record — only the value, the label keeps its grey.
+   Larger + bold so it catches the eye (BA 2026-11-30, R-1338). */
 .pd-fact-alert {
   color: var(--bd-red);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
 }
 
 /* ── Lịch hẹn gần nhất ────────────────────────────────────────────────── */

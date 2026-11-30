@@ -16560,3 +16560,10 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Spec cũ sửa theo:
   - `consulting-plan.spec.ts:1264`: nhãn mục chỉ còn ["THÔNG TIN KHÁCH HÀNG"].
   - `branch-secondary-phone.spec.ts`: chỉ sửa comment.
+
+## R-1338 — Hồ sơ bệnh nhân, Lý do đến khám: Tiểu sử bệnh chữ đỏ to hơn (2026-11-30, mức 1: tab Hồ sơ trong hồ sơ bệnh nhân)
+
+- Nguồn: BA xem ảnh R-1332 — "chữ đỏ => ok, cần to hơn để nhận biết nữa nha".
+- FE: `.pd-fact-alert` thêm `font-size: 16px; font-weight: 600; line-height: 20px` (trước là 13.5px thường, cùng cỡ cả dòng). Chỉ giá trị bệnh; nhãn "Tiểu sử bệnh:" giữ xám 13.5px, "Chưa có dữ liệu" không đổi, Về KH/Nguồn đến không đổi, dòng Tiểu sử bệnh trên đơn thuốc không đổi.
+- Kiểm tra local (bản build production qua `vite preview` :8095 + BE thật :5000, PostgreSQL thật — dev :5173 đang lỗi HMR cũ ở QuoteDetailModal nên không dùng): spec tạm tạo bệnh nhân có Tiểu sử bệnh qua API, mở `tab=profile` — giá trị rgb(229, 72, 77) / 16px / 600, nhãn rgb(65, 74, 107) / 13.5px. Ảnh chụp: tên bệnh đỏ đậm nổi rõ, dòng vẫn thẳng với icon. `tsc -b` sạch. Spec tạm đã xoá (thay đổi thuần CSS, retest mức 1).
+- Mức retest: 1.
