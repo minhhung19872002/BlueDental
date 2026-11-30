@@ -16618,3 +16618,25 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - E2E mới "mẫu 2: a written answer prints without its empty lines, and the signatures stay on page 2": dòng 38–42, 44, 46–52 hiện trên màn hình, ẩn trên bản in; 6 dòng của "2. Bệnh chuyên khoa" (chưa viết) vẫn in; in 4 trang.
 - E2E (build production `vite build --outDir dist-r`, `vite preview` :8094, BE Docker thật + PostgreSQL thật): `patient-medical-record` + `medical-record-surgical-checklists` 47/51. 4 test đỏ y hệt trên bản build không có thay đổi này (`printing.ts` của HEAD, :8095): "a row added mid-table…", "every sheet's name is shown in full…", "mẫu 5: crown and implant parts…", "picking the day…" — đều kiểm tra màn hình, không liên quan bản in.
 - Mức retest: 2 (F-30 bệnh án — bản in mọi mẫu).
+
+## R-1344 — Bộ hồ sơ: một phiếu điều trị được nằm trong nhiều bộ đang dùng (2026-11-30, mức 2: Bệnh án — Bộ hồ sơ)
+- Yêu cầu BA (file "Bệnh án -.zip"), chủ dự án chọn "Hướng B: chỉ bỏ validate": bỏ luật một phiếu chỉ thuộc một bộ đang dùng.
+- Domain: `MedicalRecordSetPlanRules` không còn chặn phiếu đã nằm ở bộ khác; phiếu đã bắt đầu điều trị vẫn không gỡ khỏi bộ được (giữ luật gỡ). Gỡ phiếu khỏi một bộ chỉ đụng bộ đó. Mã lỗi cũ "phiếu đã ở bộ khác" để trống, không cấp lại.
+- Migration `20261130100000_MedicalRecordSetPlanManySetsR1344`: index lọc duy nhất `IX_bd_medical_record_set_plans_TreatmentPlanId` → index thường; không đổi dữ liệu; Down lỗi nếu lúc đó đã có phiếu ở hai bộ.
+- FE: bảng chọn phiếu (`SlipPickTable`) không còn khoá phiếu bộ khác giữ, chỉ ghi các bộ đang giữ nó.
+- Lưu ý đánh số: làm cùng ngày với R-1342/R-1343 của phiên khác (đã push trước), nên phần này lấy R-1344..R-1346; migration đổi tên từ `…R1342` (local đã chạy lại, index thường, xoá dòng lịch sử cũ).
+- Test: BE `MedicalRecordSetTests` + `MedicalRecordSetAppServiceContractTests` (lọc MedicalRecord: Domain 35, Application 22 xanh); E2E `medical-record-set` "a slip another set holds joins a second set too…".
+- Mức retest: 2 (F-30 bộ hồ sơ).
+
+## R-1345 — Mục lục Bệnh án vẽ lại theo Main.dc.html của phòng khám (2026-11-30, mức 2: Bệnh án — mục lục bên trái)
+- Hàng gọn mỗi mẫu với nút "+" cùng màu của hàng, ô tìm kiếm + "Mở hết / Thu gọn", số đếm mọi bản đang liệt kê (kể cả bản đã huỷ đang hiện), các hàng mặc định thu gọn; nút gập trước "Bản NN" ở đầu tờ gập cả mục lục ở mọi bề rộng (vẫn mount).
+- Mới: `MedicalRecordFormRow`, `MedicalRecordIndexToggle`, `MedicalRecordIndexTools`, `useMedicalRecordIndex`; e2e mới `medical-record-index.spec.ts` + fixture `medicalRecordIndex.ts`.
+- Mức retest: 2 (F-30 bệnh án — mục lục).
+
+## R-1346 — Mẫu 5 "Dịch vụ của phiếu": chọn dịch vụ của mọi phiếu, chọn dịch vụ ngoài bộ thì phiếu vào bộ (2026-11-30, mức 2: Bệnh án — mẫu 5 + Bộ hồ sơ)
+- Yêu cầu BA (ảnh chat), chủ dự án "ok": danh sách dịch vụ của mẫu 5 lấy từ mọi phiếu điều trị còn hiệu lực của bệnh nhân, phiếu trong bộ lên trước. Dịch vụ thuộc phiếu ngoài bộ ghi "Sẽ thêm phiếu DTxx vào bộ khi lưu"; lưu thì phiếu đó vào bộ. Bỏ tick sau đó **không** gỡ phiếu khỏi bộ. Khi thêm bản mới, chỉ tick sẵn dịch vụ của phiếu trong bộ mà chưa bản nào giữ.
+- BE: `GET api/app/medical-record-set/{id}/service-choices` (quyền `PatientMedicalRecord.Read`, `MedicalRecordServiceChoiceDto` có `InSet`); `PatientMedicalRecordAppService.HoldSlipsOfAsync` gắn phiếu (qua `EnsureCanJoin`) trong Create và SetServices; dòng của bệnh nhân khác / không tồn tại → 0041. Section1Hint sửa lại cho đúng.
+- FE: `useRecordSetServiceChoices`, `useConsentServicePick` dựng hàng từ service-choices (`joinsSet`), `ConsentServiceDialog` ghi chú `.mr-consent-joins`; mutation thêm bản / đổi dịch vụ invalidates `recordSet` (`queryEntities.ts`).
+- E2E mới (describe "…(R-1346)" trong `medical-record-consent-services.spec.ts`): (1) dịch vụ ngoài bộ hiện chưa tick kèm ghi chú → tick, lưu → phiếu vào bộ, mọi lựa chọn `inSet`, tải lại hết ghi chú → bỏ tick, lưu → phiếu vẫn ở bộ; (2) bộ thứ hai: PUT dịch vụ của phiếu 2 → phiếu 2 vào bộ đó, bộ đầu không đổi; dòng của bệnh nhân khác → 403/0041, không đổi gì. Fixture `clickAddSheet` chỉ tick hàng của bộ.
+- Chạy (sau khi rebase lên develop có R-1342/R-1343; build production `vite preview` :8112, BE host :5000 + PostgreSQL thật): `medical-record-consent-services` + `medical-record-set` + `medical-record-index` + `medical-record-surgical-checklists` + `patient-medical-record`, 2 worker: 50 passed, 12 failed; chạy lại 12 test đó 1 worker: 10 xanh, còn "picking the day…" (đỏ có sẵn từ R-1331/R-1324, chứng minh trên HEAD 800309fb) và "a long name under a signature…" — chạy riêng xanh (flake theo tải/thứ tự). tsc sạch.
+- Mức retest: 2 (F-30 bệnh án — mẫu 5 + bộ hồ sơ).
