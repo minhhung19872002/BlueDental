@@ -12,8 +12,12 @@ import { copyLabel, sheetMeta } from "./MedicalRecordSheetCard";
  * - a search over "N. form name", "Bản NN", its date line and a renamed title,
  *   blind to case and accents; a form whose name matches keeps all its copies,
  *   otherwise only the copies that match, and a form with neither drops out;
- * - only the open sheet's form starts open; opening a sheet opens its form too,
- *   and the rows the user opened stay open; while searching every match is open.
+ * - every row starts open (BA, 2026-11-30, R-1350: folded rows cost a click
+ *   to reach a copy); the user folds the ones they like, a sheet opened from
+ *   anywhere opens its row again, and while searching every match is open.
+ *
+ * It keeps the rows folded rather than the ones open, so a form the list gains
+ * later starts open too.
  */
 
 type Form = MedicalRecordFormSpec["form"];
@@ -43,14 +47,18 @@ function sheetText(sheet: PatientMedicalRecordDto, ordinal: number): string {
 export function useMedicalRecordIndex({ forms, sheets, ordinalOf, activeId }: Input) {
   const [query, setQuery] = useState("");
   const activeForm = sheets.find((sheet) => sheet.id === activeId)?.form ?? null;
-  const [openForms, setOpenForms] = useState<ReadonlySet<Form>>(
-    () => new Set(activeForm === null ? [] : [activeForm]),
-  );
+  const [foldedForms, setFoldedForms] = useState<ReadonlySet<Form>>(() => new Set());
   // A sheet opened from anywhere (a click, "Thêm", the first load) opens its row.
   const [seenForm, setSeenForm] = useState(activeForm);
   if (activeForm !== seenForm) {
     setSeenForm(activeForm);
-    if (activeForm !== null) setOpenForms((open) => new Set(open).add(activeForm));
+    if (activeForm !== null && foldedForms.has(activeForm)) {
+      setFoldedForms((folded) => {
+        const next = new Set(folded);
+        next.delete(activeForm);
+        return next;
+      });
+    }
   }
 
   const searching = foldForSearch(query) !== "";
@@ -64,7 +72,7 @@ export function useMedicalRecordIndex({ forms, sheets, ordinalOf, activeId }: In
         spec,
         sheets: shown,
         count: own.length,
-        open: searching || openForms.has(spec.form),
+        open: searching || !foldedForms.has(spec.form),
         active: spec.form === activeForm,
       },
     ];
@@ -75,8 +83,8 @@ export function useMedicalRecordIndex({ forms, sheets, ordinalOf, activeId }: In
     : t("Patient:MedRecord:IndexSummary", forms.length, sheets.length);
 
   const toggle = (form: Form) =>
-    setOpenForms((open) => {
-      const next = new Set(open);
+    setFoldedForms((folded) => {
+      const next = new Set(folded);
       if (!next.delete(form)) next.add(form);
       return next;
     });
@@ -87,7 +95,7 @@ export function useMedicalRecordIndex({ forms, sheets, ordinalOf, activeId }: In
     entries,
     summary,
     toggle,
-    expandAll: () => setOpenForms(new Set(forms.map((spec) => spec.form))),
-    collapseAll: () => setOpenForms(new Set()),
+    expandAll: () => setFoldedForms(new Set()),
+    collapseAll: () => setFoldedForms(new Set(forms.map((spec) => spec.form))),
   };
 }

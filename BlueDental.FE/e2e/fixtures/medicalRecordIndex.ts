@@ -1,9 +1,9 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * "Mục lục bệnh án" folds its form rows (R-1345): only the open sheet's form
- * starts open, so a test that reaches for the copies of another form opens its
- * row first, as a user would.
+ * "Mục lục bệnh án" folds its form rows (R-1345); they all start open since
+ * R-1350, but a test that reaches for a form's copies still makes sure its
+ * row is open, as a user would.
  */
 
 /** A form's row in the index, e.g. "Bìa hồ sơ bệnh án" or "3. Bệnh án chỉnh nha". */

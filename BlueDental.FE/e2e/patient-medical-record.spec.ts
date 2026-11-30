@@ -498,7 +498,7 @@ test.describe("Bệnh án", () => {
     await openMedicalRecord(page);
     await openSheet(page, "Bìa hồ sơ bệnh án");
 
-    // Folded rows list no cards; "Mở hết" lists every copy the set has.
+    // "Mở hết" makes sure every copy the set has is listed.
     await expandAllForms(page);
     const total = await page.locator(".pd-sheet-card").count();
     await page.locator(".pd-medical-bar").getByText("Toàn bộ", { exact: true }).click();
@@ -802,7 +802,7 @@ test.describe("Bệnh án", () => {
      * every copy made from them is several windows of content otherwise.
      */
     await page.getByRole("button", { name: "Mở rộng mục lục bệnh án" }).click();
-    // Rows start folded since R-1345; every copy listed is the long list meant here.
+    // Every copy listed (rows start open since R-1350) is the long list meant here.
     await expandAllForms(page);
     const listScrolling = await page.evaluate(() => {
       const index = document.querySelector<HTMLElement>(".pd-medical-index")!;

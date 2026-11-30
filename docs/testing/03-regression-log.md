@@ -16673,3 +16673,10 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - E2E (build production `vite preview` :8094, BE Docker + PostgreSQL thật): `patient-medical-record` + `medical-record-field-suggestions` 49/51 sau sửa — 2 đỏ có sẵn ("a row added mid-table…", "picking the day…"). Sau khi rebase lên R-1348 (viền checkbox) chạy lại "every form shares…", "a browser extension's block…", "taken out stay…": xanh.
   - Cập nhật: "every form draws…" mẫu 2 126 → 116 ô; "every form shares…" và "a browser extension's block…" mẫu 2 in 5 → 3 trang; "lines pasted…" (Bệnh chuyên khoa 30–32, Tóm tắt 37–39 + `39.1–39.5`, dán vào ô tiêu đề mục 6 đẩy text.47 đã viết xuống, dán định dạng vào 20–21, dòng dài ở text.90 → `90.1`); "Ctrl+Z…" Enter ở text.32; gợi ý mẫu 2 bấm dòng dưới text.32 thay 34; "taken out stay…" danh sách 24 dòng.
 - Mức retest: 2 (F-30 bệnh án — mẫu 2).
+
+## R-1350 — Mục lục Bệnh án: mọi hàng mẫu mở sẵn (2026-11-30, mức 2: Bệnh án — mục lục bên trái)
+- Phản hồi BA trên UAT về R-1345: hàng gập sẵn khiến phải bấm thêm một lần mới tới bản → "default expand tất cả".
+- `useMedicalRecordIndex` giữ tập hàng **đã gập** thay vì tập hàng mở: mặc định mọi hàng mở, mẫu nạp sau cũng mở; mở một tờ thì hàng của nó mở lại; "Thu gọn" / "Mở hết" / mũi tên giữ nguyên.
+- E2E `medical-record-index` "rows start open (R-1350)…": 12 hàng mở, 4 bản hiện ngay; mở tờ khác không gập hàng nào. Chú thích fixture / `patient-medical-record` cập nhật.
+- Chạy (build production `vite preview` :8112, BE host :5000 + PostgreSQL thật, 2 worker): `medical-record-index` + `medical-record-set` + `medical-record-consent-services` + `patient-medical-record` 56 passed, 2 failed — `consent-services:102` chạy riêng xanh (4/4), "picking the day…" đỏ có sẵn. tsc + eslint sạch.
+- Mức retest: 2 (F-30 bệnh án — mục lục).

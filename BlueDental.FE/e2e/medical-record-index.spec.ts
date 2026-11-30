@@ -15,7 +15,7 @@ import {
  *
  * Under the set picker: a search "Tìm mục hồ sơ, bản…", "N mục · M bản" and
  * "Mở hết / Thu gọn"; each form a folding row (caret, colour square, name,
- * copy count, "+"), only the open sheet's form starting open; its copies nested
+ * copy count, "+"), every row starting open (R-1350); its copies nested
  * under it as `Bản NN` over the date line, with no chip but "Đã hủy" (the BA
  * dropped the mockup's "Tất cả phiếu" / "DT01 +2" tags).
  *
@@ -70,7 +70,7 @@ test.describe("Mục lục bệnh án — R-1345", () => {
     await login(page);
   });
 
-  test("rows start folded but the open sheet's; a caret, Thu gọn and Mở hết fold and unfold them", async ({
+  test("rows start open (R-1350); a caret, Thu gọn and Mở hết fold and unfold them", async ({
     page,
   }) => {
     const patientId = await seedIndex(page, false);
@@ -96,11 +96,19 @@ test.describe("Mục lục bệnh án — R-1345", () => {
     expect(layout.overlaps).toEqual([]);
     expect(layout.wrapped, "the longest names take a second line").toBeGreaterThan(0);
 
-    // Only the open sheet's form is unfolded, and it is the one marked active.
-    await expect(toggles(page, true)).toHaveCount(1);
-    const openRow = page.locator(".pd-medical-form", { has: toggles(page, true) });
-    await expect(openRow).toHaveClass(/pd-medical-form--active/);
-    await expect(openRow.locator(".pd-sheet-card--active")).toHaveCount(1);
+    // Every row starts open, every copy listed (R-1350); the open sheet's form
+    // is the one marked active.
+    await expect(toggles(page, false)).toHaveCount(0);
+    await expect(toggles(page, true)).toHaveCount(FORMS);
+    await expect(page.locator(".pd-sheet-card")).toHaveCount(4);
+    const activeRow = page.locator(".pd-medical-form--active");
+    await expect(activeRow).toHaveCount(1);
+    await expect(activeRow.locator(".pd-sheet-card--active")).toHaveCount(1);
+
+    // Opening another sheet folds nothing.
+    await formRow(page, CARE).locator(".pd-sheet-card").click();
+    await expect(formRow(page, CARE)).toHaveClass(/pd-medical-form--active/);
+    await expect(toggles(page, false)).toHaveCount(0);
 
     await tools(page).getByRole("button", { name: "Thu gọn", exact: true }).click();
     await expect(toggles(page, true)).toHaveCount(0);
