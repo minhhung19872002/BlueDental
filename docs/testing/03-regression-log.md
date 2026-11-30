@@ -16653,3 +16653,12 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Cập nhật: "every form draws…" mẫu 2 140 → 126 ô; "lines pasted…" (mục 4 còn 38–40 nên 8 dòng dán thêm `40.1–40.4`, dòng dài + "Tái khám" ở text.50 → `50.1`); "Ctrl+Z…" Enter ở text.34 thay 36.
   - Mới: "mẫu 2: the dotted lines taken out stay on a sheet already written on them".
 - Mức retest: 2 (F-30 bệnh án — mẫu 2).
+
+## R-1348 — Mọi checkbox và radio: viền đậm, đọc được trên nền trắng (2026-11-30, mức 1: CSS dùng chung)
+- Yêu cầu BA (chat, ảnh modal Sửa bộ hồ sơ): "Set All checkbox => border đậm lên". Phần "xoá mục 1" của modal đó KHÔNG làm (owner: chỉ checkbox).
+- Trước: chỉ ô chọn của bảng (R-984) và bảng phiếu trong modal Bộ hồ sơ đổi `--ant-color-border` sang `--bd-dim`; mọi ô khác lấy `colorBorder` = `--bd-line` #e7eaf6, gần như mất trên nền trắng (vd. "2. Mục hiển thị").
+- `src/styles/index.css`: một quy tắc chung `.ant-checkbox:not(.ant-checkbox-disabled), .ant-radio:not(.ant-radio-disabled) { --ant-color-border: var(--bd-dim); border-width: 1.5px }` thay quy tắc riêng của bảng; bỏ bản trùng `.rs-slips` trong `record-set.css`. Hover / đã tick giữ primary của AntD; ô khoá vẫn nhạt; nhóm Radio.Button không đổi. Checkbox `<input>` gốc (CSKH gửi tin, Lịch nghỉ) do trình duyệt vẽ, không đổi.
+- `consent-services.css` (mẫu 5 "Dịch vụ của phiếu"): quy tắc R-1334 nhắm `.ant-checkbox-inner` — AntD 6 không còn phần tử đó nên chưa từng có tác dụng; đổi sang swap biến → ô ở đây đậm hơn nữa (`--bd-ink-3`) đúng ý R-1334.
+- Lưu ý đo được: Chrome làm tròn viền 1.5px xuống 1px (getComputedStyle 1px ở DPR 1/1.25/1.5/2), nên thay đổi thấy được là màu; 2px mới dày hẳn.
+- Kiểm (dev server :5173, BE :5000 + PostgreSQL thật, Playwright đọc vị trí/kích thước mọi `.ant-checkbox(-wrapper)`/`.ant-radio(-wrapper)` + scrollHeight/scrollWidth ở trạng thái mới và trạng thái cũ (chèn lại #e7eaf6 / 1px), sau 700ms cho transition): 62 route (gồm 11 tab /taxonomy, Labo, Vật tư 22 ô, CSKH gửi tin, đăng nhập), 10 tab hồ sơ bệnh nhân, modal Sửa bộ hồ sơ (16 ô), dialog mẫu 5 (8 ô) — 0 lệch. `.ant-checkbox`/`.ant-radio` là border-box kích thước cố định nên độ dày viền không đổi kích thước ngoài.
+- Mức retest: 1 (visual smoke). Không đụng file trong `features/taxonomy/`.

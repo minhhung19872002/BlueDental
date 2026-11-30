@@ -81,8 +81,8 @@
   font-style: italic;
 }
 
-.mr-consent-list .ant-checkbox:not(.ant-checkbox-checked) .ant-checkbox-inner {
-  border-color: var(--bd-ink-3);
+.mr-consent-list .ant-checkbox:not(.ant-checkbox-disabled) {
+  --ant-color-border: var(--bd-ink-3);
 }
 
 .mr-consent-amount {

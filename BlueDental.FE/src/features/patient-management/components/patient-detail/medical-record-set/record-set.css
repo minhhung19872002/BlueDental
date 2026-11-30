@@ -311,14 +311,6 @@
 .rs-slips .rs-slips-check {
   width: 36px;
 }
-/* The tick boxes get a border that reads on white, as in the app's tables
-   (R-984): the theme's `colorBorder` (--bd-line) all but vanishes. Only the
-   variable is swapped, so hover and ticked keep AntD's own primary; a locked
-   slip's box keeps the faint disabled look. */
-.rs-slips .ant-checkbox:not(.ant-checkbox-disabled) {
-  --ant-color-border: var(--bd-dim);
-  border-width: 1.5px;
-}
 .rs-slip-row--checked td {
   background: var(--bd-blue-pale);
 }
