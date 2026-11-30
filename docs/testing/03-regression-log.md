@@ -16600,3 +16600,11 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - `taxonomy-dialogs` :104 (nhà cung cấp Labo mới tạo không có trong ô chọn), :256 (chi nhánh không có nhóm `care_service`), :456 (`getByLabel("Khác")` trúng 2 phần tử).
   - `taxonomy-import-api` :708 (không còn lựa chọn Nhóm quyền `dentist` trong /staff).
 - Mức retest: 2 (màn Danh mục đã chốt — chạy lại bộ test §17).
+
+## R-1342 — Mẫu 12 Bảng kiểm đếm gạc: chừa chỗ ký tên trên tên điều dưỡng (2026-11-30, mức 1: Bệnh án — mẫu 12 màn hình và bản in)
+- Yêu cầu BA (ảnh màn hình mẫu 12): "Chỗ này chừa chỗ ký tên nữa nha" — ô tên Điều dưỡng vòng trong / vòng ngoài nằm sát ngay dưới "(Ký, ghi rõ họ tên)", không còn chỗ ký.
+- Nguyên nhân: luật R-1276 `p>em+br~br{display:none}` ẩn hai dòng trống giữa "(Ký…)" và ô tên.
+- `sheetCss.ts`: ô tên trong khối ký mẫu 12 `margin-top:72px` (màn hình và bản in); tên vẫn in không chấm như phòng khám yêu cầu 2026-11-16. Không đổi template, không API.
+- Đo (PDF in thật qua "In biểu mẫu", patient local 3a24f4cc-1793-…): "(Ký, ghi rõ họ tên)" đáy 695,8pt, tên 754,2pt → ~58pt (~2cm) để ký; vẫn **1 trang**, còn ~30pt dư trên lề dưới 15mm.
+- E2E (build production `vite build --outDir dist-r`, `vite preview` :8094, BE Docker thật + PostgreSQL thật): `medical-record-surgical-checklists` 3/3 xanh; test mẫu 12 thêm kiểm tra khoảng cách "(Ký…)" → ô tên ≥ 60px và vẫn in 1 trang dọc.
+- Mức retest: 1 (CSS khối ký mẫu 12).
