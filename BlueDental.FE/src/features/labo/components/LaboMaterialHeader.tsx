@@ -13,7 +13,7 @@ interface Props {
 }
 
 /**
- * The right pane's head (BA P1011): the selected group's name with its code,
+ * The right pane's head (BA P1011): the selected Dịch vụ's name,
  * the line that says how the catalog reads on the Phiếu yêu cầu, then the
  * search and Tạo vật liệu.
  */
@@ -24,7 +24,6 @@ export function LaboMaterialHeader({ group, keyword, onKeywordChange, onOpenGrou
         <div className="bd-labo-material-head">
           <h2 className="bd-labo-material-title">
             {group.name}
-            {group.code && <span className="bd-labo-material-groupcode">{group.code}</span>}
           </h2>
           <p className="bd-labo-material-hint">{t("Labo:Material:SlipHint")}</p>
         </div>

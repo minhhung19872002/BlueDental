@@ -17,8 +17,11 @@ export function comboFigures(entry: CatalogEntryDto) {
   };
 }
 
-/** The name cell of a combo: its layers mark, the COMBO tag, and "code · N thành phần · M đơn vị". */
-export function ComboNameCell({ entry }: { entry: CatalogEntryDto }) {
+/**
+ * The name cell of a combo: its layers mark, the COMBO tag, and "code · N thành phần · M đơn vị"
+ * — the code left out where the tab hides it (R-1341).
+ */
+export function ComboNameCell({ entry, hideCode = false }: { entry: CatalogEntryDto; hideCode?: boolean }) {
   const { units } = comboFigures(entry);
   return (
     <div className="bd-cat-inline3">
@@ -32,7 +35,7 @@ export function ComboNameCell({ entry }: { entry: CatalogEntryDto }) {
           {entry.isDeleted && <span className="bd-combo-tag bd-combo-tag--off">{t("Taxonomy:Combo:Inactive")}</span>}
         </p>
         <p className="bd-cat-subtle">
-          {[entry.code, t("Taxonomy:Combo:PartCount", entry.comboItems.length), t("Taxonomy:Combo:UnitCount", units)]
+          {[hideCode ? null : entry.code, t("Taxonomy:Combo:PartCount", entry.comboItems.length), t("Taxonomy:Combo:UnitCount", units)]
             .filter(Boolean)
             .join(" · ")}
         </p>

@@ -1,8 +1,4 @@
-import {
-  laboMaterialGroupRank,
-  type LaboMaterialOption,
-  type LaboServiceOption,
-} from "@/hooks/useLaboPickers";
+import type { LaboMaterialOption, LaboServiceOption } from "@/hooks/useLaboPickers";
 
 /**
  * Dịch vụ & vật liệu of the Phiếu yêu cầu (P1311): one Dịch vụ — a group of
@@ -13,9 +9,6 @@ export interface SlipServiceItem {
   value: string;
   label: string;
 }
-
-const rankOf = (service: LaboServiceOption) =>
-  service.code ? laboMaterialGroupRank(service.code) : Number.MAX_SAFE_INTEGER;
 
 /**
  * The materials a slip may pick from: active ones, and those it already holds
@@ -31,10 +24,10 @@ export const serviceOfMaterials = (
 ): string | undefined => materials.find((material) => held.includes(material.value))?.serviceId;
 
 /**
- * The Dịch vụ rows: the three fixed groups in their order, then the ones the
- * branch added (P1311) in the catalog's order. A group made before P1011
- * shows only while the slip already holds one of its materials, so an old
- * order still reads as written.
+ * The Dịch vụ rows: the ones the branch added (P1311) in the catalog's order
+ * (no fixed ones since R-1340). A group made before P1011 shows only while
+ * the slip already holds one of its materials, so an old order still reads
+ * as written.
  */
 export function slipServices(
   services: LaboServiceOption[],
@@ -42,9 +35,8 @@ export function slipServices(
   held: readonly string[],
 ): SlipServiceItem[] {
   const heldService = serviceOfMaterials(materials, held);
-  return [...services]
-    .sort((a, b) => rankOf(a) - rankOf(b))
-    .filter((service) => service.code !== undefined || service.added || service.value === heldService)
+  return services
+    .filter((service) => service.added || service.value === heldService)
     .map(({ value, label }) => ({ value, label }));
 }
 

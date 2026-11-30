@@ -21,6 +21,8 @@ interface Props {
   showGroupColumn: boolean;
   /** Vật liệu nha khoa: the brand, origin and warranty columns (the group column gives the kind). */
   restoration?: boolean;
+  /** Dịch vụ: the server-made code is not shown under the name (R-1341). */
+  hideCode?: boolean;
   isLoading: boolean;
   emptyText?: string;
   canReorder: boolean;
@@ -78,6 +80,7 @@ export function CatalogEntryTable({
   priced,
   showGroupColumn,
   restoration = false,
+  hideCode = false,
   isLoading,
   emptyText,
   canReorder,
@@ -129,14 +132,14 @@ export function CatalogEntryTable({
       {
         key: "name",
         title: entityLabel,
-        render: (_, entry) => entry.isCombo ? <ComboNameCell entry={entry} /> : (
+        render: (_, entry) => entry.isCombo ? <ComboNameCell entry={entry} hideCode={hideCode} /> : (
           <div className="bd-cat-inline3">
             <LetterAvatar name={entry.name} />
             <div className="bd-min0">
               <p className={entry.isDeleted ? "bd-cat-name bd-cat-name--deleted" : "bd-cat-name"}>
                 {entry.name}
               </p>
-              {entry.code && <p className="bd-cat-subtle">{entry.code}</p>}
+              {entry.code && !hideCode && <p className="bd-cat-subtle">{entry.code}</p>}
             </div>
           </div>
         ),
@@ -236,7 +239,7 @@ export function CatalogEntryTable({
     );
 
     return list;
-  }, [canReorder, drag, entityLabel, onCopy, onDelete, onEdit, onReorder, priced, restoration, rows.length, showGroupColumn]);
+  }, [canReorder, drag, entityLabel, hideCode, onCopy, onDelete, onEdit, onReorder, priced, restoration, rows.length, showGroupColumn]);
 
   // Only combos open; a single service has nothing under it.
   const hasCombos = rows.some((entry) => entry.isCombo);
