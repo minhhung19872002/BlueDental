@@ -631,6 +631,8 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="12"]>table[data-record-section="signature"]{margin-top:31.3px}
 .nfc-tpl.nfc-tpl[data-form="12"]>table[data-record-section="signature"]>tbody>tr>td{padding-top:0;padding-bottom:0}
 .nfc-tpl.nfc-tpl[data-form="12"]>table[data-record-section="signature"] p>em+br~br{display:none}
+/* Room to sign between "(Ký, ghi rõ họ tên)" and the name, on screen and paper (BA 2026-11-30: "chừa chỗ ký tên nữa nha"). */
+.nfc-tpl.nfc-tpl[data-form="12"]>table[data-record-section="signature"] .nfc-medical-record-text-field{margin-top:72px}
 @media print{
   .nfc-tpl [data-grid-cell] .nfc-medical-record-text-field{border-bottom:0!important;--nfc-dots:0!important}
   .nfc-tpl table[data-record-section="surgical-count"] td:first-child .nfc-medical-record-text-field:not([data-field-full-width="true"]){border-bottom:1px dotted #000!important;--nfc-dots:1!important}

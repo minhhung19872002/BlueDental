@@ -327,6 +327,10 @@ test.describe("Bệnh án — mẫu 11 and mẫu 12, the clinic's surgical check
       await signers.evaluateAll((els) => els.map((el) => getComputedStyle(el).borderBottomStyle)),
     ).toEqual(["none", "none"]);
     await page.emulateMedia({ media: "screen" });
+    // Room to sign between "(Ký, ghi rõ họ tên)" and the name (BA 2026-11-30, R-1342).
+    const signHint = await sheet(page).locator('table[data-record-section="signature"] em').first().boundingBox();
+    const signerBox = await signers.first().boundingBox();
+    expect((signerBox?.y ?? 0) - ((signHint?.y ?? 0) + (signHint?.height ?? 0))).toBeGreaterThanOrEqual(60);
 
     const lost = `Thiếu 1 gạc ${runId()}`;
     await blank(page, "surgical-count.check.1").check();
