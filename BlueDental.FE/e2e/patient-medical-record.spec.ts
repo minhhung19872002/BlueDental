@@ -309,10 +309,9 @@ test.describe("Bệnh án", () => {
       { form: "Phiếu tư vấn và xác nhận đồng ý điều trị", blanks: 75, boxes: 17, pages: 2 },
       // The reference's 49, plus a blank after "Tê môi, tê lưỡi" (BA, 2026-11-02, R-1132).
       { form: "Giấy đồng ý thực hiện phẫu thuật/thủ thuật", blanks: 50, boxes: 26, pages: 2 },
-      // 38 of the reference's, plus our drawing blank for "Lược đồ"; since the BA's
-      // Word copy (R-1280) a blank for the place before the signing day, and the
-      // tenth TRÌNH TỰ line only on a sheet already written on it.
-      { form: "Phiếu phẫu thuật/thủ thuật", blanks: 39, boxes: 2, pages: 1 },
+      // 38 of the reference's, plus our drawing blank for "Lược đồ" and, since the
+      // BA7 Word copy (2026-11-30), an eleventh TRÌNH TỰ row; no place before the signing day.
+      { form: "Phiếu phẫu thuật/thủ thuật", blanks: 40, boxes: 2, pages: 1 },
       // The BA's Word copies: seventeen log rows on mẫu 8 (R-1281), twenty on mẫu 9 (R-1282).
       { form: "Phiếu theo dõi điều trị", blanks: 75, boxes: 2, pages: 1 },
       { form: "Phiếu chăm sóc", blanks: 108, boxes: 2, pages: 1 },
@@ -2082,7 +2081,7 @@ test.describe("Bệnh án", () => {
       ["Phiếu Tư Vấn Tổng Quát", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 1],
       ["Phiếu tư vấn và xác nhận đồng ý điều trị", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 2],
       ["Giấy đồng ý thực hiện phẫu thuật/thủ thuật", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 2],
-      ["Phiếu phẫu thuật/thủ thuật", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 1],
+      ["Phiếu phẫu thuật/thủ thuật", "16px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 1],
       ["Phiếu theo dõi điều trị", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 1],
       ["Phiếu chăm sóc", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 1],
     ];
@@ -2135,8 +2134,9 @@ test.describe("Bệnh án", () => {
         };
       });
       await page.emulateMedia({ media: "screen" });
-      // Mẫu 7, 8 and 9 print the dots their Word copies have in every table blank (R-1286).
-      const dottedTables = [7, 8, 9].includes(FORM_NUMBER[form]);
+      // Mẫu 8 and 9 print the dots their Word copies have in every table blank (R-1286);
+      // mẫu 7's TRÌNH TỰ rows are ruled by their own dotted borders instead (BA7, 2026-11-30).
+      const dottedTables = [8, 9].includes(FORM_NUMBER[form]);
       if (lines.inGrid !== null) expect(lines.inGrid, `${form} · grid blank on paper`).toBe(dottedTables ? "dotted" : "none");
       if (lines.gridDots !== null) expect(lines.gridDots, `${form} · grid blank's dots on paper`).toBe(dottedTables ? "1" : "0");
       if (lines.outside !== null) expect(lines.outside, `${form} · other blank on paper`).toBe("dotted");
@@ -2441,13 +2441,16 @@ test.describe("Bệnh án", () => {
 
   /**
    * Mẫu 7 as the clinic's own copy (2026-10-29, R-1073), then the BA's Word
-   * copy (R-1280): 12.5pt type; 12.5mm above, 7.5mm below and 15mm at the sides
-   * of the sheet and of every printed page; Word's 1.5 lines (1.725 × the
-   * size); the letterhead on the left margin; MS / Mã người bệnh a
-   * column of labels and a column of blanks against the right margin; the
-   * blanks after Chẩn đoán sau … Số đăng ký running to the right margin on the
-   * line they start on, and the lines a long Chẩn đoán trước goes on to
-   * reaching it too.
+   * copy (R-1280), then the clinic's BA7 Word copy (2026-11-30): 12pt type;
+   * 10mm above and below, 20mm left and 17mm right — where Word's dots and
+   * table end — on the sheet and on every printed page; Word's 1.15 lines
+   * (15.87pt); the letterhead on the left margin; MS / Mã người bệnh a column
+   * of labels and a column of blanks against the right margin; the blanks after
+   * Chẩn đoán sau … Số đăng ký running to the right margin on the line they
+   * start on, and the lines a long Chẩn đoán trước goes on to reaching it too;
+   * eleven TRÌNH TỰ rows of Word's 23pt, ruled dotted; "…… Giờ……Ngày ……/……/20……"
+   * with no place before it. However long that diagnosis, the sheet prints on
+   * one page with its signature (owner, 2026-11-30).
    */
   test("mẫu 7: Word's margins, the letterhead, the MS block and the blanks to the right margin", async ({ page }) => {
     const mm = (value: number) => (value / 25.4) * 96;
@@ -2468,7 +2471,7 @@ test.describe("Bệnh án", () => {
         };
         const ids = root.querySelector(".record-ids");
         const blank = (id: string) => root.querySelector(`[data-medical-record-field="procedure-record.${id}"]`)!;
-        const reaching = ["text.2", "text.3", "text.4", "text.5", "text.6", "text.11", "text.31", "text.33", "text.34", "text.35"].map((id) => {
+        const reaching = ["text.2", "text.3", "text.4", "text.5", "text.6", "text.31", "text.33", "text.34", "text.35"].map((id) => {
           const node = blank(id);
           return { id, right: right - node.getBoundingClientRect().right, lines: node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight) };
         });
@@ -2482,13 +2485,29 @@ test.describe("Bệnh án", () => {
           idsRight: right - (ids?.getBoundingClientRect().right ?? 0),
           reaching,
           flowed: Array.from(root.querySelectorAll('[data-flow-of="procedure-record.text.1"]')).map((node) => right - node.getBoundingClientRect().right),
+          rows: Array.from(root.querySelectorAll(":scope > table:not([data-borderless]) td:not(.nfc-medical-record-drawing-cell) > p")).map((row) => ({
+            height: row.getBoundingClientRect().height,
+            rule: getComputedStyle(row).borderBottomStyle,
+          })),
+          place: root.querySelector('[data-medical-record-field="procedure-record.text.42"]') !== null,
+          // The signing line as it reads, each blank as "…".
+          signingDay: Array.from(blank("text.36").closest("p")?.childNodes ?? [])
+            .slice(0, Array.from(blank("text.36").closest("p")?.childNodes ?? []).findIndex((node) => node.nodeName === "BR"))
+            .map((node) => (node instanceof Element && node.querySelector("[data-medical-record-field]") ? "…" : (node.textContent ?? "")))
+            .join(""),
         };
       });
 
-    expect(layout.fontSize, "type").toBe("17.333px");
-    const margins = [mm(12.5), mm(15), mm(7.5), mm(15)];
+    expect(layout.fontSize, "type").toBe("16px");
+    const margins = [mm(10), mm(17), mm(10), mm(20)];
     layout.padding.forEach((edge, at) => expect(edge, "sheet margin").toBeCloseTo(margins[at], 1));
-    expect(layout.lineHeight, "Word's 1.5 lines").toBeCloseTo(1.725, 2);
+    expect(layout.lineHeight, "Word's 1.15 lines").toBeCloseTo(15.87 / 12, 2);
+    expect(layout.rows, "eleven TRÌNH TỰ rows").toHaveLength(11);
+    // Word's 23pt a row with its dotted rule; the last one closes on the table's own border.
+    layout.rows.slice(0, -1).forEach(({ height }) => expect(height, "a TRÌNH TỰ row is Word's 23pt").toBeCloseTo(30.67, 0));
+    expect(layout.rows.slice(0, -1).map(({ rule }) => rule), "rows ruled dotted").toEqual(Array(10).fill("dotted"));
+    expect(layout.place, "no place before the signing day").toBe(false);
+    expect(layout.signingDay, "the signing day as Word's").toBe("… Giờ…Ngày …/…/20…");
     expect(Math.abs(layout.letterhead), "letterhead on the left margin").toBeLessThan(1);
     expect(layout.labels, "MS labels").toHaveLength(2);
     for (const at of layout.labels) expect(at, "labels in one column").toBeCloseTo(layout.labels[0], 0);
@@ -2503,19 +2522,27 @@ test.describe("Bệnh án", () => {
 
     // On paper the margin is the page's, on every page: a page of its own, and no padding on the sheet.
     await page.evaluate(() => {
-      window.print = () => undefined;
+      window.print = () => {
+        document.body.dataset.printAsked = "true";
+      };
     });
     await page.locator(".pd-medical-bar").getByRole("button", { name: "In biểu mẫu" }).click();
     const copy = page.locator(".mr-print-copy .nfc-tpl");
     await expect(copy).toBeAttached();
+    // The copy is fitted to its page before the print dialog is asked for.
+    await expect(page.locator("body[data-print-asked]")).toBeAttached();
     await page.emulateMedia({ media: "print" });
     const printed = await copy.evaluate((node) => {
       const style = getComputedStyle(node);
       return { page: style.getPropertyValue("page"), padding: style.paddingTop };
     });
+    // The long diagnosis runs three lines more than the blank form, which carried the signature
+    // over before (R-1286): the TRÌNH TỰ rows give up their room, and it stays on the one page.
+    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
     await page.emulateMedia({ media: "screen" });
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
     expect(printed).toEqual({ page: "procedure-record", padding: "0px" });
+    expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length, "one page, signature included").toBe(1);
   });
 
   /**
@@ -2746,7 +2773,7 @@ test.describe("Bệnh án", () => {
     await openFreshSheet(page, outpatient);
     // Five since the BA's Word sizes (R-1268).
     expect(await printedPages([], true), `${outpatient} · printed pages`).toBe(5);
-    // Mẫu 7 on the 15mm page since R-1073, on a page of its own (12.5mm / 7.5mm) since R-1280.
+    // Mẫu 7 on the 15mm page since R-1073, on a page of its own since R-1280 (10mm / 17mm / 10mm / 20mm since BA7, 2026-11-30).
     await openFreshSheet(page, procedure);
     expect(await printedPages([], true), `${procedure} · printed pages`).toBe(1);
     // Mẫu 10 on a page of its own (18mm / 20mm / 18mm / 22mm) since R-1327.
