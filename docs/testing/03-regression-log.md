@@ -16662,3 +16662,14 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Lưu ý đo được: Chrome làm tròn viền 1.5px xuống 1px (getComputedStyle 1px ở DPR 1/1.25/1.5/2), nên thay đổi thấy được là màu; 2px mới dày hẳn.
 - Kiểm (dev server :5173, BE :5000 + PostgreSQL thật, Playwright đọc vị trí/kích thước mọi `.ant-checkbox(-wrapper)`/`.ant-radio(-wrapper)` + scrollHeight/scrollWidth ở trạng thái mới và trạng thái cũ (chèn lại #e7eaf6 / 1px), sau 700ms cho transition): 62 route (gồm 11 tab /taxonomy, Labo, Vật tư 22 ô, CSKH gửi tin, đăng nhập), 10 tab hồ sơ bệnh nhân, modal Sửa bộ hồ sơ (16 ô), dialog mẫu 5 (8 ô) — 0 lệch. `.ant-checkbox`/`.ant-radio` là border-box kích thước cố định nên độ dày viền không đổi kích thước ngoài.
 - Mức retest: 1 (visual smoke). Không đụng file trong `features/taxonomy/`.
+
+## R-1349 — Mẫu 2: bớt thêm dòng chấm để chữ ký ở trang 2 và bảng hồ sơ ở trang Tổng kết (2026-11-30, mức 2: Bệnh án — mẫu 2 màn hình và bản in)
+- Yêu cầu BA (3 ảnh bản in sau R-1347): "tiếp tục hạn chế mấy dòng chấm chỗ này, mục đích là để table ở ảnh 2 không bị xuống dòng và có thể giảm thêm các dòng chấm ở trên để ảnh 3 không bị xuống dòng chỗ ký tên" — bảng Hồ sơ, phim, ảnh / Người giao / Người nhận rơi sang trang sau trang Tổng kết; mục 7 + khối ký rơi sang trang 3.
+- Đo trên bản sao in (vùng in 275mm = 1039px; patient local 3a24f4cc-1793-…, mục 4 có chữ chảy 2 dòng, 5 "Mất răng (răng 36)", 6 "Không"): trang 2 tới hết khối ký vượt 212px, mỗi dòng chấm 27,6px → bỏ 8 dòng; trang Tổng kết tới hết bảng vượt 12px, mỗi dòng 26,4px → bỏ 2 dòng.
+- `templates/outpatientDental.ts`: thêm 10 dòng `data-spare-line` (tổng 24, cơ chế R-1347 — phiếu cũ đã viết vào dòng đó vẫn giữ):
+  - 2. Bệnh chuyên khoa 4→2 (33, 34); 4. Tóm tắt bệnh án 3→2 (40); 6. Đã xử lý của tuyến dưới 5→0 (46–50, chỉ còn ô trên dòng tiêu đề).
+  - Tổng kết 1. Quá trình bệnh lý và diễn biến lâm sàng 8→6 (71, 72).
+- Kết quả PDF in thật: **3 trang** (trước 5): trang 2 kết thúc ở "Họ và tên" khối ký 808pt (đáy vùng in 822pt; dư ~9px với dữ liệu trên, ~64px với phiếu trống); trang 3 Tổng kết + bảng hồ sơ trọn trang (dư ~40px).
+- E2E (build production `vite preview` :8094, BE Docker + PostgreSQL thật): `patient-medical-record` + `medical-record-field-suggestions` 49/51 sau sửa — 2 đỏ có sẵn ("a row added mid-table…", "picking the day…"). Sau khi rebase lên R-1348 (viền checkbox) chạy lại "every form shares…", "a browser extension's block…", "taken out stay…": xanh.
+  - Cập nhật: "every form draws…" mẫu 2 126 → 116 ô; "every form shares…" và "a browser extension's block…" mẫu 2 in 5 → 3 trang; "lines pasted…" (Bệnh chuyên khoa 30–32, Tóm tắt 37–39 + `39.1–39.5`, dán vào ô tiêu đề mục 6 đẩy text.47 đã viết xuống, dán định dạng vào 20–21, dòng dài ở text.90 → `90.1`); "Ctrl+Z…" Enter ở text.32; gợi ý mẫu 2 bấm dòng dưới text.32 thay 34; "taken out stay…" danh sách 24 dòng.
+- Mức retest: 2 (F-30 bệnh án — mẫu 2).

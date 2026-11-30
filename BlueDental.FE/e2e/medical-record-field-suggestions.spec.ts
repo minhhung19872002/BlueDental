@@ -252,7 +252,7 @@ test.describe("Bệnh án mẫu 2 — gợi ý khi nhập", () => {
     await expect(blank(SPECIALTY)).toHaveText(`2e${id} dong them`);
 
     // A lower line reached by clicking: the first stands ready; ↓ past the tenth loads the next page and keeps it in sight.
-    await blank("outpatient-dental.text.34").click();
+    await blank("outpatient-dental.text.32").click();
     await page.keyboard.press("Control+Space");
     await expect(options).toHaveCount(Math.min(10, specialty.values.length));
     await expect(options.first()).toHaveAttribute("aria-selected", "true");

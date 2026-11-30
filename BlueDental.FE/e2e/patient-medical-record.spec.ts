@@ -303,8 +303,9 @@ test.describe("Bệnh án", () => {
       // The reference's 56, plus Phường/Xã and Tỉnh/Thành phố under Địa chỉ (clinic, 2026-10-16).
       { form: "Bìa hồ sơ bệnh án", blanks: 58, boxes: 20, pages: 3 },
       // The reference's 142, less Thôn, phố and Huyện (clinic, 2026-10-16).
-      // Less 14 dotted lines, one or two of each section's (BA 2026-11-30, R-1347).
-      { form: "Bệnh án ngoại trú Răng Hàm Mặt", blanks: 126, boxes: 18, pages: 3 },
+      // Less 24 dotted lines, so the signatures stay on page 2 and the files table on the
+      // summary's page (BA 2026-11-30, R-1347, R-1349).
+      { form: "Bệnh án ngoại trú Răng Hàm Mặt", blanks: 116, boxes: 18, pages: 3 },
       // Plus "Tôi …" and the patient's name under NGƯỜI BỆNH/THÂN NHÂN (clinic, 2026-11-10, R-1191).
       { form: "Bệnh án chỉnh nha", blanks: 184, boxes: 64, pages: 3 },
       { form: "Phiếu Tư Vấn Tổng Quát", blanks: 22, boxes: 0, pages: 1 },
@@ -1838,31 +1839,31 @@ test.describe("Bệnh án", () => {
     };
     const line = (anchor: string, at: number) => blank(page, `custom.line.outpatient-dental.text.${anchor}.${at}`);
 
-    // Empty lines under the blank take the lines, one each; nothing is added.
-    await pasteInto("outpatient-dental.text.31", "Viêm lợi\nSâu răng 16\nMòn cổ răng");
-    await expect(blank(page, "outpatient-dental.text.31")).toHaveText("Viêm lợi");
-    await expect(blank(page, "outpatient-dental.text.32")).toHaveText("Sâu răng 16");
-    await expect(blank(page, "outpatient-dental.text.33")).toHaveText("Mòn cổ răng");
-    await expect(blank(page, "outpatient-dental.text.34")).toHaveText("");
+    // Empty lines under the blank take the lines, one each; nothing is added
+    // ("2. Bệnh chuyên khoa" has two under it since R-1349).
+    await pasteInto("outpatient-dental.text.30", "Viêm lợi\nSâu răng 16\nMòn cổ răng");
+    await expect(blank(page, "outpatient-dental.text.30")).toHaveText("Viêm lợi");
+    await expect(blank(page, "outpatient-dental.text.31")).toHaveText("Sâu răng 16");
+    await expect(blank(page, "outpatient-dental.text.32")).toHaveText("Mòn cổ răng");
     await expect(blanks).toHaveCount(before);
 
     // One line pastes where the caret is, as ever.
     await copyText(page, "; R26");
-    await blank(page, "outpatient-dental.text.32").click();
+    await blank(page, "outpatient-dental.text.31").click();
     await page.keyboard.press("End");
     await page.keyboard.press("Control+v");
-    await expect(blank(page, "outpatient-dental.text.32")).toHaveText("Sâu răng 16; R26");
+    await expect(blank(page, "outpatient-dental.text.31")).toHaveText("Sâu răng 16; R26");
     await expect(blanks).toHaveCount(before);
 
-    // More lines than "4. Tóm tắt bệnh án" has (three under it since R-1347): lines are added under its
+    // More lines than "4. Tóm tắt bệnh án" has (two under it since R-1349): lines are added under its
     // last, "5. Chẩn đoán" keeps its own.
     await pasteInto("outpatient-dental.text.37", "L1\nL2\nL3\nL4\nL5\nL6\nL7\nL8");
-    for (const [at, text] of [37, 38, 39, 40].map((field, index) => [field, `L${index + 1}`] as const)) {
+    for (const [at, text] of [37, 38, 39].map((field, index) => [field, `L${index + 1}`] as const)) {
       await expect(blank(page, `outpatient-dental.text.${at}`)).toHaveText(text);
     }
-    for (const at of [1, 2, 3, 4]) await expect(line("40", at)).toHaveText(`L${at + 4}`);
+    for (const at of [1, 2, 3, 4, 5]) await expect(line("39", at)).toHaveText(`L${at + 3}`);
     await expect(blank(page, "outpatient-dental.text.43")).toHaveText("K02.1 - Sâu ngà");
-    await expect(blanks).toHaveCount(before + 4);
+    await expect(blanks).toHaveCount(before + 5);
 
     // Pasted in the middle of what is written: the rest goes on after the last line, where the caret is left.
     await blank(page, "outpatient-dental.text.44").click();
@@ -1874,28 +1875,30 @@ test.describe("Bệnh án", () => {
     await expect(blank(page, "outpatient-dental.text.44")).toHaveText("Sâu răng 36, 37");
     await expect(line("44", 1)).toHaveText("Răng 38 cũng vẫn cần điều trị tủy");
     await expect(blank(page, "outpatient-dental.text.45"), "the next label's blank stays empty").toHaveText("");
-    await expect(blanks).toHaveCount(before + 5);
+    await expect(blanks).toHaveCount(before + 6);
 
-    // A line with writing under the blank moves down: lines are added before it, in order.
-    await pasteInto("outpatient-dental.text.46", "Lấy tủy R36\nBơm rửa\nĐặt thuốc");
-    await expect(blank(page, "outpatient-dental.text.46")).toHaveText("Lấy tủy R36");
-    await expect(line("46", 1)).toHaveText("Bơm rửa");
-    await expect(line("46", 2)).toHaveText("Đặt thuốc");
+    // A line with writing under the blank moves down: lines are added before it, in order. "6. Đã xử lý"
+    // has no lines of its own since R-1349; text.47 stays because the sheet was written on it.
+    await pasteInto("outpatient-dental.text.45", "Lấy tủy R36\nBơm rửa\nĐặt thuốc");
+    await expect(blank(page, "outpatient-dental.text.45")).toHaveText("Lấy tủy R36");
+    await expect(line("45", 1)).toHaveText("Bơm rửa");
+    await expect(line("45", 2)).toHaveText("Đặt thuốc");
     await expect(blank(page, "outpatient-dental.text.47")).toHaveText("Đã trám tạm");
-    await expect(blanks).toHaveCount(before + 7);
+    await expect(blanks).toHaveCount(before + 8);
 
     // Copied off a page with its formatting: only the text comes, on its lines.
-    await pasteInto("outpatient-dental.text.48", "Răng 11\nRăng 21", "<b>Răng 11</b><br><i style=\"color:red\">Răng 21</i>");
-    await expect(blank(page, "outpatient-dental.text.48")).toHaveText("Răng 11");
-    await expect(blank(page, "outpatient-dental.text.49")).toHaveText("Răng 21");
-    await expect(document.locator('[data-medical-record-field^="outpatient-dental.text.48"] *, [data-medical-record-field^="outpatient-dental.text.49"] *')).toHaveCount(0);
+    await pasteInto("outpatient-dental.text.20", "Răng 11\nRăng 21", "<b>Răng 11</b><br><i style=\"color:red\">Răng 21</i>");
+    await expect(blank(page, "outpatient-dental.text.20")).toHaveText("Răng 11");
+    await expect(blank(page, "outpatient-dental.text.21")).toHaveText("Răng 21");
+    await expect(document.locator('[data-medical-record-field^="outpatient-dental.text.20"] *, [data-medical-record-field^="outpatient-dental.text.21"] *')).toHaveCount(0);
 
     // A line too long for its blank flows over lines of its own; the next pasted line goes under them —
-    // on "6. Đã xử lý"'s last line (text.50 since R-1347), a line added under it.
-    await pasteInto("outpatient-dental.text.50", `${LONG_DIAGNOSIS}\nTái khám sau 1 tuần`);
-    expect(await document.locator('[data-flow-of="outpatient-dental.text.50"]').count()).toBeGreaterThanOrEqual(1);
-    expect(await flowedValue(page, "outpatient-dental.text.50")).toBe(LONG_DIAGNOSIS);
-    await expect(line("50", 1)).toHaveText("Tái khám sau 1 tuần");
+    // on the last line of the summary's "5. Tình trạng người bệnh ra viện" (text.90), a line added under it.
+    await pasteInto("outpatient-dental.text.90", `${LONG_DIAGNOSIS}\nTái khám sau 1 tuần`);
+    expect(await document.locator('[data-flow-of="outpatient-dental.text.90"]').count()).toBeGreaterThanOrEqual(1);
+    expect(await flowedValue(page, "outpatient-dental.text.90")).toBe(LONG_DIAGNOSIS);
+    await expect(line("90", 1)).toHaveText("Tái khám sau 1 tuần");
+    await expect(blank(page, "outpatient-dental.text.93"), "the next label's blank stays empty").toHaveText("");
 
     // A blank sharing its line with print ("Huyết áp __/__ mmHg"): the next line is added, "Nhịp thở" is not filled.
     await pasteInto("outpatient-dental.text.26", "120\n80");
@@ -1903,43 +1906,44 @@ test.describe("Bệnh án", () => {
     await expect(line("26", 1)).toHaveText("80");
     await expect(blank(page, "outpatient-dental.text.27")).toHaveText("");
     await expect(blank(page, "outpatient-dental.text.28")).toHaveText("");
-    await expect(blanks).toHaveCount(before + 9);
+    await expect(blanks).toHaveCount(before + 10);
     await save(page);
 
     await page.reload();
     await openLastSheet(page, form);
-    await expect(blank(page, "outpatient-dental.text.33")).toHaveText("Mòn cổ răng");
-    await expect(blank(page, "outpatient-dental.text.32")).toHaveText("Sâu răng 16; R26");
-    await expect(line("40", 4)).toHaveText("L8");
+    await expect(blank(page, "outpatient-dental.text.32")).toHaveText("Mòn cổ răng");
+    await expect(blank(page, "outpatient-dental.text.31")).toHaveText("Sâu răng 16; R26");
+    await expect(line("39", 5)).toHaveText("L8");
     await expect(line("44", 1)).toHaveText("Răng 38 cũng vẫn cần điều trị tủy");
-    await expect(line("50", 1)).toHaveText("Tái khám sau 1 tuần");
+    await expect(line("90", 1)).toHaveText("Tái khám sau 1 tuần");
     await expect(line("26", 1)).toHaveText("80");
     const order = (
       await document
         .locator("[data-medical-record-field]")
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-medical-record-field") ?? ""))
-    ).filter((id) => /outpatient-dental\.text\.4\d(\.\d+)?$/.test(id));
+    ).filter((id) => /outpatient-dental\.text\.(3[7-9]|4\d)(\.\d+)?$/.test(id));
     expect(order).toEqual([
-      "outpatient-dental.text.40",
-      "custom.line.outpatient-dental.text.40.1",
-      "custom.line.outpatient-dental.text.40.2",
-      "custom.line.outpatient-dental.text.40.3",
-      "custom.line.outpatient-dental.text.40.4",
+      "outpatient-dental.text.37",
+      "outpatient-dental.text.38",
+      "outpatient-dental.text.39",
+      "custom.line.outpatient-dental.text.39.1",
+      "custom.line.outpatient-dental.text.39.2",
+      "custom.line.outpatient-dental.text.39.3",
+      "custom.line.outpatient-dental.text.39.4",
+      "custom.line.outpatient-dental.text.39.5",
       "outpatient-dental.text.43",
       "outpatient-dental.text.44",
       "custom.line.outpatient-dental.text.44.1",
       "outpatient-dental.text.45",
-      "outpatient-dental.text.46",
-      "custom.line.outpatient-dental.text.46.1",
-      "custom.line.outpatient-dental.text.46.2",
+      "custom.line.outpatient-dental.text.45.1",
+      "custom.line.outpatient-dental.text.45.2",
       "outpatient-dental.text.47",
-      "outpatient-dental.text.48",
-      "outpatient-dental.text.49",
     ]);
   });
 
   /**
-   * Mẫu 2's sections print one or two dotted lines fewer (BA 2026-11-30, R-1347):
+   * Mẫu 2's sections print fewer dotted lines (BA 2026-11-30, R-1347, R-1349 —
+   * so the signatures stay on page 2 and the files table on the summary's page):
    * a fresh sheet has none of them, a sheet already written on one keeps it —
    * and one with a line added under it with Enter keeps the line it grew from.
    */
@@ -1947,11 +1951,11 @@ test.describe("Bệnh án", () => {
     const form = "Bệnh án ngoại trú Răng Hàm Mặt";
     await openMedicalRecord(page);
     await openFreshSheet(page, form);
-    for (const gone of [22, 35, 36, 41, 42, 51, 52, 73, 74, 79, 86, 91, 92, 97]) {
-      await expect(blank(page, `outpatient-dental.text.${gone}`)).toHaveCount(0);
+    const gone = [22, 33, 34, 35, 36, 40, 41, 42, 46, 47, 48, 49, 50, 51, 52, 71, 72, 73, 74, 79, 86, 91, 92, 97];
+    for (const at of gone) await expect(blank(page, `outpatient-dental.text.${at}`)).toHaveCount(0);
+    for (const kept of [21, 31, 32, 38, 39, 44, 65, 70, 76, 78]) {
+      await expect(blank(page, `outpatient-dental.text.${kept}`)).toHaveCount(1);
     }
-    await expect(blank(page, "outpatient-dental.text.40")).toHaveCount(1);
-    await expect(blank(page, "outpatient-dental.text.50")).toHaveCount(1);
 
     await openFreshSheet(page, form, {
       "outpatient-dental.text.42": "Viết từ trước",
@@ -2061,9 +2065,9 @@ test.describe("Bệnh án", () => {
     await page.keyboard.press("Backspace");
 
     // A line Enter adds goes again with Ctrl+Z; one Backspace took away comes back. Nothing is under "3." to step to.
-    await text("34").click();
+    await text("32").click();
     await page.keyboard.press("Enter");
-    const enterLine = blank(page, "custom.line.outpatient-dental.text.34.1");
+    const enterLine = blank(page, "custom.line.outpatient-dental.text.32.1");
     await expect(enterLine).toHaveCount(1);
     await page.keyboard.press("Control+z");
     await expect(enterLine).toHaveCount(0);
@@ -2106,7 +2110,7 @@ test.describe("Bệnh án", () => {
     await openLastSheet(page, form);
     await expect(text("37")).toHaveText("");
     await expect(blank(page, "custom.line.outpatient-dental.text.39.1")).toHaveCount(0);
-    await expect(blank(page, "custom.line.outpatient-dental.text.34.1")).toHaveText("Thêm dòng");
+    await expect(blank(page, "custom.line.outpatient-dental.text.32.1")).toHaveText("Thêm dòng");
     expect(await flowedValue(page, "outpatient-dental.text.44")).toBe(LONG_DIAGNOSIS);
     await expect(blank(page, "custom.line.outpatient-dental.text.44.1")).toHaveCount(0);
   });
@@ -2125,7 +2129,7 @@ test.describe("Bệnh án", () => {
 
     const expected: Array<[string, string, string, number]> = [
       ["Bìa hồ sơ bệnh án", "17.333px", "PHÒNG KHÁM CHUYÊN KHOA RĂNG HÀM MẶT", 3],
-      ["Bệnh án ngoại trú Răng Hàm Mặt", "16px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 5],
+      ["Bệnh án ngoại trú Răng Hàm Mặt", "16px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 3],
       ["Bệnh án chỉnh nha", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 4],
       ["Phiếu Tư Vấn Tổng Quát", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 1],
       ["Phiếu tư vấn và xác nhận đồng ý điều trị", "17.333px", "Phòng khám Chuyên khoa Răng Hàm Mặt", 2],
@@ -2820,8 +2824,8 @@ test.describe("Bệnh án", () => {
     await openFreshSheet(page, consent);
     expect(await printedPages([], true), `${consent} · printed pages`).toBe(2);
     await openFreshSheet(page, outpatient);
-    // Five since the BA's Word sizes (R-1268).
-    expect(await printedPages([], true), `${outpatient} · printed pages`).toBe(5);
+    // Five since the BA's Word sizes (R-1268); three since its sections print fewer dotted lines (R-1349).
+    expect(await printedPages([], true), `${outpatient} · printed pages`).toBe(3);
     // Mẫu 7 on the 15mm page since R-1073, on a page of its own since R-1280 (10mm / 17mm / 10mm / 20mm since BA7, 2026-11-30).
     await openFreshSheet(page, procedure);
     expect(await printedPages([], true), `${procedure} · printed pages`).toBe(1);
