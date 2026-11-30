@@ -1372,11 +1372,10 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.ToTable("bd_medical_record_set_plans");
             entity.ConfigureByConvention();
             entity.HasKey(x => new { x.MedicalRecordSetId, x.TreatmentPlanId });
-            // A slip sits in one live set at a time; a cancelled set's links are
-            // released and stay as history. Holds even when two saves race.
-            entity.HasIndex(x => x.TreatmentPlanId)
-                .IsUnique()
-                .HasFilter("\"Released\" = false");
+            // A slip may sit in several live sets (R-1344; was one, kept by a
+            // filtered unique index). A cancelled set's links are released and
+            // stay as history.
+            entity.HasIndex(x => x.TreatmentPlanId);
             entity.HasOne<TreatmentPlan>()
                 .WithMany()
                 .HasForeignKey(x => x.TreatmentPlanId)

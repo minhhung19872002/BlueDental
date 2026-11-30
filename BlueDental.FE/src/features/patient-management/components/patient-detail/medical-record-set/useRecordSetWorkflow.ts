@@ -31,7 +31,7 @@ export function useRecordSetWorkflow(patientId: string) {
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data]);
   /** Slips no live set holds; a cancelled slip joins nothing, so it is not offered. */
   const freeSlips = useMemo(
-    () => plans.filter((plan) => !plan.recordSetId && plan.planStatus !== SLIP_STATUS.Cancelled),
+    () => plans.filter((plan) => plan.recordSets.length === 0 && plan.planStatus !== SLIP_STATUS.Cancelled),
     [plans],
   );
 

@@ -146,11 +146,8 @@ public static class BlueDentalDomainErrorCodes
         /// <summary>Cancelling a sheet needs a reason.</summary>
         public const string MedicalRecordCancelReasonRequired = "BlueDental:Patient:0030";
 
-        /// <summary>
-        /// Another live set holds the slip. A set — new or edited — takes free
-        /// slips only; the slip is taken out of its set first.
-        /// </summary>
-        public const string MedicalRecordSetPlanTaken = "BlueDental:Patient:0032";
+        // BlueDental:Patient:0032 ("another live set holds the slip") is retired:
+        // a slip may sit in several sets since R-1344. Not to be given again.
 
         /// <summary>A bộ hồ sơ shows at least one of the nine forms in its index.</summary>
         public const string MedicalRecordSetNeedsForm = "BlueDental:Patient:0031";
@@ -181,7 +178,10 @@ public static class BlueDentalDomainErrorCodes
         /// <summary>Only a Phiếu tư vấn và xác nhận đồng ý điều trị (mẫu 5) picks its services (R-1326).</summary>
         public const string MedicalRecordServicesNotPickable = "BlueDental:Patient:0040";
 
-        /// <summary>A picked service is not a line of the bộ hồ sơ's treatment slips (R-1326).</summary>
+        /// <summary>
+        /// A picked service is not a line of the patient's own slips, or would bring
+        /// in a cancelled slip or line (R-1326; any slip of the patient since R-1346).
+        /// </summary>
         public const string MedicalRecordServiceNotInSet = "BlueDental:Patient:0041";
     }
 

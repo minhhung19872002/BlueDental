@@ -1,6 +1,7 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { login } from "./fixtures/auth";
 import { call } from "./fixtures/timekeepingStaff";
+import { expandForm } from "./fixtures/medicalRecordIndex";
 import {
   SETS_API,
   SHEETS_API,
@@ -45,6 +46,7 @@ async function addSheet(page: Page, form: string) {
 
 /** Opens a form's newest live sheet. */
 async function openNewest(page: Page, form: string) {
+  await expandForm(page, form);
   await cardsUnder(page, form).last().locator(".pd-sheet-open").click();
   await expect(page.locator(".mr-doc-frame").first()).toBeVisible();
   await expect(sheet(page).locator("[data-medical-record-field]").first()).toBeAttached();

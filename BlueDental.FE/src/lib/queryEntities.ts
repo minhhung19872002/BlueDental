@@ -149,6 +149,8 @@ export const ENTITY_QUERY_ROOTS = {
     ["operation-report"],
   ],
   invoiceRequest: [INVOICE_REQUESTS],
+  // A mẫu 5 copy picking a service of a slip outside its set puts the slip in (R-1346).
+  recordSet: [RECORD_SETS],
   laboOrder: [
     ["labo-orders"],
     // The slip counts a line's open orders, which gates Chuyển đổi dịch vụ,

@@ -3,6 +3,7 @@ import { assertRealApiTraffic, login, runId } from "./fixtures/auth";
 import { createSlipViaApi } from "./fixtures/ledgerReceipt";
 import { SETS_API } from "./fixtures/medicalRecordSet";
 import { call } from "./fixtures/timekeepingStaff";
+import { expandForm } from "./fixtures/medicalRecordIndex";
 
 /**
  * Feature: mẫu 11 "Bảng kiểm an toàn phẫu thuật" (MS PT-04, A4 landscape) and
@@ -122,7 +123,7 @@ async function openRecord(page: Page, subject: Subject) {
 
 /** Opens the form's sheet, adding one first if there is none. */
 async function openSheet(page: Page, form: string) {
-  const row = page.locator(".pd-medical-form", { hasText: form });
+  const row = await expandForm(page, form);
   const cards = row.locator(LIVE_CARD);
   if ((await cards.count()) === 0) {
     await row.getByRole("button", { name: "Thêm" }).click();

@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { login, runId } from "./fixtures/auth";
 import { SETS_API, seedPatientWithSlips } from "./fixtures/medicalRecordSet";
 import { call } from "./fixtures/timekeepingStaff";
+import { expandForm } from "./fixtures/medicalRecordIndex";
 
 /**
  * Feature: Cụm 11 mục 9 — "Ẩn số điện thoại" (F-53). The `patient.hidePhone`
@@ -347,8 +348,7 @@ test.describe("Ẩn số điện thoại", () => {
         await masked.page.getByRole("link", { name: "Bệnh án", exact: true }).click();
         await expect(masked.page).toHaveURL(/tab=medical-record/, { timeout: 2_000 });
       }).toPass();
-      await masked.page
-        .locator(".pd-medical-form", { hasText: "Bệnh án ngoại trú Răng Hàm Mặt" })
+      await (await expandForm(masked.page, "Bệnh án ngoại trú Răng Hàm Mặt"))
         .locator(".pd-sheet-card .pd-sheet-open")
         .first()
         .click();

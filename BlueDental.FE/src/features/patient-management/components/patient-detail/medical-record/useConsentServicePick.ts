@@ -8,18 +8,25 @@ import {
   useSetMedicalRecordServices,
   type PatientMedicalRecordDto,
 } from "../../../api/medicalRecordApi";
-import { useRecordSetSheetFacts, type SheetFactsServiceDto } from "../../../api/medicalRecordSetApi";
+import {
+  useRecordSetServiceChoices,
+  useRecordSetSheetFacts,
+  type ServiceChoiceDto,
+  type SheetFactsServiceDto,
+} from "../../../api/medicalRecordSetApi";
 import type { MedicalRecordFormSpec } from "../medicalRecordForms";
 import { copyLabel } from "../MedicalRecordSheetCard";
 import { teethLabel } from "./useSheetFactValues";
 
-/** A service of the set, as the mẫu 5 picker lists it. */
+/** A service of one of the patient's live slips, as the mẫu 5 picker lists it. */
 export interface ConsentServiceRow {
   id: string;
   name: string;
   teeth: string;
   planCode: string;
   amount: number;
+  /** The set does not hold its slip yet: saving the pick puts the slip in (R-1346). */
+  joinsSet: boolean;
   /** "Bản NN" of the other live mẫu 5 copies already printing it. */
   heldBy: string[];
 }
@@ -51,18 +58,24 @@ interface Options {
 }
 
 const NO_SERVICES: SheetFactsServiceDto[] = [];
+const NO_CHOICES: ServiceChoiceDto[] = [];
 
-/** The services a copy prints: a copy made before R-1326 prints every one. */
+/** The services a copy prints: a copy made before R-1326 prints every one of the set's. */
 const servicesOfCopy = (sheet: PatientMedicalRecordDto, all: readonly SheetFactsServiceDto[]) =>
   sheet.serviceIds ?? all.map((service) => service.id);
 
 /**
  * Which services a mẫu 5 copy prints (R-1326): picked as the copy is added —
- * the ones no other copy prints yet start ticked — and changed later through
- * "Dịch vụ của phiếu". The pick is stored at once, apart from Lưu.
+ * the set's services no other copy prints yet start ticked — and changed later
+ * through "Dịch vụ của phiếu". The pick is stored at once, apart from Lưu.
+ *
+ * Any live slip of the patient may be picked from; a service of a slip the set
+ * does not hold puts that slip into the set on save, and unticking it later
+ * leaves the slip where it is (R-1346).
  */
 export function useConsentServicePick({ patientId, setId, sheets, ordinalOf, create }: Options) {
   const facts = useRecordSetSheetFacts(setId);
+  const choices = useRecordSetServiceChoices(setId);
   const setServices = useSetMedicalRecordServices(patientId);
   const [target, setTarget] = useState<PickTarget | null>(null);
   /** Null until the user ticks something: the defaults then still follow the facts. */
@@ -70,29 +83,30 @@ export function useConsentServicePick({ patientId, setId, sheets, ordinalOf, cre
   const [creating, setCreating] = useState(false);
 
   const services = facts.data?.services ?? NO_SERVICES;
+  const choiceList = choices.data ?? NO_CHOICES;
   const editing = target?.kind === "edit" ? target.sheet : null;
 
   const rows = useMemo<ConsentServiceRow[]>(() => {
-    const planCodes = new Map((facts.data?.plans ?? []).map((plan) => [plan.treatmentPlanId, plan.planCode]));
     const others = sheets.filter(
       (sheet) =>
         sheet.form === MEDICAL_RECORD_FORM.TreatmentConsent && !sheet.cancelledAt && sheet.id !== editing?.id,
     );
-    return services.map((service) => ({
-      id: service.id,
-      name: service.serviceName,
-      teeth: teethLabel(service.toothCodes),
-      planCode: planCodes.get(service.treatmentPlanId) ?? "",
-      amount: service.amount,
+    return choiceList.map((choice) => ({
+      id: choice.id,
+      name: choice.serviceName,
+      teeth: teethLabel(choice.toothCodes),
+      planCode: choice.planCode,
+      amount: choice.amount,
+      joinsSet: !choice.inSet,
       heldBy: others
-        .filter((sheet) => servicesOfCopy(sheet, services).includes(service.id))
+        .filter((sheet) => servicesOfCopy(sheet, services).includes(choice.id))
         .map((sheet) => copyLabel(ordinalOf(sheet))),
     }));
-  }, [facts.data?.plans, services, sheets, editing?.id, ordinalOf]);
+  }, [choiceList, services, sheets, editing?.id, ordinalOf]);
 
   const defaults = editing
     ? servicesOfCopy(editing, services)
-    : rows.filter((row) => row.heldBy.length === 0).map((row) => row.id);
+    : rows.filter((row) => !row.joinsSet && row.heldBy.length === 0).map((row) => row.id);
   const picked = touched ?? defaults;
 
   const openFor = (next: PickTarget) => {
@@ -124,7 +138,7 @@ export function useConsentServicePick({ patientId, setId, sheets, ordinalOf, cre
     mode: target?.kind ?? "add",
     rows,
     picked,
-    loading: facts.isLoading,
+    loading: facts.isLoading || choices.isLoading,
     saving: creating || setServices.isPending,
     onPickedChange: setTouched,
     onSave: () => void save(),

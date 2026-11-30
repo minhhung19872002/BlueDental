@@ -31,8 +31,18 @@
   gap: 12px 16px;
 }
 
-.pd-medical-canvas-title {
+.pd-medical-canvas-lead {
+  display: flex;
   min-width: 0;
+  align-items: center;
+  gap: 12px;
+}
+
+.pd-medical-canvas-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
 }
 
 /* The day and the doctor, at the far end of the line. They wrap together onto

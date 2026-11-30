@@ -1,6 +1,7 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { login } from "./fixtures/auth";
 import { call } from "./fixtures/timekeepingStaff";
+import { expandForm } from "./fixtures/medicalRecordIndex";
 import { SETS_API, openBenhAn, seedPatientWithSlips, type SeededPatient } from "./fixtures/medicalRecordSet";
 
 /**
@@ -47,6 +48,7 @@ function contractCards(page: Page) {
 }
 
 async function openContract(page: Page) {
+  await expandForm(page, CONTRACT);
   await contractCards(page).last().locator(".pd-sheet-open").click();
   await expect(page.locator(".mr-doc-frame").first()).toBeVisible();
   await expect(blank(page, FIELD.name)).toBeAttached();

@@ -169,7 +169,7 @@ public class PatientMedicalRecordAppService : ApplicationService, IPatientMedica
         set.EnsureActive();
         if (input.ServiceIds is not null)
         {
-            await EnsureLinesOfSetAsync(set, input.ServiceIds);
+            await HoldSlipsOfAsync(set, input.ServiceIds);
         }
 
         var query = await _repository.GetQueryableAsync();
@@ -207,7 +207,7 @@ public class PatientMedicalRecordAppService : ApplicationService, IPatientMedica
 
         var set = await _setRepository.GetAsync(record.RecordSetId, includeDetails: true);
         set.EnsureActive();
-        await EnsureLinesOfSetAsync(set, input.ServiceIds);
+        await HoldSlipsOfAsync(set, input.ServiceIds);
 
         record.PickServices(input.ServiceIds);
         await _repository.UpdateAsync(record, autoSave: true);
@@ -215,24 +215,45 @@ public class PatientMedicalRecordAppService : ApplicationService, IPatientMedica
     }
 
     /// <summary>
-    /// A copy picks only lines of the slips its set holds — never another
-    /// patient's, nor a slip since taken out of the set.
+    /// A copy picks lines of any of the patient's slips — never another
+    /// patient's. A slip the set does not hold yet is put into it: picking one
+    /// of its services is how it comes in (BA, 2026-11-30, R-1346). Unticking
+    /// the service later leaves the slip where it is.
     /// </summary>
-    private async Task EnsureLinesOfSetAsync(MedicalRecordSet set, IReadOnlyCollection<Guid> serviceIds)
+    private async Task HoldSlipsOfAsync(MedicalRecordSet set, IReadOnlyCollection<Guid> serviceIds)
     {
         if (serviceIds.Count == 0) return;
 
-        var planIds = set.HeldPlans.Select(plan => plan.TreatmentPlanId).ToList();
-        var plans = await _planRepository.GetQueryableAsync();
-        var lineIds = await AsyncExecuter.ToListAsync(
-            plans.Where(plan => planIds.Contains(plan.Id))
-                .SelectMany(plan => plan.Services)
-                .Select(line => line.Id));
+        var wanted = serviceIds.Distinct().ToList();
+        var query = await _planRepository.WithDetailsAsync(plan => plan.Services);
+        var plans = await AsyncExecuter.ToListAsync(query.Where(plan =>
+            plan.PatientId == set.PatientId && plan.Services.Any(line => wanted.Contains(line.Id))));
+        var picks = plans
+            .SelectMany(plan => plan.Services
+                .Where(line => wanted.Contains(line.Id))
+                .Select(line => (Line: line, Plan: plan)))
+            .ToList();
 
-        if (serviceIds.Except(lineIds).Any())
+        if (picks.Count != wanted.Count)
         {
             throw new BusinessException(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordServiceNotInSet);
         }
+
+        var now = Clock.Now;
+        foreach (var (line, plan) in picks.Where(pick => !set.Holds(pick.Plan.Id)))
+        {
+            // A line already on the set may have been cancelled since and stays
+            // pickable; one bringing its slip in must still count.
+            if (!MedicalRecordTreatmentDates.Counts(line))
+            {
+                throw new BusinessException(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordServiceNotInSet);
+            }
+
+            MedicalRecordSetPlanRules.EnsureCanJoin(plan, set);
+            set.Attach(plan.Id, plan.DentistId, now);
+        }
+
+        await _setRepository.UpdateAsync(set);
     }
 
     [Authorize(BlueDentalAbilityPermissions.PatientMedicalRecord.Update)]

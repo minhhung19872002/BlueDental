@@ -74,6 +74,13 @@
   font-style: italic;
 }
 
+/* "Sẽ thêm phiếu DT02 vào bộ khi lưu" — a slip outside the set (R-1346). */
+.mr-consent-joins {
+  color: var(--bd-primary);
+  font-size: 12px;
+  font-style: italic;
+}
+
 .mr-consent-list .ant-checkbox:not(.ant-checkbox-checked) .ant-checkbox-inner {
   border-color: var(--bd-ink-3);
 }

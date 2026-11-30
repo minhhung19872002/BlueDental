@@ -1,6 +1,7 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { assertRealApiTraffic, login, runId } from "./fixtures/auth";
 import { createSlipViaApi } from "./fixtures/ledgerReceipt";
+import { expandAllForms, expandForm } from "./fixtures/medicalRecordIndex";
 import { SETS_API, clickAddSheet, openRecordWithSet } from "./fixtures/medicalRecordSet";
 import { firstLineOf, pdfPageTexts } from "./fixtures/pdfText";
 import { call, firstBranchId } from "./fixtures/timekeepingStaff";
@@ -48,6 +49,7 @@ function blank(page: Page, field: string) {
 
 /** Opens a form's first sheet, adding one if the patient has none yet. */
 async function openSheet(page: Page, form: string) {
+  await expandForm(page, form);
   const cards = cardsUnder(page, form);
   if ((await cards.count()) === 0) {
     await clickAddSheet(page, form);
@@ -88,6 +90,7 @@ async function save(page: Page) {
  * way. The tests that assert what the *record* answers need that.
  */
 async function openLastSheet(page: Page, form: string) {
+  await expandForm(page, form);
   await cardsUnder(page, form).first().locator(".pd-sheet-open").click();
   await sheetReady(page);
 }
@@ -122,7 +125,7 @@ const LONG_DIAGNOSIS =
  * `written` is put on it instead of nothing: a sheet as it was saved before.
  */
 async function openFreshSheet(page: Page, form: string, written: Record<string, string> = {}) {
-  const row = page.locator(".pd-medical-form", { hasText: form });
+  const row = await expandForm(page, form);
   const cards = row.locator(LIVE_CARD);
 
   if ((await cards.count()) === 0) {
@@ -183,6 +186,7 @@ async function openFreshSheet(page: Page, form: string, written: Record<string, 
   expect(wiped).toBe("ok");
 
   await page.reload();
+  await expandForm(page, form);
   await cards.first().locator(".pd-sheet-open").click();
   await sheetReady(page);
 }
@@ -492,6 +496,8 @@ test.describe("Bệnh án", () => {
     await openMedicalRecord(page);
     await openSheet(page, "Bìa hồ sơ bệnh án");
 
+    // Folded rows list no cards; "Mở hết" lists every copy the set has.
+    await expandAllForms(page);
     const total = await page.locator(".pd-sheet-card").count();
     await page.locator(".pd-medical-bar").getByText("Toàn bộ", { exact: true }).click();
     await expect(page.locator(".mr-doc-frame")).toHaveCount(total);
@@ -658,20 +664,22 @@ test.describe("Bệnh án", () => {
       .locator(".pd-medical-form", { hasText: "Bệnh án chỉnh nha" })
       .getByRole("button", { name: "Thêm" });
 
-    // The card is inside that form's row and next to its own button; a blue
-    // ring on the orange row reads as belonging to something else.
-    const accent = await add.evaluate((node) => getComputedStyle(node).backgroundColor);
+    // The open copy's "Bản NN" is written in its form's colour, the colour of
+    // that row's own "+" (R-1345) — a blue one on the orange row would read as
+    // belonging to something else.
+    const accent = await add.evaluate((node) => getComputedStyle(node).color);
     await expect(card).toHaveClass(/pd-sheet-card--active/);
-    const border = await card.evaluate((node) => getComputedStyle(node).borderTopColor);
-    expect(border).toBe(accent);
+    const copy = await card.locator(".pd-sheet-copy").evaluate((node) => getComputedStyle(node).color);
+    expect(copy).toBe(accent);
   });
-  test("every sheet's name is shown in full, however long", async ({ page }) => {
+  test("every form's name is shown in full, however long", async ({ page }) => {
     await openMedicalRecord(page);
 
-    // The longest of the nine is "Giấy đồng ý thực hiện phẫu thuật/thủ thuật";
-    // it wraps onto a second line and the card grows, rather than the name
-    // being cut off — which is what a button's `nowrap` used to do to it.
-    const clipped = await page.locator(".pd-sheet-title").evaluateAll((titles) =>
+    // The longest is "Bảng kiểm đếm gạc, dụng cụ sắc nhọn, dụng cụ"; it wraps
+    // onto a second line and the row grows, rather than the name being cut
+    // off — which is what a button's `nowrap` used to do to it.
+    await expect(page.locator(".pd-medical-form-name").first()).toBeVisible();
+    const clipped = await page.locator(".pd-medical-form-name").evaluateAll((titles) =>
       titles
         .filter(
           (title) =>
@@ -689,11 +697,12 @@ test.describe("Bệnh án", () => {
    * pinning the bar to the window, because there is no column left to sit over.
    */
   /**
-   * On a wide window the index folds to the reference's 64px rail
-   * (`lg:grid-cols-[64px_minmax(0,1fr)]`) holding only its PanelLeftOpen
-   * button, and the sheet takes the width. Read off its bundle 2026-09-24.
+   * The clinic's Main.dc.html (R-1345): the button that folds the index sits
+   * right of its search, and folding hides the index whole — no rail — so the
+   * sheet takes the width. The button that brings it back leads the sheet's
+   * head, before `Bản NN`.
    */
-  test("the index folds to a rail on a wide window and opens again", async ({ page }) => {
+  test("the index folds away on a wide window and opens again from the sheet's head", async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await openMedicalRecord(page);
 
@@ -705,26 +714,36 @@ test.describe("Bệnh án", () => {
 
     const fold = page.getByRole("button", { name: "Thu gọn mục lục bệnh án" });
     await expect(fold).toHaveAttribute("title", "Thu gọn mục lục");
+    // Beside the search, on its line.
+    const search = (await page.locator(".pd-medical-search").boundingBox())!;
+    const foldBox = (await fold.boundingBox())!;
+    expect(foldBox.x).toBeGreaterThan(search.x + search.width - 1);
+    expect(Math.abs(foldBox.y + foldBox.height / 2 - (search.y + search.height / 2))).toBeLessThanOrEqual(1);
+    await page.locator(".pd-medical-search input").fill("chỉnh nha");
     await fold.click();
 
-    await expect(index).toHaveClass(/--collapsed/);
-    await expect(grid).toHaveCSS("grid-template-columns", /^64px /);
-    await expect.poll(async () => Math.round((await index.boundingBox())!.width)).toBe(64);
-    // The rail is the button and nothing else — no set picker, no forms.
-    await expect(index.locator(".rs-picker-trigger")).toBeHidden();
-    await expect(page.locator(".pd-medical-forms")).toBeHidden();
-    // It keeps the column's height, as the reference's `lg:h-full` does.
-    expect((await index.boundingBox())!.height).toBeGreaterThan(400);
-    await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(wideBefore + 200);
+    await expect(index).toBeHidden();
+    await expect(grid).toHaveCSS("grid-template-columns", /^\d+px$/);
+    await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(wideBefore + 300);
 
     const open = page.getByRole("button", { name: "Mở rộng mục lục bệnh án" });
     await expect(open).toHaveAttribute("title", "Mở rộng mục lục");
     await expect(open).toHaveAttribute("aria-expanded", "false");
+    // It leads the sheet's head, left of `Bản NN`.
+    const head = page.locator(".pd-medical-canvas-head");
+    await expect(head.getByRole("button", { name: "Mở rộng mục lục bệnh án" })).toBeVisible();
+    const openBox = (await open.boundingBox())!;
+    const copyBox = (await head.locator(".pd-medical-canvas-title").boundingBox())!;
+    expect(openBox.x + openBox.width).toBeLessThanOrEqual(copyBox.x);
+
     await open.click();
-    await expect(index).not.toHaveClass(/--collapsed/);
+    await expect(index).toBeVisible();
     await expect(grid).toHaveCSS("grid-template-columns", /^320px /);
     await expect(page.locator(".pd-medical-forms")).toBeVisible();
     await expect(index.locator(".rs-picker-trigger")).toBeVisible();
+    // Brought back as it was left: the search survives the fold.
+    await expect(page.locator(".pd-medical-search input")).toHaveValue("chỉnh nha");
+    await expect(head.getByRole("button", { name: "Mở rộng mục lục bệnh án" })).toHaveCount(0);
   });
 
   test("the two columns fold on a narrow window", async ({ page }) => {
@@ -781,6 +800,8 @@ test.describe("Bệnh án", () => {
      * every copy made from them is several windows of content otherwise.
      */
     await page.getByRole("button", { name: "Mở rộng mục lục bệnh án" }).click();
+    // Rows start folded since R-1345; every copy listed is the long list meant here.
+    await expandAllForms(page);
     const listScrolling = await page.evaluate(() => {
       const index = document.querySelector<HTMLElement>(".pd-medical-index")!;
       const list = document.querySelector<HTMLElement>(".pd-medical-forms")!;
@@ -1063,6 +1084,7 @@ test.describe("Bệnh án", () => {
      */
     await expect(bar).toBeHidden();
 
+    await expandForm(page, "3. Bệnh án chỉnh nha");
     const target = cardsUnder(page, "3. Bệnh án chỉnh nha").first();
     const name = await target.locator(".pd-sheet-title").textContent();
     await target.locator(".pd-sheet-open").click();
@@ -1083,8 +1105,7 @@ test.describe("Bệnh án", () => {
     // Two columns: both are already in view, so the list stays as it was.
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(index).not.toHaveClass(/--collapsed/);
-    await page
-      .locator(".pd-medical-form", { hasText: "1. Bìa hồ sơ bệnh án" })
+    await (await expandForm(page, "1. Bìa hồ sơ bệnh án"))
       .locator(".pd-sheet-open")
       .first()
       .click();
@@ -3003,7 +3024,7 @@ test.describe("Bệnh án", () => {
     // Mã lưu trữ is answered by the set (P1810); discarding the writing brings it back.
     const storageCode = (await blank(page, "cover.text.1").textContent()) ?? "";
     const dialog = page.getByRole("dialog", { name: "Phiếu chưa được lưu" });
-    const otherSheet = page.locator(".pd-medical-form", { hasText: "Phiếu chăm sóc" });
+    const otherSheet = await expandForm(page, "Phiếu chăm sóc");
     if ((await otherSheet.locator(LIVE_CARD).count()) === 0) {
       await otherSheet.getByRole("button", { name: "Thêm" }).click();
       await expect(dialog).toBeHidden();

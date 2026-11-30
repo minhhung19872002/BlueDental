@@ -36,7 +36,7 @@ public class MedicalRecordSetDto : CreationAuditedEntityDto<Guid>
 
 /// <summary>
 /// A treatment slip as the record sets see it: its numbers, what it treats, its
-/// doctor, how far it has got, and which live set holds it.
+/// doctor, how far it has got, and which live sets hold it.
 /// </summary>
 public class MedicalRecordSetPlanDto
 {
@@ -61,12 +61,23 @@ public class MedicalRecordSetPlanDto
 
     public TreatmentPlanStatus PlanStatus { get; set; }
 
-    /// <summary>"Chưa điều trị" — the slip reads Đã tạo; only such a slip may leave or change set.</summary>
+    /// <summary>"Chưa điều trị" — the slip reads Đã tạo; only such a slip may leave a set.</summary>
     public bool NotStarted { get; set; }
 
-    /// <summary>The live set that holds the slip, if any.</summary>
-    public Guid? RecordSetId { get; set; }
-    public string? RecordSetCode { get; set; }
+    /// <summary>
+    /// The live sets that hold the slip, oldest first — empty when none does. A
+    /// slip may sit in several sets at once (R-1344).
+    /// </summary>
+    public List<MedicalRecordSetRefDto> RecordSets { get; set; } = new();
+}
+
+/// <summary>A bộ hồ sơ named by its id and its number.</summary>
+public class MedicalRecordSetRefDto
+{
+    public Guid Id { get; set; }
+
+    /// <summary><c>HS{patient code}-{DDMMYYYY}-{nn}</c>.</summary>
+    public string Code { get; set; } = string.Empty;
 }
 
 public class CreateMedicalRecordSetDto
@@ -183,6 +194,31 @@ public class MedicalRecordSheetServiceDto
     public string? ConsultantName { get; set; }
 }
 
+/// <summary>
+/// A service mẫu 5's "Dịch vụ của phiếu" may pick (R-1346): a line of any live
+/// slip of the patient. Picking one whose slip the set does not hold puts the
+/// slip into the set.
+/// </summary>
+public class MedicalRecordServiceChoiceDto
+{
+    /// <summary>The slip's line.</summary>
+    public Guid Id { get; set; }
+
+    public Guid TreatmentPlanId { get; set; }
+
+    /// <summary>Mã phiếu điều trị — DT01.</summary>
+    public string PlanCode { get; set; } = string.Empty;
+
+    public string ServiceName { get; set; } = string.Empty;
+    public List<int> ToothCodes { get; set; } = new();
+
+    /// <summary>Thành tiền of the line.</summary>
+    public decimal Amount { get; set; }
+
+    /// <summary>Whether the set holds the slip already.</summary>
+    public bool InSet { get; set; }
+}
+
 /// <summary>One công đoạn, as Phiếu theo dõi điều trị lists it.</summary>
 public class MedicalRecordSheetVisitDto
 {
@@ -207,7 +243,7 @@ public interface IMedicalRecordSetAppService : IApplicationService
     /// <summary>A patient's sets: live ones newest first, then the cancelled ones.</summary>
     Task<ListResultDto<MedicalRecordSetDto>> GetListAsync(Guid patientId);
 
-    /// <summary>Every treatment slip of the patient, newest first, with the set holding it.</summary>
+    /// <summary>Every treatment slip of the patient, newest first, with the live sets holding it.</summary>
     Task<ListResultDto<MedicalRecordSetPlanDto>> GetPlansAsync(Guid patientId);
 
     Task<MedicalRecordSetDto> CreateAsync(CreateMedicalRecordSetDto input);
@@ -219,4 +255,10 @@ public interface IMedicalRecordSetAppService : IApplicationService
 
     /// <summary>What the set's sheets print about its treatment slips.</summary>
     Task<MedicalRecordSheetFactsDto> GetSheetFactsAsync(Guid id);
+
+    /// <summary>
+    /// What mẫu 5 may pick: the lines of every live slip of the patient, the
+    /// set's own slips first (R-1346).
+    /// </summary>
+    Task<ListResultDto<MedicalRecordServiceChoiceDto>> GetServiceChoicesAsync(Guid id);
 }

@@ -35,11 +35,16 @@ export interface RecordSetPlanDto {
   dentistId: string;
   dentistName: string | null;
   planStatus: SlipStatus;
-  /** "Chưa điều trị" — only such a slip may leave or change set. */
+  /** "Chưa điều trị" — only such a slip may leave a set. */
   notStarted: boolean;
-  /** The live set holding the slip. */
-  recordSetId: string | null;
-  recordSetCode: string | null;
+  /** The live sets holding the slip, oldest first; a slip may sit in several (R-1344). */
+  recordSets: RecordSetRef[];
+}
+
+/** A bộ hồ sơ named by its id and its number. */
+export interface RecordSetRef {
+  id: string;
+  code: string;
 }
 
 export interface RecordSetDto {
@@ -138,6 +143,24 @@ export interface SheetFactsDto {
   visits: SheetFactsVisitDto[];
 }
 
+/**
+ * A service mẫu 5's "Dịch vụ của phiếu" may pick (R-1346): a line of any live slip
+ * of the patient. Picking one whose slip the set does not hold puts the slip in.
+ */
+export interface ServiceChoiceDto {
+  /** The slip's line. */
+  id: string;
+  treatmentPlanId: string;
+  /** Mã phiếu điều trị — DT01. */
+  planCode: string;
+  serviceName: string;
+  toothCodes: number[];
+  /** Thành tiền. */
+  amount: number;
+  /** Whether the set holds the slip already. */
+  inSet: boolean;
+}
+
 interface ListResult<T> {
   items: T[];
 }
@@ -158,6 +181,10 @@ const recordSetApi = {
   cancel: (id: string) => api.post<RecordSetDto>(`${BASE}/${id}/cancel`).then((r) => r.data),
   sheetFacts: (id: string) =>
     api.get<SheetFactsDto>(`${BASE}/${id}/sheet-facts`).then((r) => r.data),
+  serviceChoices: (id: string) =>
+    api
+      .get<ListResult<ServiceChoiceDto>>(`${BASE}/${id}/service-choices`)
+      .then((r) => r.data.items),
 };
 
 export const recordSetKeys = {
@@ -166,7 +193,18 @@ export const recordSetKeys = {
   plans: (patientId: string) => [...recordSetKeys.all, patientId, "plans"] as const,
   allSheetFacts: () => [...recordSetKeys.all, "sheet-facts"] as const,
   sheetFacts: (setId: string) => [...recordSetKeys.allSheetFacts(), setId] as const,
+  serviceChoices: (setId: string) => [...recordSetKeys.all, "service-choices", setId] as const,
 };
+
+/** What mẫu 5 may pick: every live slip's lines, the set's own slips first (R-1346). */
+export function useRecordSetServiceChoices(setId: string | undefined) {
+  return useQuery({
+    queryKey: recordSetKeys.serviceChoices(setId ?? ""),
+    queryFn: () => recordSetApi.serviceChoices(setId ?? ""),
+    enabled: Boolean(setId),
+    refetchOnMount: "always",
+  });
+}
 
 /**
  * What the open set's sheets print about its slips. Under the sets' own root,

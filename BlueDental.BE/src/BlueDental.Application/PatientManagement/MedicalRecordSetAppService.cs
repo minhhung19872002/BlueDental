@@ -89,9 +89,9 @@ public class MedicalRecordSetAppService : ApplicationService, IMedicalRecordSetA
             .Select(plan =>
             {
                 var dto = details[plan.Id];
-                var holder = holders.GetValueOrDefault(plan.Id);
-                dto.RecordSetId = holder?.Id;
-                dto.RecordSetCode = holder?.Code;
+                dto.RecordSets = holders.GetValueOrDefault(plan.Id)?
+                    .Select(set => new MedicalRecordSetRefDto { Id = set.Id, Code = set.Code })
+                    .ToList() ?? new();
                 return dto;
             })
             .ToList());
@@ -148,10 +148,17 @@ public class MedicalRecordSetAppService : ApplicationService, IMedicalRecordSetA
         return await _sheetFacts.BuildAsync(set, patient);
     }
 
+    [Authorize(BlueDentalAbilityPermissions.PatientMedicalRecord.Read)]
+    public async Task<ListResultDto<MedicalRecordServiceChoiceDto>> GetServiceChoicesAsync(Guid id)
+    {
+        var set = await GetInBranchAsync(id);
+        return new ListResultDto<MedicalRecordServiceChoiceDto>(await _sheetFacts.ServiceChoicesAsync(set));
+    }
+
     /// <summary>
-    /// Makes the set hold exactly <paramref name="planIds"/>: free slips may come
-    /// in, slips not yet started may leave, and a slip another live set holds is
-    /// refused — see <see cref="MedicalRecordSetPlanRules"/>.
+    /// Makes the set hold exactly <paramref name="planIds"/>: any of the patient's
+    /// slips not cancelled may come in, even one another live set holds (R-1344),
+    /// and slips not yet started may leave — see <see cref="MedicalRecordSetPlanRules"/>.
     /// </summary>
     private async Task HoldExactlyAsync(MedicalRecordSet set, IReadOnlyCollection<Guid> planIds)
     {
@@ -178,19 +185,13 @@ public class MedicalRecordSetAppService : ApplicationService, IMedicalRecordSetA
             set.Detach(planId);
         }
 
-        var otherSets = (await _repository.GetListAsync(
-                x => x.PatientId == set.PatientId && x.Id != set.Id && x.Status == MedicalRecordSetStatus.Active,
-                includeDetails: true))
-            .ToList();
-
         var now = Clock.Now;
         foreach (var planId in wanted.Where(planId => !set.Holds(planId)))
         {
             var plan = plans.GetValueOrDefault(planId)
                 ?? throw new EntityNotFoundException(typeof(TreatmentPlan), planId);
-            var holder = otherSets.FirstOrDefault(other => other.Holds(planId));
 
-            MedicalRecordSetPlanRules.EnsureCanJoin(plan, set, holder);
+            MedicalRecordSetPlanRules.EnsureCanJoin(plan, set);
 
             set.Attach(planId, plan.DentistId, now);
         }
@@ -230,8 +231,8 @@ public class MedicalRecordSetAppService : ApplicationService, IMedicalRecordSetA
     private static IEnumerable<MedicalRecordForm> VisibleFormsOf(IReadOnlyCollection<MedicalRecordForm>? forms) =>
         forms is null || forms.Count == 0 ? MedicalRecordSet.AllForms : forms;
 
-    /// <summary>Each slip of the patient that a live set holds, with that set.</summary>
-    private async Task<Dictionary<Guid, MedicalRecordSet>> HoldersOfAsync(Guid patientId)
+    /// <summary>Each slip of the patient that a live set holds, with every such set, oldest first.</summary>
+    private async Task<Dictionary<Guid, List<MedicalRecordSet>>> HoldersOfAsync(Guid patientId)
     {
         var sets = await _repository.GetListAsync(
             x => x.PatientId == patientId && x.Status == MedicalRecordSetStatus.Active,
@@ -240,7 +241,9 @@ public class MedicalRecordSetAppService : ApplicationService, IMedicalRecordSetA
         return sets
             .SelectMany(set => set.HeldPlans.Select(plan => (plan.TreatmentPlanId, set)))
             .GroupBy(pair => pair.TreatmentPlanId)
-            .ToDictionary(group => group.Key, group => group.First().set);
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(pair => pair.set).OrderBy(set => set.CreationTime).ToList());
     }
 
     private async Task<List<TreatmentPlan>> LoadPlansAsync(System.Linq.Expressions.Expression<Func<TreatmentPlan, bool>> predicate)
@@ -300,8 +303,10 @@ public class MedicalRecordSetAppService : ApplicationService, IMedicalRecordSetA
                             // The doctor the slip had when it joined: each slip keeps its own.
                             DentistId = link.DentistId,
                             DentistName = link.DentistId == dto.DentistId ? dto.DentistName : null,
-                            RecordSetId = set.IsCancelled ? null : set.Id,
-                            RecordSetCode = set.IsCancelled ? null : set.Code,
+                            // Only this set: which other sets hold the slip is GetPlansAsync's to say.
+                            RecordSets = set.IsCancelled
+                                ? new()
+                                : [new MedicalRecordSetRefDto { Id = set.Id, Code = set.Code }],
                         };
                     })
                     .OrderByDescending(plan => plan.CreationTime)

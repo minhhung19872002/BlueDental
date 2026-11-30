@@ -44,24 +44,23 @@ export function setDiagnosisLine(set: RecordSetDto): string {
 
 /**
  * Whether a slip can be ticked or unticked in the dialog of `setId` (null for a
- * new set). The clinic's rule (owner, 2026-10-17):
- * - a free slip may be ticked into any set;
+ * new set). The clinic's rule (owner, 2026-10-17; BA, 2026-11-30, R-1344):
+ * - a slip not in this set may be ticked into it, even one another set holds —
+ *   a slip may sit in several sets;
  * - a slip of this set may be unticked while it is still "chưa điều trị";
- * - a slip another set holds is locked, in the create and the edit view alike —
- *   it is taken out of that set first;
  * - a cancelled slip joins nothing.
  */
 export function canToggleSlip(plan: RecordSetPlanDto, setId: string | null): boolean {
   if (plan.planStatus === SLIP_STATUS.Cancelled) return false;
-  if (plan.recordSetId === null) return true;
-  return plan.recordSetId === setId && plan.notStarted;
+  const heldHere = setId !== null && plan.recordSets.some((set) => set.id === setId);
+  return !heldHere || plan.notStarted;
 }
 
 /** Why a slip cannot be ticked, for the lock's tooltip. */
-export function lockReason(plan: RecordSetPlanDto, setId: string | null): string {
-  if (plan.planStatus === SLIP_STATUS.Cancelled) return t("Patient:RecordSet:CancelledSlipHint");
-  if (plan.recordSetId !== setId) return t("Patient:RecordSet:TakenHint");
-  return t("Patient:RecordSet:LockedHint");
+export function lockReason(plan: RecordSetPlanDto): string {
+  return plan.planStatus === SLIP_STATUS.Cancelled
+    ? t("Patient:RecordSet:CancelledSlipHint")
+    : t("Patient:RecordSet:LockedHint");
 }
 
 /** "dd/MM/yyyy" or "dd/MM/yyyy HH:mm" in the browser's own clock, as the rest of the record does. */

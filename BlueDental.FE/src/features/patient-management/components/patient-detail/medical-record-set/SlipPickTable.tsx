@@ -8,7 +8,8 @@ import { canToggleSlip, formatDate, lockReason, slipPill } from "./recordSetView
  * The treatment slips to pick a bộ hồ sơ from, one row each: the slip's code
  * and date, its diagnosis and treatment, then either its doctor (the empty
  * screen, which lists only free slips) or its two statuses (the set dialog,
- * which lists every slip and locks the ones that may not move).
+ * which lists every slip — with every set holding it — and locks a started
+ * slip of this set and a cancelled one).
  */
 
 interface Props {
@@ -16,7 +17,7 @@ interface Props {
   selected: ReadonlySet<string>;
   /** "free" names the doctor; "status" shows Trạng thái phiếu and Trạng thái hồ sơ. */
   columns: "free" | "status";
-  /** The set being edited, or null for a new one: another set's slips are locked. */
+  /** The set being edited, or null for a new one. */
   setId: string | null;
   onToggle: (planId: string, checked: boolean) => void;
   onToggleAll: (checked: boolean) => void;
@@ -111,7 +112,7 @@ function SlipRow({ plan, checked, columns, setId, onToggle }: RowProps) {
             <span className={`rs-pill rs-pill--${pill.tone}`}>{pill.label}</span>
           </td>
           <td>
-            <SetStatusCell plan={plan} lock={enabled ? null : lockReason(plan, setId)} />
+            <SetStatusCell plan={plan} lock={enabled ? null : lockReason(plan)} />
           </td>
         </>
       )}
@@ -121,7 +122,7 @@ function SlipRow({ plan, checked, columns, setId, onToggle }: RowProps) {
 
 /** `lock` is why the slip cannot be ticked, or null when it can. */
 function SetStatusCell({ plan, lock }: { plan: RecordSetPlanDto; lock: string | null }) {
-  const pill = plan.recordSetId ? (
+  const pill = plan.recordSets.length > 0 ? (
     <span className="rs-pill rs-pill--held">
       {lock && <LockOutlined aria-hidden="true" />}
       {t("Patient:RecordSet:InSet")}
@@ -133,7 +134,9 @@ function SetStatusCell({ plan, lock }: { plan: RecordSetPlanDto; lock: string | 
   return (
     <>
       {lock ? <Tooltip title={lock}>{pill}</Tooltip> : pill}
-      {plan.recordSetCode && <small className="rs-slip-set">{plan.recordSetCode}</small>}
+      {plan.recordSets.length > 0 && (
+        <small className="rs-slip-set">{plan.recordSets.map((set) => set.code).join(", ")}</small>
+      )}
     </>
   );
 }

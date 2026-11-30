@@ -40,6 +40,7 @@ public class MedicalRecordSetAppServiceContractTests
     [InlineData("UpdateAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Update)]
     [InlineData("CancelAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Delete)]
     [InlineData("GetSheetFactsAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Read)]
+    [InlineData("GetServiceChoicesAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Read)]
     public void Each_Method_Names_Its_Leaf(string method, string permission)
     {
         typeof(MedicalRecordSetAppService).GetMethods().Single(m => m.Name == method)
