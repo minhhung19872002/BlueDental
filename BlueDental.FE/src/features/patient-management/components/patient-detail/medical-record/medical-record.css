@@ -245,7 +245,7 @@
     page: orthodontic-contract;
   }
 
-  /* Mẫu 7: 12.5mm above, 7.5mm below, as the BA's Word copy (R-1280). */
+  /* Mẫu 7: 10mm above and below, 20mm left, 17mm right, as the BA7 Word copy (2026-11-30). */
   html:has(.mr-print-copy > .nfc-tpl:last-child[data-form="7"]) {
     page: procedure-record;
   }

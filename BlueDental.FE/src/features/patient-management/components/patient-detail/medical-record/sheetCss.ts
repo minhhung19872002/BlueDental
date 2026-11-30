@@ -640,25 +640,27 @@ ${SHEET_FONT_FACE_CSS}
   .nfc-tpl:is([data-form="11"],[data-form="12"])>table[data-record-section="signature"] .nfc-medical-record-text-field{border-bottom:0!important;--nfc-dots:0!important}
   .nfc-tpl .nfc-material-add{display:none}
 }
-/* Mẫu 7 as the BA's Word copy (Mau-07-Phieu-phau-thuat-thu-thuat.docx,
-   2026-11-23, R-1280; sizes again R-1294 2026-11-23), as mẫu 5: Times New
-   Roman at its own height, 13pt on Word's 1.5 lines (1.725 × the size), no
-   space around paragraphs; the title 15pt; the letterhead 11pt bold on Word's
-   exact 15.75pt lines, centred where Word centres it, MS and Mã người bệnh
-   11pt bold at Word's tab stops; the page 12.5mm above, 7.5mm below, 15mm at
-   the sides. The lines under the table at Word's 1.4 spacing; nine TRÌNH TỰ
-   lines, as Word — a tenth shows only once something is written on it —
-   dotted on paper as Word's (R-1286), their dots on the text's line as Word's,
-   the header row as tall as Word's and the row's foot as deep. The signature
-   line's blanks as wide as Word's dots; one empty line between "(Ký, ghi rõ
-   họ tên)" and the dotted name, room to sign (clinic, 2026-11-25; the Word
-   copy has none) — one, not the template's two, as that is all the page has
-   left: a second would carry the signature on to a page of its own. */
-.nfc-tpl[data-form="7"]{--nfc-letter-height:none;font-size:17.333px}
+/* Mẫu 7 as the clinic's BA7 Word copy (docs/BA7. Phieu thu thuat.docx,
+   2026-11-30), the letterhead and MS block kept as they were: Times New Roman
+   12pt on Word's 1.15 lines (15.87pt), the title 14.5pt; Họ và tên, Tuổi and
+   Giới tính in plain type at Word's dots; the page 10mm above and below, 20mm
+   left, and 17mm right, where Word's dot leaders and table end (its own
+   margin is 10mm — the title is centred on that one, by padding: a margin
+   past the page's edge makes Chrome shrink the whole sheet). The table as Word's:
+   a 27.5pt header row and eleven TRÌNH TỰ rows of 23pt, ruled by Word's
+   dotted borders edge to edge rather than dot leaders — the room around each
+   row's line (--procedure-row-pad) is what printing gives up first when more
+   is written above, so the signature stays on the page (procedurePageFit). Under it Word's 21.4pt
+   lines, 5.65pt in; "Các biến chứng…" alone on its line, the dotted line
+   below it. The signature: "…… Giờ……Ngày ……/……/20……" over Bác sỹ thực hiện,
+   centred where Word centres them, then the room to sign and the dotted name
+   the clinic asked for (2026-11-25; the Word copy has none) — kept on the
+   first page with room to spare (owner, 2026-11-30). */
+.nfc-tpl[data-form="7"]{--nfc-letter-height:none;font-size:16px}
 .nfc-tpl[data-form="7"] span[style*="font-size"]{font-size:inherit!important}
-.nfc-tpl.nfc-tpl[data-form="7"] :is(p,h1,h2){line-height:1.725!important;margin:0}
-.nfc-tpl.nfc-tpl[data-form="7"]>h2{font-size:17.333px}
-.nfc-tpl.nfc-tpl[data-form="7"]>h1{font-size:20px;margin:9.9px 0 2.4px}
+.nfc-tpl.nfc-tpl[data-form="7"] :is(p,h1,h2){line-height:21.16px!important;margin:0}
+.nfc-tpl.nfc-tpl[data-form="7"]>h2{font-size:16px}
+.nfc-tpl.nfc-tpl[data-form="7"]>h1{font-size:19.333px;line-height:22.23px!important;margin:9.85px 0 21.4px;padding-left:26.5px}
 .nfc-tpl.nfc-tpl[data-form="7"]>h1>br{display:none}
 .nfc-tpl.nfc-tpl[data-form="7"]>table:first-child{margin:0}
 .nfc-tpl[data-form="7"]>table:first-child>colgroup>col:first-child{width:359px!important}
@@ -669,40 +671,45 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="7"] p.record-ids .nfc-medical-record-text-field{min-width:0!important;min-height:1em;line-height:20px}
 .nfc-tpl.nfc-tpl[data-form="7"]>p:has(>span>:is([data-medical-record-field="procedure-record.text.1"],[data-medical-record-field="procedure-record.text.2"],[data-medical-record-field="procedure-record.text.3"],[data-medical-record-field="procedure-record.text.4"],[data-medical-record-field="procedure-record.text.5"],[data-medical-record-field="procedure-record.text.6"],[data-medical-record-field="procedure-record.text.31"],[data-medical-record-field="procedure-record.text.33"],[data-medical-record-field="procedure-record.text.34"],[data-medical-record-field="procedure-record.text.35"])){display:flex;align-items:baseline;gap:.3em;white-space:nowrap}
 .nfc-tpl.nfc-tpl[data-form="7"]>p:has(>span>:is([data-medical-record-field="procedure-record.text.1"],[data-medical-record-field="procedure-record.text.2"],[data-medical-record-field="procedure-record.text.3"],[data-medical-record-field="procedure-record.text.4"],[data-medical-record-field="procedure-record.text.5"],[data-medical-record-field="procedure-record.text.6"],[data-medical-record-field="procedure-record.text.31"],[data-medical-record-field="procedure-record.text.33"],[data-medical-record-field="procedure-record.text.34"],[data-medical-record-field="procedure-record.text.35"]))>span{flex:1 1 auto;min-width:0;white-space:pre-wrap}
-.nfc-tpl.nfc-tpl[data-form="7"] :is([data-medical-record-field="procedure-record.text.1"],[data-medical-record-field="procedure-record.text.2"],[data-medical-record-field="procedure-record.text.3"],[data-medical-record-field="procedure-record.text.4"],[data-medical-record-field="procedure-record.text.5"],[data-medical-record-field="procedure-record.text.6"],[data-medical-record-field="procedure-record.text.11"],[data-medical-record-field="procedure-record.text.31"],[data-medical-record-field="procedure-record.text.33"],[data-medical-record-field="procedure-record.text.34"],[data-medical-record-field="procedure-record.text.35"]){width:100%!important;min-width:0!important;max-width:none;box-sizing:border-box}
+.nfc-tpl.nfc-tpl[data-form="7"] :is([data-medical-record-field="procedure-record.text.1"],[data-medical-record-field="procedure-record.text.2"],[data-medical-record-field="procedure-record.text.3"],[data-medical-record-field="procedure-record.text.4"],[data-medical-record-field="procedure-record.text.5"],[data-medical-record-field="procedure-record.text.6"],[data-medical-record-field="procedure-record.text.31"],[data-medical-record-field="procedure-record.text.33"],[data-medical-record-field="procedure-record.text.34"],[data-medical-record-field="procedure-record.text.35"]){width:100%!important;min-width:0!important;max-width:none;box-sizing:border-box}
 .nfc-tpl.nfc-tpl[data-form="7"] .nfc-medical-record-text-field{min-height:1em}
-.nfc-tpl.nfc-tpl[data-form="7"]>p:has(>input){padding:2.4px 0 1.9px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.name"]{min-width:262.8px!important;margin:0 -18.1px 0 3.8px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.age"]{min-width:42.9px!important;margin:0 -10.5px 0 -2.2px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.gender-male"]{margin-left:11.9px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.gender-female"]{margin-left:14.2px}
-.nfc-tpl.nfc-tpl[data-form="7"]>p:has(>span>[data-medical-record-field="procedure-record.text.7"]){display:flex;align-items:baseline;white-space:pre}
-.nfc-tpl.nfc-tpl[data-form="7"]>p:has(>span>[data-medical-record-field="procedure-record.text.7"])>span:last-child{flex:1 1 auto;min-width:0}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.7"]{width:40px!important;min-width:0!important}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.8"]{width:43.4px!important;min-width:0!important}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.9"]{width:40px!important;min-width:0!important}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.10"]{width:45.2px!important;min-width:0!important}
-.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]){margin:1.4px 0 0}
+/* Blanks drawn at Word's widths: content-box on paper too, where the app's document makes everything border-box, so the screen and the print agree. */
+.nfc-tpl.nfc-tpl[data-form="7"] :is([data-medical-record-field="procedure-record.patient.name"],[data-medical-record-field="procedure-record.patient.age"],[data-medical-record-field="procedure-record.text.7"],[data-medical-record-field="procedure-record.text.8"],[data-medical-record-field="procedure-record.text.9"],[data-medical-record-field="procedure-record.text.10"],[data-medical-record-field="procedure-record.text.36"],[data-medical-record-field="procedure-record.text.37"],[data-medical-record-field="procedure-record.text.38"],[data-medical-record-field="procedure-record.text.39"],[data-medical-record-field="procedure-record.text.40"],[data-medical-record-field="procedure-record.text.41"]){box-sizing:content-box}
+.nfc-tpl.nfc-tpl[data-form="7"]>p:has(>input){padding:3.77px 0 1.64px}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.name"]{min-width:317.6px!important;margin:0 -15.9px 0 -4.1px}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.age"]{min-width:40.7px!important;margin:0 -16px 0 .3px}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.gender-male"]{margin-left:6.5px}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.patient.gender-female"]{margin-left:0}
+.nfc-tpl.nfc-tpl[data-form="7"]>p:has(>span>[data-medical-record-field="procedure-record.text.7"]){white-space:pre;padding-top:1.24px}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.7"]{width:27.3px!important;min-width:0!important;margin:0 -4px 0 8px}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.8"]{width:27.3px!important;min-width:0!important;margin-left:-4px}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.9"]{width:40.8px!important;min-width:0!important}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.10"]{width:31.6px!important;min-width:0!important}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.11"]{width:49.9px!important;min-width:0!important}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]){margin:1.47px 0 0}
 .nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) :is(th,td){padding:0 7.2px}
-.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) th{font-weight:700;vertical-align:middle;height:24.8px;box-sizing:border-box;padding-bottom:1.3px}
-.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td p{line-height:1.725!important;min-height:0}
-.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td .nfc-medical-record-text-field{line-height:1.725!important}
-.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless])~p{line-height:1.61!important}
-.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td:not(.nfc-medical-record-drawing-cell){padding-bottom:12.6px}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) th{font-weight:700;vertical-align:bottom;height:36.67px;box-sizing:border-box;padding-bottom:2px}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td:not(.nfc-medical-record-drawing-cell){padding:0}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td:not(.nfc-medical-record-drawing-cell)>p{min-height:0;padding:var(--procedure-row-pad,4.25px) 7.2px;border-bottom:1px dotted #000}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td:not(.nfc-medical-record-drawing-cell)>p:last-child{border-bottom:0}
+/* The blank's own 1px rule (screen only: paper rules the row instead) must not make its row a pixel taller on screen than on paper. */
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td .nfc-medical-record-text-field{line-height:inherit!important;vertical-align:baseline;margin-bottom:-1px}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless])~p{line-height:28.53px!important;padding-left:7.53px}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless])+p{margin-top:5.4px}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless])+p+p{margin-top:-2.53px}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless])+p+p+p{margin-top:-.8px}
 .nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless])~p>br:last-child{display:none}
-.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type{margin:0}
+.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type{margin:4.4px 0 0;break-inside:avoid;page-break-inside:avoid}
+.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type>colgroup>col:first-child{width:371px!important}
 .nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type>tbody>tr>td{padding:0}
-.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type p{line-height:1.725!important}
-.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type p>br:is(:nth-of-type(2),:nth-of-type(5)){display:none}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.42"]{min-width:68.9px!important;margin-right:2px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.36"]{min-width:21px!important;margin:0 -2.4px 0 -3.5px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.37"]{min-width:0!important;padding:0}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.38"]{min-width:20.4px!important;margin:0 1px 0 -3.3px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.39"]{min-width:16.5px!important;margin-left:2.3px}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.40"]{min-width:16.5px!important;margin-left:4px}
-.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type p:has([data-medical-record-field="procedure-record.text.42"]){text-indent:8.1px}
-.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type p:has([data-medical-record-field="procedure-record.text.42"]) .nfc-medical-record-text-field{text-indent:0}
-.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.41"]{min-width:229px!important;margin-left:-1.7px;position:relative;top:2.9px}
+.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type p{line-height:17.87px!important}
+.nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type p>br:nth-of-type(2){display:none}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.36"]{min-width:22.3px!important}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.37"]{min-width:29.3px!important}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.38"]{min-width:27.3px!important}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.39"]{min-width:23.9px!important}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.40"]{min-width:27.3px!important}
+.nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.41"]{min-width:229px!important;position:relative;top:3px}
 .nfc-tpl.nfc-tpl[data-form="7"]>table[data-borderless]:last-of-type+p{display:none}
 /* Mẫu 8 as the BA's Word copy (Mau-08-Phieu-theo-doi-dieu-tri.docx,
    2026-11-23, R-1281; sizes again R-1295 2026-11-23), as mẫu 7: Times New
@@ -852,18 +859,19 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="11"]>table[data-record-section="signature"] .nfc-medical-record-text-field{min-width:160px!important;margin-top:37px}
 /* The dots the BA's Word copies print in their tables and under where people
    sign (owner, 2026-11-23, R-1285, R-1286: "trong table sao không có các dấu
-   chấm"): every blank of mẫu 7's TRÌNH TỰ, of mẫu 8's and mẫu 9's tables, and
-   mẫu 11's three names — out of the bare grid and signature rules above.
-   Mẫu 12 keeps its own rule (R-1276). */
+   chấm"): every blank of mẫu 8's and mẫu 9's tables, and mẫu 11's three
+   names — out of the bare grid and signature rules above. Mẫu 12 keeps its own
+   rule (R-1276). Mẫu 7's TRÌNH TỰ rows are ruled by their own dotted borders,
+   as its BA7 Word copy (2026-11-30), so its blanks print no dots there. */
 @media print{
-  .nfc-tpl.nfc-tpl:is([data-form="7"],[data-form="8"],[data-form="9"])>table:not([data-borderless]) [data-grid-cell] .nfc-medical-record-text-field,
+  .nfc-tpl.nfc-tpl:is([data-form="8"],[data-form="9"])>table:not([data-borderless]) [data-grid-cell] .nfc-medical-record-text-field,
   .nfc-tpl.nfc-tpl[data-form="11"]>table[data-record-section="signature"] .nfc-medical-record-text-field{border-bottom:1px dotted #000!important;--nfc-dots:1!important}
   /* Mẫu 8's and 9's blanks low in their rows on paper, the room above them to write by hand; on screen they stay where they were (R-1287). */
   .nfc-tpl.nfc-tpl:is([data-form="8"],[data-form="9"])>table:not([data-borderless])>tbody>tr>td{vertical-align:bottom;padding-top:0;padding-bottom:7px}
   /* Mẫu 9's rows are lower (27pt against 34.5pt): its line as far down its row as mẫu 8's, three quarters of the way. */
   .nfc-tpl.nfc-tpl[data-form="9"]>table:not([data-borderless])>tbody>tr>td{padding-bottom:5px}
-  /* Mẫu 7's minute slot between "Giờ" and ", ngày" is a hair wide, as Word has none: no stray dot in it. */
-  .nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.37"]{--nfc-dots:0!important}
+  /* Mẫu 7: "Các biến chứng trong quá trình làm thủ thuật:" stands alone on its line, as the BA7 Word copy — its dots are the line below. */
+  .nfc-tpl.nfc-tpl[data-form="7"] [data-medical-record-field="procedure-record.text.31"]{--nfc-dots:0!important}
 }
 /* Compact table: columns size to content and the block is pulled out of the
    normal flow to the right corner, so anything written after it (ví dụ khối lịch
@@ -1115,8 +1123,9 @@ const SHEET_FIELD_CSS = String.raw`
  * with 10mm at top and sides and 5mm at the bottom, as the BA's Word copy
  * (R-1283; 5mm at the top before, 2026-11-16) — Chrome takes a named page's
  * size, so a job printing it among the upright forms turns only its sheet.
- * Mẫu 7 has its own page too, `procedure-record`: 12.5mm above, 7.5mm below,
- * 15mm at the sides, as its Word copy (R-1280). Mẫu 2 then gave up
+ * Mẫu 7 has its own page too, `procedure-record`: 10mm above and below, 20mm
+ * left and 17mm right, as its BA7 Word copy (2026-11-30; 12.5mm / 7.5mm / 15mm
+ * from R-1280). Mẫu 2 then gave up
  * 8mm at the foot of each page for room to space its lines (2026-11-12): its
  * own page, `outpatient-dental`, 15mm on three edges and 7mm at the bottom.
  *
@@ -1146,14 +1155,14 @@ const SHEET_PRINT_CSS = String.raw`
     @page margin-15mm{margin:15mm}
     @page consent-form{margin:15mm calc(15mm - 6px) 7.5mm 15mm}
     @page outpatient-dental{margin:15mm 15mm 7mm}
-    @page procedure-record{margin:12.5mm 15mm 7.5mm}
+    @page procedure-record{margin:10mm 17mm 10mm 20mm}
     @page orthodontic-contract{margin:18mm 20mm 18mm 22mm}
     @page surgical-safety{size:A4 landscape;margin:10mm 10mm 5mm}
     @media print{
       .nfc-tpl{page:margin-5mm;width:200mm;height:auto;min-height:0;margin:0 auto;padding:7mm;box-shadow:none}
       .nfc-tpl:is([data-form="2"],[data-form="6"],[data-form="7"],[data-form="10"],[data-form="12"]){page:margin-15mm;width:auto;margin:0;padding:0}
       .nfc-tpl[data-form="2"]{page:outpatient-dental}
-      /* Mẫu 7: 12.5mm above, 7.5mm below, as the BA's Word copy (R-1280). */
+      /* Mẫu 7: 10mm above and below, 20mm left, 17mm right, as the BA7 Word copy (2026-11-30). */
       .nfc-tpl[data-form="7"]{page:procedure-record}
       /* Mẫu 10: 18mm above and below, 22mm left, 20mm right, as the clinic's .docx (R-1327). */
       .nfc-tpl[data-form="10"]{page:orthodontic-contract}
@@ -1199,7 +1208,7 @@ export const SHEET_PAGE_CSS = String.raw`    html,body{margin:0;min-height:100%;
     .nfc-tpl{width:210mm;min-height:297mm;margin:0 auto;padding:12mm;box-sizing:border-box;background:#fff;box-shadow:0 0 10px rgba(0,0,0,.1)}
     .nfc-tpl:is([data-form="2"],[data-form="6"],[data-form="7"],[data-form="10"],[data-form="12"]){padding:15mm}
     .nfc-tpl[data-form="4"]{padding-top:10mm}
-    .nfc-tpl[data-form="7"]{padding:12.5mm 15mm 7.5mm}
+    .nfc-tpl[data-form="7"]{padding:10mm 17mm 10mm 20mm}
     .nfc-tpl[data-form="10"]{padding:18mm 20mm 18mm 22mm}
     .nfc-tpl[data-form="11"]{width:297mm;min-height:210mm;padding:10mm 10mm 5mm}
     .nfc-tpl>hr{margin:28px 0;border:0;border-top:2px dashed #b7c0ce}
@@ -1220,7 +1229,7 @@ export const PRINT_COPY_CSS = String.raw`${SHEET_CSS}
     .nfc-tpl{width:210mm;margin:0 auto;padding:12mm;box-sizing:border-box;background:#fff}
     .nfc-tpl:is([data-form="2"],[data-form="6"],[data-form="7"],[data-form="10"],[data-form="12"]){padding:15mm}
     .nfc-tpl[data-form="4"]{padding-top:10mm}
-    .nfc-tpl[data-form="7"]{padding:12.5mm 15mm 7.5mm}
+    .nfc-tpl[data-form="7"]{padding:10mm 17mm 10mm 20mm}
     .nfc-tpl[data-form="10"]{padding:18mm 20mm 18mm 22mm}
     .nfc-tpl[data-form="11"]{width:297mm;padding:10mm 10mm 5mm}
     .nfc-tpl>hr{margin:0;border:0}
