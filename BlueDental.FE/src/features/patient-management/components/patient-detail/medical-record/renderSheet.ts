@@ -188,7 +188,7 @@ function closeUpGaps(root: Element) {
 
 /**
  * A dotted line the form used to print and no longer does (mẫu 2's sections,
- * one or two lines fewer each, BA 2026-11-30, R-1347): kept on a sheet already
+ * fewer each, BA 2026-11-30, R-1347, R-1349): kept on a sheet already
  * written on it, or with a line added under it with Enter; gone from one that
  * is not — gone, not hidden, so Enter on the line above adds a line rather
  * than stepping into one nobody can see.
