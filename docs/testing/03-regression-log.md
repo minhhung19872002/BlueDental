@@ -16596,5 +16596,8 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 ## R-1341 — Danh mục › Dịch vụ: ẩn mã dịch vụ dưới tên (2026-11-30, mức 2: /taxonomy tab Dịch vụ)
 - Yêu cầu BA: không hiện mã (vd "Yv0RX") dưới tên dịch vụ trong bảng /taxonomy/service.
 - `CatalogEntryTable` thêm prop `hideCode` (mặc định false), `TaxonomyPage` truyền `hideCode={isService}`; dòng combo (`ComboNameCell`) cũng ẩn mã. Các tab khác (Thuốc, Chẩn đoán, …) giữ nguyên; hộp xác nhận xoá vẫn ghi "(mã …)" (`taxonomy-service-in-use.spec.ts` dựa vào đó).
-- E2E bảo vệ §17 (taxonomy*, payment-qr, branch-*): xem kết quả ở commit/báo cáo kèm theo.
+- E2E bảo vệ §17 (taxonomy*, payment-qr, branch-*; build production `vite preview` :8141, BE host riêng :5341 + PostgreSQL thật, `--workers=1`): 97 passed, 7 failed. Cả 7 đỏ y hệt trên bản trước thay đổi (FE build từ 3d08d35d, :8142 → BE cũ :5000), không do R-1340/R-1341:
+  - `branch-switcher` ×3: chi nhánh 2 local đã đổi tên "Nha Khoa Đức Hạnh Premium - Chi nhánh 2", test còn chờ tên cũ.
+  - `taxonomy-dialogs` :104 (nhà cung cấp Labo mới tạo không có trong ô chọn), :256 (chi nhánh không có nhóm `care_service`), :456 (`getByLabel("Khác")` trúng 2 phần tử).
+  - `taxonomy-import-api` :708 (không còn lựa chọn Nhóm quyền `dentist` trong /staff).
 - Mức retest: 2 (màn Danh mục đã chốt — chạy lại bộ test §17).
