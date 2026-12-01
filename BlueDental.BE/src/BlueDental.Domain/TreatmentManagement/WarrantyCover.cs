@@ -92,17 +92,18 @@ public sealed class WarrantyCover
     {
         var order = lineOrders.FirstOrDefault(o =>
             o.Id == laboOrderId && o.TreatmentServiceId == lineId && o.Status != LaboStatus.Cancelled);
-        var teeth = order?.Teeth
-            .Where(t => t.IsWarrantyActivated && !t.IsWarrantyExpiredOn(today))
-            .Select(t => t.ToothNumber)
-            .ToHashSet();
-        if (order is null || teeth is not { Count: > 0 })
+        var valid = order?.WarrantyCards.Where(c => !c.IsExpiredOn(today)).ToList() ?? [];
+        if (order is null || valid.Count == 0)
         {
             throw new BusinessException(
                 BlueDentalDomainErrorCodes.TreatmentManagement.WarrantyLaboOrderInvalid,
                 "Pick a Labo order of this line with a valid warranty.");
         }
 
+        // R-1358: the card of a slip with no tooth covers the whole line.
+        IReadOnlySet<int>? teeth = valid.Any(c => c.IsWholeSlip)
+            ? null
+            : valid.Select(c => c.ToothNumber).ToHashSet();
         return new WarrantyCover(WarrantyCardKind.Labo, order.Id, teeth);
     }
 }

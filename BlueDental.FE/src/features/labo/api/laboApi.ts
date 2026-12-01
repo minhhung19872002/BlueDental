@@ -171,6 +171,23 @@ export interface LaboOrderToothDto {
   isWarrantyExpired: boolean;
 }
 
+/**
+ * Bảo hành of a Phiếu Labo with no tooth (R-1358): one card for the whole
+ * slip, shaped as a tooth's warranty fields.
+ */
+export type LaboSlipWarrantyDto = Pick<
+  LaboOrderToothDto,
+  | "passedAt"
+  | "warrantyCardCode"
+  | "manufacturerSerial"
+  | "warrantyStartDate"
+  | "warrantyMonths"
+  | "warrantyEndDate"
+  | "warrantyConditions"
+  | "warrantyActivatedAt"
+  | "isWarrantyExpired"
+>;
+
 export interface LaboRoundToothResultDto {
   toothNumber: number;
   result: LaboToothResult;
@@ -279,6 +296,8 @@ export interface LaboOrderDto {
   isWarrantyExpired: boolean;
   /** Số lần trả hàng. */
   returnCount: number;
+  /** A slip with no tooth, once it passed: its pass and its one whole-slip card (R-1358). */
+  slipWarranty?: LaboSlipWarrantyDto | null;
   teeth: LaboOrderToothDto[];
   /** Lịch sử nhận hàng & trả hàng, oldest first. */
   rounds: LaboOrderRoundDto[];

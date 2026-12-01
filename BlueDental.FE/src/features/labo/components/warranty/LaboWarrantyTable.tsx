@@ -11,6 +11,7 @@ import {
   LABO_WARRANTY_STATE_PILL,
   typedDurationText,
   warrantyState,
+  WHOLE_SLIP_TOOTH,
 } from "./laboWarrantyRules";
 
 export interface LaboWarrantyRow {
@@ -36,7 +37,14 @@ function stateBadge(row: LaboWarrantyRow) {
 
 function buildColumns(): TableColumnsType<LaboWarrantyRow> {
   return [
-    { title: t("Labo:Warranty:Table:Tooth"), key: "tooth", width: 64, render: (_, row) => row.tooth.toothNumber },
+    {
+      title: t("Labo:Warranty:Table:Tooth"),
+      key: "tooth",
+      width: 64,
+      // The whole-slip card has no tooth (R-1358).
+      render: (_, row) =>
+        row.tooth.toothNumber === WHOLE_SLIP_TOOTH ? t("Labo:Warranty:Slip:Scope") : row.tooth.toothNumber,
+    },
     {
       title: t("Labo:Warranty:Table:Code"),
       key: "code",

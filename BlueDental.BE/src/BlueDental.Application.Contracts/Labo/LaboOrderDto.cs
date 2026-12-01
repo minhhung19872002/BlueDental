@@ -112,6 +112,12 @@ public class LaboOrderDto : FullAuditedEntityDto<Guid>
     /// <summary>Số lần trả hàng.</summary>
     public int ReturnCount { get; set; }
 
+    /// <summary>
+    /// Bảo hành of a slip with no tooth (R-1358): its pass and its one card,
+    /// set once the slip passed QC; null on a slip with teeth.
+    /// </summary>
+    public LaboSlipWarrantyDto? SlipWarranty { get; set; }
+
     /// <summary>The order's teeth with their check result and warranty card.</summary>
     public List<LaboOrderToothDto> Teeth { get; set; } = [];
 
@@ -526,6 +532,26 @@ public class CheckLaboOrderDto
 
     /// <summary>The tooth of each <see cref="ToothPictures"/> entry, same order.</summary>
     public List<int>? ToothPictureTeeth { get; set; }
+}
+
+/// <summary>
+/// The whole-slip card of a Phiếu Labo with no tooth (R-1358), shaped as a
+/// tooth's warranty fields so the Bảo hành tab reads both alike.
+/// </summary>
+public class LaboSlipWarrantyDto
+{
+    /// <summary>The slip's latest Xác nhận đạt — the earliest its card may start.</summary>
+    public DateTimeOffset? PassedAt { get; set; }
+    public string? WarrantyCardCode { get; set; }
+    public string? ManufacturerSerial { get; set; }
+    public DateOnly? WarrantyStartDate { get; set; }
+    public int? WarrantyMonths { get; set; }
+    public DateOnly? WarrantyEndDate { get; set; }
+    public string? WarrantyConditions { get; set; }
+    public DateTimeOffset? WarrantyActivatedAt { get; set; }
+
+    /// <summary>The card ran out before today's clinic date.</summary>
+    public bool IsWarrantyExpired { get; set; }
 }
 
 public class LaboWarrantyCardDto

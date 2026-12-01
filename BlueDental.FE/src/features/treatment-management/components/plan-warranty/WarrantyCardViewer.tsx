@@ -1,3 +1,4 @@
+import { WHOLE_SLIP_TOOTH } from "@/features/labo/components/warranty/laboWarrantyRules";
 import { LaboWorkflowDialog, type LaboWorkflowPatient } from "@/features/labo/components/workflow/LaboWorkflowDialog";
 import { WARRANTY_CARD_KIND, type PlanWarrantyOverviewDto, type WarrantyCardRowDto } from "../../api/planWarrantyApi";
 import { DentalCardsViewDialog } from "./DentalCardsViewDialog";
@@ -22,7 +23,14 @@ export function WarrantyCardViewer({ card, overview, branchId, patient, onClose 
   if (card.kind === WARRANTY_CARD_KIND.Labo && card.laboOrderId) {
     return (
       <LaboWorkflowDialog
-        target={{ kind: "open", orderId: card.laboOrderId, step: "warranty", readOnly: true, focusTooth: card.toothNumber }}
+        target={{
+          kind: "open",
+          orderId: card.laboOrderId,
+          step: "warranty",
+          readOnly: true,
+          // A Labo card with no tooth is a slip's whole-slip card (R-1358).
+          focusTooth: card.toothNumber ?? WHOLE_SLIP_TOOTH,
+        }}
         branchId={branchId}
         patient={patient}
         onClose={onClose}

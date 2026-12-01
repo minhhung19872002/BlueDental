@@ -8,7 +8,7 @@ import type { LaboOrderToothDto } from "@/features/labo/api/laboApi";
 import { toothKey } from "../check/laboCheckRules";
 import { LaboWarrantyCardFields } from "./LaboWarrantyCardFields";
 import { LaboWarrantyReadiness } from "./LaboWarrantyReadiness";
-import { warrantyToothFormId } from "./laboWarrantyRules";
+import { cardHeading, warrantyToothFormId } from "./laboWarrantyRules";
 import type { WarrantySharing } from "./useWarrantySharing";
 
 interface Props {
@@ -38,7 +38,7 @@ export function toothCaption(caption: string, tooth: LaboOrderToothDto): string 
  */
 export function LaboWarrantyToothForm({ tooth, caption, photos, sharing, busy, focused }: Props) {
   const key = toothKey(tooth.toothNumber);
-  const label = t("Labo:Check:ToothLabel", tooth.toothNumber);
+  const label = cardHeading(tooth.toothNumber);
   const className = [
     "pd-labo-warranty-tooth",
     sharing.on && "pd-labo-warranty-tooth--serial",

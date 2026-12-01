@@ -105,7 +105,7 @@ internal sealed class PlanWarrantyOverviewBuilder(PlanWarrantySnapshot snapshot)
         // No clinic warranty while the lab still owes its work (BA 2026-11-02).
         var dentalReady = line.IsCompleted && !orders.Any(o => o.IsUnfinished);
         var awaiting = orders.FirstOrDefault(o => o.HasTeethAwaitingWarranty);
-        var laboCards = orders.Sum(o => o.Teeth.Count(t => t.IsWarrantyActivated));
+        var laboCards = orders.Sum(o => o.WarrantyCards.Count());
         var current = line.IsCompleted
             ? null
             : snapshot.Stages
@@ -179,28 +179,28 @@ internal sealed class PlanWarrantyOverviewBuilder(PlanWarrantySnapshot snapshot)
     private IEnumerable<WarrantyCardRowDto> LaboCards() =>
         from line in snapshot.Lines
         from order in snapshot.OrdersOf(line)
-        from tooth in order.Teeth.OrderBy(t => t.ToothNumber)
-        where tooth.IsWarrantyActivated
+        from card in order.WarrantyCards
         select new WarrantyCardRowDto
         {
-            Code = tooth.WarrantyCardCode ?? string.Empty,
+            Code = card.Code,
             Kind = WarrantyCardKind.Labo,
             LineId = line.Id,
             ServiceName = snapshot.ServiceNameOf(line),
-            ToothNumber = tooth.ToothNumber,
+            // R-1358: the card of a slip with no tooth covers the whole line, as a dental card without one.
+            ToothNumber = card.IsWholeSlip ? null : card.ToothNumber,
             LaboOrderId = order.Id,
             LaboOrderCode = order.OrderCode,
             SupplierName = order.SupplierId is { } supplierId
                 ? snapshot.SupplierNames.GetValueOrDefault(supplierId) ?? order.LabProviderName
                 : order.LabProviderName,
             MaterialName = order.MaterialId is { } materialId ? snapshot.MaterialNames.GetValueOrDefault(materialId) : null,
-            ManufacturerSerial = tooth.ManufacturerSerial,
-            StartDate = tooth.WarrantyStartDate ?? default,
-            EndDate = tooth.WarrantyEndDate ?? default,
-            DurationMonths = tooth.WarrantyMonths,
-            Conditions = tooth.WarrantyConditions,
-            ActivatedAt = tooth.WarrantyActivatedAt!.Value,
-            Photos = PhotosOf(p => p.LaboOrderId == order.Id && p.LaboToothNumber == tooth.ToothNumber),
+            ManufacturerSerial = card.ManufacturerSerial,
+            StartDate = card.StartDate,
+            EndDate = card.EndDate,
+            DurationMonths = card.Months,
+            Conditions = card.Conditions,
+            ActivatedAt = card.ActivatedAt,
+            Photos = PhotosOf(p => p.LaboOrderId == order.Id && p.LaboToothNumber == card.ToothNumber),
         };
 
     private List<WarrantyCardPhotoDto> PhotosOf(Func<PlanWarrantyPhoto, bool> belongs) =>

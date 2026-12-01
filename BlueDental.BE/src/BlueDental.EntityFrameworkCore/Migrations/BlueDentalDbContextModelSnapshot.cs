@@ -4646,6 +4646,33 @@ namespace BlueDental.Migrations
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("SlipManufacturerSerial")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("SlipWarrantyActivatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SlipWarrantyActivatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SlipWarrantyCardCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("SlipWarrantyConditions")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateOnly?>("SlipWarrantyEndDate")
+                        .HasColumnType("date");
+
+                    b.Property<int?>("SlipWarrantyMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("SlipWarrantyStartDate")
+                        .HasColumnType("date");
+
                     b.Property<short>("SpecMode")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")

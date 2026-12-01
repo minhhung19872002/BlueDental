@@ -5,7 +5,7 @@ import { LaboWarrantyCardsSection } from "./LaboWarrantyCardsSection";
 import { LaboWarrantySharedPreview } from "./LaboWarrantySharedPreview";
 import { LaboWarrantyToothPicker } from "./LaboWarrantyToothPicker";
 import { LaboWarrantyToothPreview } from "./LaboWarrantyToothPreview";
-import { restorationName } from "./laboWarrantyRules";
+import { cardWhat, restorationName } from "./laboWarrantyRules";
 import type { LaboWarrantyForm } from "./useLaboWarrantyForm";
 import type { WarrantyActiveTooth } from "./useWarrantyActiveTooth";
 import { useWarrantyToothJump } from "./useWarrantyToothJump";
@@ -27,7 +27,7 @@ interface Props {
 export function LaboWarrantyActivationBox({ order, warranty, logoUrl, active }: Props) {
   const restoration = restorationName(order);
   const caption = [restoration, laboOrderNo(order)].filter(Boolean).join(" · ");
-  const what = [restoration, order.supplierName].filter(Boolean).join(" · ");
+  const what = cardWhat(order);
   const jump = useWarrantyToothJump();
   const picked = warranty.pending.filter((tooth) => warranty.open && warranty.selected.includes(tooth.toothNumber));
   const pickedNumbers = picked.map((tooth) => tooth.toothNumber);

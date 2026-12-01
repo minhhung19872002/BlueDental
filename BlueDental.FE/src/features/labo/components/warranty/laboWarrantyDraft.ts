@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import { LABO_PILL_TONE, type LaboPill } from "@/features/labo/api/laboStatus";
-import { cardEndDate, typedDurationText } from "./laboWarrantyRules";
+import { cardEndDate, cardHeading, typedDurationText } from "./laboWarrantyRules";
 import { isWarrantyCardReady, type LaboWarrantyCardValues } from "./useLaboWarrantyForm";
 import type { WarrantyFace } from "./WarrantyCardFace";
 
@@ -37,7 +37,7 @@ export function draftPill(draft: LaboWarrantyDraft): LaboPill {
 export function draftFace(toothNumber: number, card: LaboWarrantyCardValues | undefined, what: string): WarrantyFace {
   const ready = isWarrantyCardReady(card);
   return {
-    heading: t("Labo:Check:ToothLabel", toothNumber),
+    heading: cardHeading(toothNumber),
     code: card?.manufacturerSerial?.trim() || "—",
     what,
     startDate: card?.startDate?.format("YYYY-MM-DD"),

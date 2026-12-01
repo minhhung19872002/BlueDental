@@ -12,7 +12,13 @@ function cardSubline(card: WarrantyCardRowDto): string {
     card.kind === WARRANTY_CARD_KIND.Labo
       ? card.supplierName
       : card.dentistName && t("Treatment:Warranty:Dentist", card.dentistName);
-  return [card.toothNumber != null && `R${card.toothNumber}`, who].filter(Boolean).join(" · ");
+  return [toothText(card), who].filter(Boolean).join(" · ");
+}
+
+/** `R11`; a Labo card with no tooth is a slip's whole-slip card (R-1358). */
+function toothText(card: WarrantyCardRowDto): string | null {
+  if (card.toothNumber != null) return `R${card.toothNumber}`;
+  return card.kind === WARRANTY_CARD_KIND.Labo ? t("Labo:Warranty:Slip:Scope") : null;
 }
 
 function LifeCell({ card, today }: { card: WarrantyCardRowDto; today: string }) {

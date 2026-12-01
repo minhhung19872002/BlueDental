@@ -1,6 +1,7 @@
 import { t } from "@/lib/i18n";
 import type { LaboOrderToothDto } from "@/features/labo/api/laboApi";
 import {
+  cardHeading,
   durationLabel,
   elapsedShare,
   LABO_WARRANTY_STATE_PILL,
@@ -31,7 +32,7 @@ export function LaboWarrantyCard({ tooth, code, restoration, logoUrl, focused }:
   const state = warrantyState(tooth);
   const left = tooth.warrantyEndDate ? remainingLabel(tooth.warrantyEndDate) : null;
   const face = {
-    heading: t("Labo:Check:ToothLabel", tooth.toothNumber),
+    heading: cardHeading(tooth.toothNumber),
     code,
     what: [restoration, durationText(tooth.warrantyMonths)].filter(Boolean).join(" · "),
     startDate: tooth.warrantyStartDate,

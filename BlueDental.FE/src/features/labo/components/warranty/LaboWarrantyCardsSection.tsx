@@ -6,7 +6,7 @@ import { LABO_PILL_TONE } from "@/features/labo/api/laboStatus";
 import { LaboWarrantyCardFields } from "./LaboWarrantyCardFields";
 import { LaboWarrantyReadiness } from "./LaboWarrantyReadiness";
 import { LaboWarrantyToothForm, toothCaption } from "./LaboWarrantyToothForm";
-import { LaboWarrantyToothInfo } from "./LaboWarrantyToothInfo";
+import { LaboWarrantySlipInfo, LaboWarrantyToothInfo } from "./LaboWarrantyToothInfo";
 import { LaboWarrantyToothNav } from "./LaboWarrantyToothNav";
 import { latestPassedDay, SHARED_CARD } from "./laboWarrantyRules";
 import type { LaboWarrantyForm } from "./useLaboWarrantyForm";
@@ -94,13 +94,19 @@ export function LaboWarrantyCardsSection(props: Props) {
           <span className="pd-labo-check-badge">2</span>
           {sharing.on
             ? t("Labo:Warranty:SharedTitle", teeth)
-            : t("Labo:Warranty:ToothTitle", t("Labo:Check:ToothLabel", tooth.toothNumber))}
+            : t(
+                "Labo:Warranty:ToothTitle",
+                warranty.wholeSlip ? t("Labo:Warranty:Slip:Scope") : t("Labo:Check:ToothLabel", tooth.toothNumber),
+              )}
         </h4>
-        <span className="pd-labo-warranty-step-caption">
-          {sharing.on
-            ? [caption, t("Labo:Warranty:CardsHint", picked.length)].join(" · ")
-            : toothCaption(caption, tooth)}
-        </span>
+        {/* A slip with no tooth heads its card with the title alone (BA 2026-12-01, R-1358). */}
+        {(sharing.on || !warranty.wholeSlip) && (
+          <span className="pd-labo-warranty-step-caption">
+            {sharing.on
+              ? [caption, t("Labo:Warranty:CardsHint", picked.length)].join(" · ")
+              : toothCaption(caption, tooth)}
+          </span>
+        )}
         {sharing.on ? (
           <StatusBadge
             label={t("Labo:Warranty:ReadyCount", warranty.readyCount, picked.length)}
@@ -115,7 +121,11 @@ export function LaboWarrantyCardsSection(props: Props) {
         <SharedBody {...props} />
       ) : (
         <>
-          <LaboWarrantyToothInfo tooth={tooth} restoration={restoration} />
+          {warranty.wholeSlip ? (
+            <LaboWarrantySlipInfo tooth={tooth} />
+          ) : (
+            <LaboWarrantyToothInfo tooth={tooth} restoration={restoration} />
+          )}
           <LaboWarrantyToothForm
             key={tooth.toothNumber}
             tooth={tooth}
@@ -125,7 +135,7 @@ export function LaboWarrantyCardsSection(props: Props) {
             busy={warranty.busy}
             focused={false}
           />
-          <LaboWarrantyToothNav active={active} />
+          {!warranty.wholeSlip && <LaboWarrantyToothNav active={active} />}
         </>
       )}
     </div>

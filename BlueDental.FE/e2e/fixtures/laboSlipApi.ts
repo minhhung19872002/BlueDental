@@ -62,6 +62,8 @@ export interface SlipBody {
   rhythmId?: string;
   biteId?: string;
   notes?: string;
+  /** The service line the slip is made for (Tiếp tục bảo hành, R-1358); none = a slip on its own. */
+  treatmentServiceId?: string;
   submit: boolean;
 }
 
@@ -222,6 +224,7 @@ export function slipForm(body: SlipBody): Record<string, FormValue> {
     biteId: body.biteId,
     quantity: Math.max(body.teeth.length, 1),
     notes: body.notes,
+    treatmentServiceId: body.treatmentServiceId,
     sentAt: daysFromNow(0),
     dueAt: daysFromNow(5),
     submit: body.submit,

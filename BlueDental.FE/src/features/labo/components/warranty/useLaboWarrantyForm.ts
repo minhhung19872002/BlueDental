@@ -8,7 +8,16 @@ import { useAbility } from "@/hooks/useAbility";
 import type { LaboOrderDto, LaboOrderToothDto } from "@/features/labo/api/laboApi";
 import { useActivateLaboWarranty } from "@/features/labo/api/laboMutations";
 import { toothKey } from "../check/laboCheckRules";
-import { isActivated, isWarrantyOpen, SHARED_CARD, warrantyTeeth, type WarrantySharedValues } from "./laboWarrantyRules";
+import {
+  isActivated,
+  isWarrantyOpen,
+  isWholeSlip,
+  SHARED_CARD,
+  warrantyTeeth,
+  warrantyWording,
+  type LaboWarrantyWording,
+  type WarrantySharedValues,
+} from "./laboWarrantyRules";
 import { useWarrantySharing, type WarrantySharing } from "./useWarrantySharing";
 
 export interface LaboWarrantyCardValues {
@@ -28,6 +37,9 @@ export interface LaboWarrantyForm {
   form: FormInstance<LaboWarrantyValues>;
   /** May activate here: the right, and Đạt teeth still without a card. */
   editable: boolean;
+  /** A slip with no tooth: one card for the whole slip, counted in phiếu (R-1358). */
+  wholeSlip: boolean;
+  wording: LaboWarrantyWording;
   /** The whole order passed, so the picked teeth can be activated now. */
   open: boolean;
   busy: boolean;
@@ -68,6 +80,7 @@ export function useLaboWarrantyForm(order: LaboOrderDto, readOnly = false): Labo
   // A tooth activated meanwhile drops out of the pick on its own.
   const selected = picked.filter((number) => pending.some((tooth) => tooth.toothNumber === number));
   const open = isWarrantyOpen(order);
+  const wording = warrantyWording(order);
 
   const toggle = (tooth: number) =>
     setPicked((current) => (current.includes(tooth) ? current.filter((n) => n !== tooth) : [...current, tooth]));
@@ -108,7 +121,7 @@ export function useLaboWarrantyForm(order: LaboOrderDto, readOnly = false): Labo
           });
         }),
       });
-      toast.success(t("Labo:Warranty:Activated", selected.length));
+      toast.success(t(wording.activated, selected.length));
       form.resetFields([...selected.map((tooth): ["cards", string] => ["cards", toothKey(tooth)]), "shared"]);
       photos.clear([...selected, SHARED_CARD]);
     } catch {
@@ -119,6 +132,8 @@ export function useLaboWarrantyForm(order: LaboOrderDto, readOnly = false): Labo
   return {
     form,
     editable: !readOnly && ability.canUpdate && pending.length > 0,
+    wholeSlip: isWholeSlip(order),
+    wording,
     open,
     busy: activateWarranty.isPending,
     pending,

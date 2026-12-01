@@ -52,6 +52,8 @@ export function isStepOpen(step: LaboStep, order: LaboOrderDto | undefined): boo
   if (step === "order") return true;
   if (!order || order.status === LABO_STATUS.Draft) return false;
   if (step === "check") return order.status !== LABO_STATUS.Cancelled || order.rounds.length > 0;
+  // A slip with no tooth: once Xác nhận đạt passed it, its one card (R-1358).
+  if (order.teeth.length === 0) return order.slipWarranty != null;
   return order.teeth.some((tooth) => tooth.checkResult === LABO_TOOTH_RESULT.Passed);
 }
 
@@ -63,9 +65,12 @@ export function isStepOpen(step: LaboStep, order: LaboOrderDto | undefined): boo
 export function isStepDone(step: LaboStep, order: LaboOrderDto | undefined): boolean {
   if (!order || order.status === LABO_STATUS.Draft) return false;
   if (step === "order") return true;
-  // A slip with no tooth is checked as a whole: done once Xác nhận đạt closed it (R-1357).
-  if (order.teeth.length === 0)
-    return step === "check" && (order.status === LABO_STATUS.Completed || order.status === LABO_STATUS.Warranty);
+  // A slip with no tooth is checked as a whole: done once Xác nhận đạt closed it (R-1357),
+  // and warranted as a whole: done once its one card is activated (R-1358).
+  if (order.teeth.length === 0) {
+    if (step === "check") return order.status === LABO_STATUS.Completed || order.status === LABO_STATUS.Warranty;
+    return Boolean(order.slipWarranty?.warrantyActivatedAt);
+  }
   if (step === "check") return order.teeth.every((tooth) => tooth.checkResult === LABO_TOOTH_RESULT.Passed);
   return order.teeth.every((tooth) => Boolean(tooth.warrantyActivatedAt));
 }

@@ -33,14 +33,39 @@ export function LaboWarrantyToothInfo({ tooth, restoration }: Props) {
           <ToothSurfacePicker tooth={tooth.toothNumber} picked={faces} />
         </div>
       )}
-      <dl className="pd-labo-wtooth-info-list">
-        {lines.map(([term, value]) => (
-          <div key={term}>
-            <dt>{term}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <InfoList lines={lines} />
     </div>
+  );
+}
+
+/**
+ * The whole-slip card's box (BA mock R-1358): Phạm vi "Bảo hành Labo" and
+ * Nhận hàng "Đạt dd/mm/yyyy" — no tooth, so no picture and no faces.
+ */
+export function LaboWarrantySlipInfo({ tooth }: { tooth: LaboOrderToothDto }) {
+  const lines: [string, string][] = [
+    [t("Labo:Warranty:Slip:ScopeLabel"), t("Labo:Warranty:Slip:Card")],
+    [
+      t("Labo:Warranty:Slip:Received"),
+      tooth.passedAt ? t("Labo:Warranty:PassedOn", formatDate(tooth.passedAt)) : "—",
+    ],
+  ];
+  return (
+    <div className="pd-labo-wtooth-info">
+      <InfoList lines={lines} />
+    </div>
+  );
+}
+
+function InfoList({ lines }: { lines: [string, string][] }) {
+  return (
+    <dl className="pd-labo-wtooth-info-list">
+      {lines.map(([term, value]) => (
+        <div key={term}>
+          <dt>{term}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

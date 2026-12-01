@@ -932,6 +932,11 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.Property(x => x.FinishLineIds);
             entity.OwnsMany(x => x.Restorations, r => r.ToJson());
             entity.Navigation(x => x.Restorations).UsePropertyAccessMode(PropertyAccessMode.Field);
+            // R-1358: the whole-slip card of a Phiếu Labo with no tooth, sized as a tooth's card.
+            entity.Property(x => x.SlipWarrantyCardCode).HasMaxLength(50);
+            entity.Property(x => x.SlipManufacturerSerial).HasMaxLength(100);
+            entity.Property(x => x.SlipWarrantyConditions).HasMaxLength(1000);
+            entity.Ignore(x => x.WarrantyCards);
 
             // P2910_03: each tooth carries its check result and warranty card,
             // each Nhận hàng · lần N its own row.
