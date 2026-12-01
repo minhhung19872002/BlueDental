@@ -41,6 +41,8 @@ export interface ReceptionItem {
   patientYearOfBirth?: number;
   /** Thẻ hồ sơ on the patient's record; empty for a Lịch tạm. */
   patientTagIds: string[];
+  /** Bác sĩ chỉ định on the record (F-99) — Hẹn tái khám opens with it; null when none. */
+  patientDesignatedDentistId: string | null;
   patientPhone: string;
   patientType: PatientType;
   doctorId: string;

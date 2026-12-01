@@ -3385,8 +3385,9 @@
   color: var(--bd-ink-4);
 }
 
-/* Đổi bác sĩ ngay trên thẻ Lịch hẹn gần nhất. */
-.pd-appt-doctor-picker {
+/* Đổi bác sĩ ngay trên thẻ Lịch hẹn gần nhất, and Bác sĩ chỉ định under it (F-99). */
+.pd-appt-doctor-picker,
+.pd-designated-doctor-picker {
   display: block;
   margin-top: 14px;
 }

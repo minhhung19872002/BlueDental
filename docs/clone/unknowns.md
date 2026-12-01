@@ -3341,3 +3341,13 @@ Action taken: NONE trên production. BA đã chốt: khoá theo ngày điều tr
 3. Dòng đã được "Tiếp tục" (superseded) vẫn tính vào ngày mới nhất.
 4. Công đoạn bảo hành Labo không khoá và không bị khoá.
 5. "Xóa công đoạn" = quyền mới "Công đoạn › Xóa", chỉ admin; răng trả về công đoạn trước, dòng dịch vụ tính lại; chặn khi còn phiếu Labo chưa huỷ (`0064`) hoặc khi đã có công đoạn tiếp nối / bảo hành dựa trên nó (`0065`); ảnh giữ lại trong Hình ảnh của bệnh nhân.
+
+UNKNOWN_REFERENCE_BEHAVIOR
+
+Page: hồ sơ bệnh nhân → thẻ LỊCH HẸN GẦN NHẤT → Bác sĩ chỉ định (F-99, BA 2026-12-01)
+Control: Bác sĩ chỉ định and the booking dialogs that fill it in
+Reason: a BlueDental feature requested by the BA, with no counterpart observed on the reference. Spec: `docs/testing/features/patient-designated-dentist.md`.
+Action taken: NONE on production. BlueDental's own defaults, **not yet confirmed by the BA or the project owner**:
+1. When another doctor stands in for the designated one, the designation is NOT updated automatically. It stays until someone changes it on the card.
+2. The Labo booking dialog keeps the Labo order's dentist and does not use the designated one.
+3. Lịch tạm and editing an existing booking are not filled in.

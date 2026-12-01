@@ -48,6 +48,12 @@ public class AppointmentDto : FullAuditedEntityDto<Guid>
     /// <summary>The patient's Thẻ hồ sơ — the Tiếp nhận card prints them under the name.</summary>
     public List<Guid> PatientTagIds { get; set; } = [];
 
+    /// <summary>
+    /// The patient's Bác sĩ chỉ định (F-99) — Hẹn tái khám / Đổi lịch hẹn on a
+    /// Tiếp nhận card opens with it instead of this visit's doctor.
+    /// </summary>
+    public Guid? PatientDesignatedDentistId { get; set; }
+
     public bool IsTemporary { get; set; }
 
     /// <summary>"Đặt cờ" on the reception card — the card, the booking and the panel row glow.</summary>

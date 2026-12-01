@@ -2,6 +2,7 @@ import { partialMatchKey, type QueryClient, type QueryKey } from "@tanstack/reac
 import { branchInfoKeys } from "@/hooks/useBranchInfo";
 import { catalogOptionKeys } from "@/hooks/useCatalogOptions";
 import { laboPickerKeys } from "@/hooks/useLaboPickers";
+import { patientDesignatedDentistKeys } from "@/hooks/usePatientDesignatedDentist";
 import { patientRelationKeys } from "@/hooks/usePatientFamily";
 import { patientOptionKeys } from "@/hooks/usePatientOptions";
 import { patientTagOptionKeys } from "@/hooks/usePatientTagOptions";
@@ -86,6 +87,8 @@ export const ENTITY_QUERY_ROOTS = {
     ["receptions"],
     // A save on a shared number writes its "Là … của …" link (P2710_02).
     patientRelationKeys.all,
+    // Bác sĩ chỉ định — the appointment editor's default doctor (F-99).
+    patientDesignatedDentistKeys.all,
   ],
   appointment: [
     ["appointments"] satisfies RootOf<typeof appointmentKeys>,

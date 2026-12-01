@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Modal, Button, Form } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
@@ -6,6 +6,7 @@ import { DentistOverlapDialog } from "@/components/DentistOverlapDialog";
 import { useCreateReception } from "../api/receptionMutations";
 import { useAvailableReceptionDoctors } from "../api/receptionQueries";
 import { useDentistOverlapConfirm } from "@/hooks/useDentistOverlapConfirm";
+import { useDesignatedDoctorAutofill } from "@/hooks/useDesignatedDoctorAutofill";
 import { usePatientPicker } from "@/hooks/usePatientOptions";
 import { PatientEditorDialog } from "@/features/patient-management/components/PatientEditorDialog";
 import type { PatientDto } from "@/features/patient-management/types/patient";
@@ -47,11 +48,34 @@ export const ReceptionNewDrawer: React.FC<ReceptionNewDrawerProps> = ({
   const watchedDate = Form.useWatch("appointmentDate", form);
   const watchedDoctorId = Form.useWatch("doctorId", form);
   const visitDay = open ? (watchedDate ?? scheduledDate).format("YYYY-MM-DD") : undefined;
+  const watchedPatientId = Form.useWatch("patientId", form);
   const doctorsQuery = useAvailableReceptionDoctors(branchId, visitDay);
   const doctors = useMemo(() => doctorsQuery.data ?? [], [doctorsQuery.data]);
-  const doctorOptions = useMemo(() => doctors.map((d) => ({ value: d.id, label: d.name })), [doctors]);
+
+  // Bác sĩ chỉ định fills an empty Bác sĩ điều trị once the patient is picked (F-99).
+  const setDoctor = useCallback(
+    (doctorId: string) => form.setFields([{ name: "doctorId", value: doctorId || undefined, errors: [] }]),
+    [form],
+  );
+  const designated = useDesignatedDoctorAutofill({
+    active: open,
+    patientId: watchedPatientId ?? "",
+    doctorId: watchedDoctorId ?? "",
+    date: visitDay ?? "",
+    setDoctor,
+  });
+  const keptDoctor = designated.kept;
+  const doctorOptions = useMemo(() => {
+    const options = doctors.map((d) => ({ value: d.id, label: d.name }));
+    if (keptDoctor && !options.some((o) => o.value === keptDoctor.id)) {
+      options.push({ value: keptDoctor.id, label: keptDoctor.name });
+    }
+    return options;
+  }, [doctors, keptDoctor]);
+  // Any other doctor OFF that day is cleared; the designated one stays, flagged below.
   const doctorIsOff =
     doctorsQuery.isSuccess && !doctorsQuery.isFetching && Boolean(watchedDoctorId)
+    && watchedDoctorId !== keptDoctor?.id
     && !doctors.some((d) => d.id === watchedDoctorId);
 
   useEffect(() => {
@@ -59,9 +83,14 @@ export const ReceptionNewDrawer: React.FC<ReceptionNewDrawerProps> = ({
     form.setFields([{ name: "doctorId", value: undefined, errors: [t("Appointment:Form:DoctorOffOnDate")] }]);
   }, [doctorIsOff, form]);
 
+  useEffect(() => {
+    if (!designated.offOnDate) return;
+    form.setFields([{ name: "doctorId", errors: [t("Appointment:Form:DesignatedDoctorOff")] }]);
+    return () => form.setFields([{ name: "doctorId", errors: [] }]);
+  }, [designated.offOnDate, form]);
+
   // Search hits paged in as the list scrolls; the picked patient must survive a
   // new keyword, or the picker shows a raw id and the save loses name and phone.
-  const watchedPatientId = Form.useWatch("patientId", form);
   const patientPicker = usePatientPicker(watchedPatientId, { branchId });
   const patientOptions = useMemo(
     () =>
@@ -95,6 +124,12 @@ export const ReceptionNewDrawer: React.FC<ReceptionNewDrawerProps> = ({
 
   const handleSubmit = async () => {
     const data = await form.validateFields();
+    if (designated.offOnDate) {
+      const message = t("Appointment:Form:DesignatedDoctorOff");
+      form.setFields([{ name: "doctorId", errors: [message] }]);
+      toast.error(message);
+      return;
+    }
     const patient = patientOptions.find((p) => p.value === data.patientId);
 
     const time = data.appointmentTime ?? dayjs();

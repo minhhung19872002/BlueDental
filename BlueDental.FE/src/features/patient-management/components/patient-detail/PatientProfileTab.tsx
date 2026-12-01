@@ -46,6 +46,7 @@ import { PatientEditorDialog } from "../PatientEditorDialog";
 import { PatientGuardianSection } from "./PatientGuardianSection";
 import { PatientSharedPhoneSection } from "./PatientSharedPhoneSection";
 import { AppointmentDoctorPicker } from "./AppointmentDoctorPicker";
+import { DesignatedDoctorPicker } from "./DesignatedDoctorPicker";
 import { ReceptionSteps } from "./ReceptionSteps";
 import { CreatePaymentDialog } from "./CreatePaymentDialog";
 import { TreatmentStageDialog } from "./TreatmentStageDialog";
@@ -504,6 +505,8 @@ export function PatientProfileTab({ patient }: Props) {
               <span>{t("Patient:Appt:NoUpcoming")}</span>
             </div>
           )}
+          {/* Bác sĩ chỉ định (F-99) — shown with or without a booking ahead. */}
+          <DesignatedDoctorPicker patientId={patient.id} editable={patientAbility.canUpdate} />
         </div>
       </div>
 

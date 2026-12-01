@@ -340,7 +340,7 @@ export const ReceptionPage: React.FC = () => {
                       key={openBooking.outcome}
                       appointmentId={item.id}
                       outcome={openBooking.outcome}
-                      defaultDoctorId={item.doctorId}
+                      defaultDoctorId={item.patientDesignatedDentistId ?? item.doctorId}
                       branchId={branchId}
                       onClose={() => setBookingTarget(null)}
                     />

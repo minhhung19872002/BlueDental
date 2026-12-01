@@ -15,6 +15,7 @@ import "./calendar.css";
 import { useAppointment } from "../api/appointmentQueries";
 import { useAppointmentSeriesDialog } from "../hooks/useAppointmentSeriesDialog";
 import { useBookableDoctorOptions } from "../hooks/useBookableDoctorOptions";
+import { useDesignatedDoctorAutofill } from "@/hooks/useDesignatedDoctorAutofill";
 import { useSaveAppointment } from "../hooks/useSaveAppointment";
 import { useSlotPickHandler } from "../hooks/useSlotPickHandler";
 import { APPOINTMENT_STATUSES, type AppointmentStatus } from "../types/appointment";
@@ -149,10 +150,6 @@ export function AppointmentEditorModal({
     setError("doctorId", { type: "manual", message: t("Appointment:Form:DoctorOffOnDate") });
   }, [setValue, setError]);
 
-  useEffect(() => {
-    if (watchedDoctorId) clearErrors("doctorId");
-  }, [watchedDoctorId, clearErrors]);
-
   // An existing booking keeps its doctor on its own day even if that doctor
   // has since gone OFF; moved to another day, the doctor must be free there.
   const keptDoctor = useMemo(() => {
@@ -161,18 +158,39 @@ export function AppointmentEditorModal({
     return { id: existingAppt.doctorId, name: existingAppt.doctorName };
   }, [existingAppt, watchedDate]);
 
-  const doctorOptions = useBookableDoctorOptions({
-    date: watchedDate,
-    doctorId: watchedDoctorId,
-    kept: isEdit ? keptDoctor : null,
-    onUnavailable: handleDoctorOff,
-  });
-
   const setPicked = useCallback(
     (field: "date" | "startTime" | "doctorId", value: string) =>
       setValue(field, value, { shouldValidate: true, shouldDirty: true }),
     [setValue],
   );
+  const setDoctor = useCallback((doctorId: string) => setPicked("doctorId", doctorId), [setPicked]);
+
+  // Bác sĩ chỉ định (F-99): a new booking opens with the patient's doctor.
+  const designated = useDesignatedDoctorAutofill({
+    active: open && !isEdit,
+    patientId: watchedPatientId,
+    doctorId: watchedDoctorId,
+    date: watchedDate,
+    setDoctor,
+  });
+
+  const doctorOptions = useBookableDoctorOptions({
+    date: watchedDate,
+    doctorId: watchedDoctorId,
+    kept: isEdit ? keptDoctor : designated.kept,
+    onUnavailable: handleDoctorOff,
+  });
+
+  // A doctor picked clears the field's error — unless it is the filled-in
+  // Bác sĩ chỉ định OFF that day: that stays said under Bác sĩ, and Lưu refuses it.
+  useEffect(() => {
+    if (designated.offOnDate) {
+      setError("doctorId", { type: "manual", message: t("Appointment:Form:DesignatedDoctorOff") });
+    } else if (watchedDoctorId) {
+      // Moved to a day the doctor works: the warning goes.
+      clearErrors("doctorId");
+    }
+  }, [designated.offOnDate, watchedDoctorId, setError, clearErrors]);
   const handleSlotPick = useSlotPickHandler({ formDate: watchedDate, doctorOptions, set: setPicked });
   const handleCalendarDate = useCallback((date: string) => setPicked("date", date), [setPicked]);
 
@@ -257,6 +275,12 @@ export function AppointmentEditorModal({
   const waitingPatient = existingAppt ? isWaitingPatient(existingAppt) : false;
 
   const onSubmit = async (data: AppointmentEditorValues) => {
+    if (designated.offOnDate) {
+      const message = t("Appointment:Form:DesignatedDoctorOff");
+      setError("doctorId", { type: "manual", message });
+      toast.error(message);
+      return;
+    }
     if (!waitingPatient && data.date && data.startTime) {
       const slot = dayjs(`${data.date} ${data.startTime}`);
       if (slot.isBefore(dayjs().startOf("minute"))) {
