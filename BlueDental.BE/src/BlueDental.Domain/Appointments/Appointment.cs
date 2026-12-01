@@ -443,6 +443,16 @@ public class Appointment : FullAuditedAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// The slot an edit asks for. Only Khách đang chờ — arrived, not yet in the
+    /// chair — may keep or take a time that has passed (R-1354); any other
+    /// booking may not be saved in the past.
+    /// </summary>
+    public AppointmentSlot SlotForEdit(DateTimeOffset start, DateTimeOffset end) =>
+        Status == AppointmentStatus.CheckedIn
+            ? AppointmentSlot.ForWaitingPatient(start, end)
+            : new AppointmentSlot(start, end);
+
+    /// <summary>
     /// Moves the booking to another slot or dentist. The status is not
     /// touched: the edit dialog states the status it wants through
     /// <see cref="ChangeStatus"/>, so a late appointment moved to next week is

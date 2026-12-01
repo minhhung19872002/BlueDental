@@ -16705,3 +16705,20 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `fixedLines.ts`: bỏ thu nhỏ chữ (R-1351 thu tối đa 70%). Giá trị dài (chẩn đoán tự điền, phiếu cũ, dán, chọn gợi ý) vẫn điền tiếp xuống các dòng chấm trống có sẵn; hết dòng thì phần dư nối vào cuối dòng cuối tới đâu vừa tới đó, còn lại không ghi — cắt ở ranh giới từ, cỡ chữ không đổi. Ô bị cắt giữ nguyên độ rộng (min-width = cap) để chữ sau nó trên dòng không lệch.
 - Kiểm: bản in thử chẩn đoán 8 mục + địa chỉ "Nguyễn Huệ, Quận 1, TP.HCM": mọi chữ 11pt, mục 5 hai dòng, "Thôn, phố" còn "Nguyễn Huệ, Quận 1,", vẫn 3 trang. E2E (build production :8080, API + PostgreSQL thật) 8 test mẫu 2 + "address…", "every form shares…", "browser extension…" xanh.
 - Mức retest: 2 (F-30 bệnh án — mẫu 2).
+
+## R-1354 — Lịch hẹn: Khách đang chờ được cập nhật giờ đã qua (2026-12-01, mức 2: Lịch hẹn — sửa lịch hẹn)
+- Yêu cầu BA: "Các khách với trạng thái đang chờ cho phép cập nhật không bắt buộc quá khứ nha". Owner chốt: (1) cả giữ giờ đã qua khi sửa nội dung lẫn dời sang một giờ đã qua khác; (2) chỉ Khách đang chờ (CheckedIn, chưa vào ghế) — Đã hẹn, Trễ hẹn, Đang khám, Đã khám, Lịch tạm, tạo mới vẫn chặn quá khứ; (3) lên cả develop và main.
+- BE: `AppointmentSlot.ForWaitingPatient` (allowPast) + `Appointment.SlotForEdit` — CheckedIn → slot bỏ luật quá khứ, mọi trạng thái khác `new AppointmentSlot(...)` như cũ. `AppointmentAppService.UpdateAsync` dùng `SlotForEdit`; `CreateAsync` / `BookFollowUpAsync` không đổi. Luật khác giữ nguyên: trùng lịch BN, ca làm khi dời giờ, trùng giờ bác sĩ, giờ kết thúc phải sau giờ bắt đầu.
+- FE: `isWaitingPatient` (status inProgress + chưa startedAt) tách ra từ `blockState.ts`; `AppointmentEditorModal` bỏ kiểm tra quá khứ khi lịch đang sửa là Khách đang chờ. `TempAppointmentEditorModal` không đổi.
+- Test BE: `AppointmentTests` thêm 3 `SlotForEdit_*` (đang chờ cho phép quá khứ; Đã hẹn/Đang khám chặn; đang chờ vẫn chặn kết thúc trước bắt đầu) — Appointments 164/164 xanh.
+- E2E mới `appointment-waiting-past-edit.spec.ts` (API thật, không chặn request, chạy trên host riêng :5351 + `vite preview` :8351) — 6/6 xanh:
+  1. API: đang chờ dời về giờ đã qua → giữ giờ đó khi sửa nội dung → gửi status 4 (FE gửi cho Khách đang chờ) không đổi gì (vẫn 3, startedAt null) → dời sang giờ tương lai → dời lại quá khứ.
+  2. API: sau "Đang khám" bị chặn (giữ hay dời) → bỏ Đang khám thì được lại → bỏ Đã đến (về Đã hẹn) bị chặn → Đã đến lại thì được.
+  3. API: đang chờ vẫn bị chặn giờ kết thúc trước giờ bắt đầu; Huỷ lịch trong dialog (status 6 + lý do) ở giờ đã qua → 200, Cancelled; lịch đã huỷ ở giờ đã qua sửa lại → bị chặn.
+  4. UI: khối viền chờ (`dtl-block--waiting`), sửa nội dung giữ giờ đã qua → PUT 200, không toast quá khứ, còn sau reload; đổi HH:mm sang giờ đã qua khác → 200, còn sau reload, vẫn đang chờ.
+  5. UI: Đã hẹn dời vào quá khứ → toast FE, dialog không đóng, không gửi PUT; khách Đang khám ở giờ đã qua chỉ sửa nội dung → toast, không gửi PUT; dữ liệu không đổi.
+  6. UI: dialog mở lúc đang chờ, rồi lịch chuyển Đang khám qua API, bấm Lưu → bị chặn (FE sau khi SignalR tải lại, hoặc server trả 0005), dữ liệu không đổi.
+- Retest mức 2: appointment-day-timeline, appointment, appointment-mini-cal-date, appointment-history, appointment-notes, appointment-missed-api, appointment-star — 28 xanh, 1 đỏ có sẵn: day-timeline "a mouse drag scrolls the board sideways and moves no booking" (`scrollLeft` 0, cần ≥ 300) — bản build HEAD sạch (:8352) đỏ y hệt, không do R-1354.
+- Chưa xử lý (UNRESOLVED, có sẵn từ trước): `AppointmentSlot` kiểm `DurationMinutes > 480` trước khi gán Start/End → luôn 0, luật tối đa 8 giờ không bao giờ chạy (mọi lịch hẹn).
+- Edge chưa mở: lịch đã huỷ sau khi khách đến, khôi phục về "đang chờ" qua dialog ở giờ đã qua vẫn bị chặn — server xét trạng thái trước khi đổi (Cancelled).
+- Mức retest: 2 (Lịch hẹn — sửa lịch hẹn).

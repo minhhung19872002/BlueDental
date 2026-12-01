@@ -26,6 +26,7 @@ import { PatientEditorDialog } from "@/features/patient-management/components/Pa
 import type { PatientDto, PatientPrefill } from "@/features/patient-management/types/patient";
 import { AppointmentEditorForm } from "./AppointmentEditorForm";
 import { buildSeriesSlots } from "./appointmentSeriesSlots";
+import { isWaitingPatient } from "./day-timeline/blockState";
 import { STATUS_GROUP } from "./appointmentStatusOptions";
 
 /**
@@ -251,8 +252,12 @@ export function AppointmentEditorModal({
 
   const handleOpenNewPatient = useCallback(() => setNewPatientOpen(true), []);
 
+  // Khách đang chờ is already in the clinic: their time may stay on, or move
+  // to, one that has passed (R-1354). The server holds the same rule.
+  const waitingPatient = existingAppt ? isWaitingPatient(existingAppt) : false;
+
   const onSubmit = async (data: AppointmentEditorValues) => {
-    if (data.date && data.startTime) {
+    if (!waitingPatient && data.date && data.startTime) {
       const slot = dayjs(`${data.date} ${data.startTime}`);
       if (slot.isBefore(dayjs().startOf("minute"))) {
         toast.error(t("Appointment:Form:CannotCreatePast"));
