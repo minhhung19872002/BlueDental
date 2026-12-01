@@ -16777,3 +16777,30 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - `reception-follow-up-shifts:130`: lỗi của spec theo ngày. `DAY_OFF = nextMonth(10)` = Chủ nhật 10/01/2027, còn `MORNING_OFF` 12/01 nằm ở tuần sau trên thanh tuần nên không có nút. Không liên quan F-99.
   - tsc, eslint và build production đều sạch.
 - Mức retest: 3. Ảnh hưởng F-06/F-07 (thẻ hồ sơ), Lịch hẹn, Tiếp nhận (F-45 trở lại), F-55 Ticket.
+
+## R-1357 — Labo: bước Nhận hàng & kiểm tra cho phiếu không chọn răng, khung Yêu cầu trong mục B (2026-12-01, mức 2: Labo, chỉ develop)
+
+- Yêu cầu BA (2026-12-01, mock kèm theo):
+  - Mọi phiếu: Yêu cầu của phiếu (rich text `notes`) hiện chỉ đọc ngay dưới tiêu đề mục B, dạng khung vàng có ô icon tài liệu, chữ đậm "Yêu cầu".
+  - Phiếu không chọn răng:
+    - Ẩn các dòng răng, "Đạt tất cả", phần đếm và gợi ý theo răng.
+    - Ẩn hẳn mục C (không hỏi Ngày trả / Hẹn giao lại). BA: ngày "ko bắt buộc", mô tả "tạm thời ko", "cho nó cái xác nhận".
+    - Vẫn giữ bước «Kiểm tra Labo»; sau khi bắt đầu có hai nút luôn bật:
+      - «Xác nhận đạt»: chuyển Hoàn thành.
+      - «Trả hàng»: hỏi xác nhận trước, rồi chuyển Trả hàng.
+  - Ghi log mỗi lần nhận / trả ở cột lịch sử bên trái ("Lịch sử nhận hàng & trả hàng": Lần N · dd/mm, Đạt / Trả hàng, "Trả Labo dd/mm/yyyy · hẹn …", "Xác nhận đạt dd/mm/yyyy").
+  - Phiếu có răng: không đổi, chỉ thêm khung Yêu cầu.
+  - Bảo hành của phiếu không răng: chờ BA.
+- Server (`LaboOrder.ReturnToLab` → `ReturnWithoutTeeth` khi đơn không có răng):
+  - Chỉ nhận Trả hàng toàn bộ; Trả hàng bị lỗi bị từ chối (`Labo:0021`).
+  - Gửi kết quả cho một răng bị từ chối (`Labo:0020`).
+  - Ngày trả mặc định = lúc kiểm tra. Hẹn giao lại không bắt buộc; nếu có thì phải sau ngày trả (`Labo:0024`) và thành `DueAt`. Không có thì `DueAt` = null nên phiếu không bị tính Trễ.
+  - Labo giao lại thì nhận thành lần 2 như phiếu có răng. Không migration.
+- Test:
+  - BE: Domain `LaboNoToothCheckTests` 7/7.
+  - E2E `labo-check-no-teeth.spec.ts` 3/3 (2 API + 1 giao diện). Chạy trên build production `vite preview` :18457, host riêng :5010 + PostgreSQL thật, đăng nhập thật, không chặn request.
+  - Hồi quy mức 2 (labo-workflow, labo-detail, labo-api, labo-request-slip-api/ui, labo-request-rich-text, labo-orders-actions, labo-tab-list): 2 worker cho 49 xanh, 8 đỏ.
+    - 7 ca đỏ là HTTP 500 trùng `IX_bd_labo_orders_OrderCode` (hai worker sinh mã đơn cùng lúc). Chạy lại 1 worker thì xanh.
+    - Còn `labo-request-slip-api:69` (R-1340) đỏ do dữ liệu: DB dùng chung còn nhóm cố định TOAN_SU/HOP_KIM/… ở chi nhánh 1. R-1357 không đụng seed danh mục.
+  - tsc, eslint và build production đều sạch.
+- Mức retest: 2. Chỉ Labo (bước Nhận hàng & kiểm tra, lịch sử, bước workflow).

@@ -643,3 +643,62 @@
     align-items: stretch;
   }
 }
+
+/* Yêu cầu of the slip under the head of B. (BA mock 2026-12-01, R-1357):
+   an amber note, a document tile on the left, the title over the rich text. */
+.pd-labo-request-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding: 14px 18px;
+  border: 1px solid color-mix(in srgb, var(--bd-amber-bright) 45%, var(--bd-card));
+  border-radius: 10px;
+  background: var(--bd-amber-field);
+}
+
+.pd-labo-request-note-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 18px;
+  color: color-mix(in srgb, var(--bd-amber) 70%, var(--bd-ink));
+  background: var(--bd-amber-soft);
+}
+
+.pd-labo-request-note-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.pd-labo-request-note-body > b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--bd-ink);
+}
+
+.pd-labo-request-note-text {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--bd-ink);
+  overflow-wrap: anywhere;
+}
+
+.pd-labo-request-note-text p {
+  margin: 0;
+}
+
+/* A slip with no tooth: one line per delivery under its head (R-1357). */
+.pd-labo-history-slip-line {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--bd-table-line);
+  font-size: 12px;
+  color: var(--bd-ink);
+}

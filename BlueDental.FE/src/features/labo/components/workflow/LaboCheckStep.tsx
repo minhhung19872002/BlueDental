@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import type { LaboOrderDto } from "@/features/labo/api/laboApi";
 import { LaboCheckDoneFooter, LaboCheckFooter } from "../check/LaboCheckFooter";
 import { LaboCheckStartCard } from "../check/LaboCheckStartCard";
+import { LaboCheckRequestNote, LaboCheckRequestSection } from "../check/LaboCheckRequestNote";
 import { LaboConclusionBox } from "../check/LaboConclusionBox";
 import { LaboReceiveSection } from "../check/LaboReceiveSection";
 import { LaboRoundHistoryTable } from "../check/LaboRoundHistoryTable";
@@ -50,8 +51,12 @@ function SavedCheckPictureSets({ order }: { order: LaboOrderDto }) {
   );
 }
 
-/** A. the delivery, then B. — locked behind «Kiểm tra Labo» until the delivery is in — and C. once a tooth is Lỗi. */
+/**
+ * A. the delivery, then B. — locked behind «Kiểm tra Labo» until the delivery is in — and C. once a tooth is Lỗi.
+ * A slip with no tooth (R-1357): B. holds only its Yêu cầu, and there is no C.
+ */
 function CheckForm({ order, check }: { order: LaboOrderDto; check: LaboCheckForm }) {
+  const noTeeth = order.teeth.length === 0;
   return (
     <Form form={check.form} layout="vertical" className="pd-labo-form pd-labo-check-form" disabled={check.busy}>
       <LaboReceiveSection
@@ -60,17 +65,24 @@ function CheckForm({ order, check }: { order: LaboOrderDto; check: LaboCheckForm
         receiverName={check.receiverName}
         editable={check.editable}
       />
+      {/* Yêu cầu sits under the head of B. (BA mock, R-1357). */}
       {check.started ? (
-        <LaboToothCheckList order={order} check={check} />
+        noTeeth ? (
+          <LaboCheckRequestSection notes={order.notes} />
+        ) : (
+          <LaboToothCheckList order={order} check={check} />
+        )
       ) : (
         <LaboCheckStartCard
           toothCount={check.teeth.length}
           editable={check.editable}
           busy={check.busy}
           onStart={() => void check.start()}
-        />
+        >
+          <LaboCheckRequestNote notes={order.notes} />
+        </LaboCheckStartCard>
       )}
-      {check.started && check.verdict === "return" && <LaboConclusionBox returnNo={order.returnCount + 1} />}
+      {check.started && !noTeeth && check.verdict === "return" && <LaboConclusionBox returnNo={order.returnCount + 1} />}
     </Form>
   );
 }

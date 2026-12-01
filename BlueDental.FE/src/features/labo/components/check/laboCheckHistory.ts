@@ -104,7 +104,9 @@ export function historyAside(order: LaboOrderDto, live: LaboLiveCheck | null): s
   const counts = order.teeth
     .map((tooth) => ({ tooth: tooth.toothNumber, count: shownReturnCount(tooth, failingNow(tooth.toothNumber)) }))
     .filter(({ count }) => count > 0);
-  if (counts.length === 0) return t("Labo:Check:History:Count", order.rounds.length, 0);
+  // A slip with no tooth counts its Trả hàng rounds instead (R-1357).
+  const slipReturns = order.teeth.length === 0 ? order.rounds.filter(isReturnRound).length : 0;
+  if (counts.length === 0) return t("Labo:Check:History:Count", order.rounds.length, slipReturns);
   const list = counts.map(({ tooth, count }) => t("Labo:Check:History:ToothCount", tooth, count)).join(" · ");
   return t("Labo:Check:History:Returned", order.rounds.length, list);
 }

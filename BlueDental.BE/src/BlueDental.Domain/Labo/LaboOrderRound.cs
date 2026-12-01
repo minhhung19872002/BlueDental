@@ -75,7 +75,7 @@ public class LaboOrderRound : Entity<Guid>
 
     internal void Return(
         IEnumerable<LaboRoundToothResult> results, DateTimeOffset checkedAt, bool returnAll,
-        string description, DateTimeOffset returnedAt, DateTimeOffset redeliveryDueAt)
+        string? description, DateTimeOffset returnedAt, DateTimeOffset? redeliveryDueAt)
     {
         Close(results, checkedAt,
             returnAll ? LaboRoundOutcome.ReturnedAll : LaboRoundOutcome.ReturnedDefective);

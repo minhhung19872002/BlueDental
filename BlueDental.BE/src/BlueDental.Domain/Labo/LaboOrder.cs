@@ -362,6 +362,8 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
         IReadOnlyCollection<LaboRoundToothResult> results, LaboReturnRequest request, DateTimeOffset checkedAt)
     {
         var (round, checks) = ValidateCheck(results);
+        if (_teeth.Count == 0)
+            return ReturnWithoutTeeth(round, request, checkedAt);
         if (checks.All(c => c.Result != LaboToothCheckResult.Failed))
             throw new BusinessException(BlueDentalDomainErrorCodes.Labo.ReturnNeedsDefect);
         var undescribed = checks.FirstOrDefault(c => c.Result == LaboToothCheckResult.Failed && c.Note is null);
@@ -399,6 +401,28 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
             .Select(c => $"R{c.ToothNumber}: {c.Note}"));
         round.Return(checks, checkedAt, request.ReturnAll, description, returnedAt, redeliveryDueAt);
         DueAt = redeliveryDueAt;
+        Status = LaboStatus.Returned;
+        return this;
+    }
+
+    /// <summary>
+    /// Trả hàng of a slip with no tooth (BA 2026-12-01, R-1357): there is no
+    /// tooth to find Lỗi, so the whole delivery goes back as it is and the
+    /// round is its log. No Mô tả gửi Labo or Hình ảnh lỗi is asked for; Ngày
+    /// trả hàng (the check's moment when left out) and Hẹn Labo giao lại are
+    /// optional — without the latter the order holds no due stamp until the
+    /// Labo delivers again.
+    /// </summary>
+    private LaboOrder ReturnWithoutTeeth(LaboOrderRound round, LaboReturnRequest request, DateTimeOffset checkedAt)
+    {
+        if (!request.ReturnAll)
+            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.ReturnNeedsDefect);
+        var returnedAt = request.ReturnedAt ?? checkedAt;
+        if (request.RedeliveryDueAt is { } redeliveryDueAt && redeliveryDueAt <= returnedAt)
+            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.RedeliveryBeforeReturn);
+
+        round.Return([], checkedAt, returnAll: true, Blank(request.Description), returnedAt, request.RedeliveryDueAt);
+        DueAt = request.RedeliveryDueAt;
         Status = LaboStatus.Returned;
         return this;
     }

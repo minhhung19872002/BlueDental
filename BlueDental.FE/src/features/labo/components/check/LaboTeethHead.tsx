@@ -3,8 +3,9 @@ import { t } from "@/lib/i18n";
 import type { LaboTone } from "./laboCheckRules";
 
 interface Props {
-  status: string;
-  tone: LaboTone;
+  /** Unset on a slip with no tooth (R-1357): no tally, no tooth hint. */
+  status?: string;
+  tone?: LaboTone;
   /** «Đạt tất cả» while the check is open (Labo 2 v2, R-1151). */
   children?: ReactNode;
 }
@@ -15,8 +16,12 @@ export function LaboTeethHead({ status, tone, children }: Props) {
     <header className="pd-labo-check-head">
       <span className="pd-labo-check-badge">B</span>
       <h3>{t("Labo:Check:TeethTitle")}</h3>
-      <span className="pd-labo-check-hint">{t("Labo:Check:TeethHint")}</span>
-      <span className={`pd-labo-check-tally pd-labo-check-tally--${tone}`}>{status}</span>
+      {status !== undefined && (
+        <>
+          <span className="pd-labo-check-hint">{t("Labo:Check:TeethHint")}</span>
+          <span className={`pd-labo-check-tally pd-labo-check-tally--${tone ?? "muted"}`}>{status}</span>
+        </>
+      )}
       {children}
     </header>
   );

@@ -5,6 +5,7 @@ import { LABO_TOOTH_RESULT, type LaboOrderDto, type LaboToothResult } from "@/fe
 import { historyAside, toothHistoryRows, type LaboLiveCheck, type LaboToothHistoryRow } from "./laboCheckHistory";
 import type { LaboTone } from "./laboCheckRules";
 import { faultLine } from "./laboToothFaces";
+import { LaboSlipRoundHistory } from "./LaboSlipRoundHistory";
 
 const RESULT_PILL: Partial<Record<LaboToothResult, { label: string; tone: LaboTone }>> = {
   [LABO_TOOTH_RESULT.Passed]: { label: "Labo:Check:Pass", tone: "pass" },
@@ -57,13 +58,16 @@ interface Props {
  */
 export function LaboRoundHistoryTable({ order, live }: Props) {
   const rounds = byRound(toothHistoryRows(order, live));
+  // A slip with no tooth logs each delivery as a whole (R-1357).
+  const noTeeth = order.teeth.length === 0;
   return (
     <section className="pd-labo-check-section pd-labo-history">
       <header className="pd-labo-check-head">
-        <h3>{t("Labo:Check:History:Title")}</h3>
+        <h3>{t(noTeeth ? "Labo:Check:History:TitleSlip" : "Labo:Check:History:Title")}</h3>
         <span className="pd-labo-check-aside">{historyAside(order, live)}</span>
       </header>
-      {rounds.length === 0 && <p className="pd-labo-history-empty">{t("Labo:Check:History:Empty")}</p>}
+      {noTeeth && <LaboSlipRoundHistory rounds={order.rounds} live={live !== null} />}
+      {(noTeeth ? order.rounds.length === 0 : rounds.length === 0) && <p className="pd-labo-history-empty">{t("Labo:Check:History:Empty")}</p>}
       {rounds.map((rows) => {
         const head = rows[0];
         return (
