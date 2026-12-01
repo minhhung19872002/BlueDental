@@ -50,6 +50,7 @@ const ERR = {
   startBeforePass: "BlueDental:Labo:0028",
   monthsInvalid: "BlueDental:Labo:0029",
   laboOrderInvalid: "BlueDental:Treatment:0060",
+  slipNoTooLong: "BlueDental:Labo:0065",
 };
 const WHOLE_SLIP = 0;
 const StatusFilter = { Completed: 4, InWarranty: 5, WarrantyExpired: 6 } as const;
@@ -96,6 +97,9 @@ async function passedNoToothSlip(page: Page, patientId: string, lineId?: string,
 async function freshLine(page: Page, teeth: number[]): Promise<LaboLine> {
   return serviceLine(page, { service: WARRANTY_SERVICE, teeth, planId: await freshSlip(page, runId()) });
 }
+
+/** The card code's day, ddMMyyyy of the clinic day. */
+const cardDay = () => clinicToday().split("-").reverse().join("");
 
 const slipCard = (months: number, startDate = clinicToday()) => ({ toothNumber: WHOLE_SLIP, startDate, months });
 
@@ -164,37 +168,91 @@ test.describe("Bảo hành of a Labo slip with no tooth (R-1358)", () => {
       expect(((await readBack(page, sent.body.id!)) as WarrantedSlip).slipWarranty).toBeNull();
     });
 
-    await test.step("a slip made for no service line is numbered on the slip itself — no more Labo:0037", async () => {
-      const day = clinicToday().split("-").reverse().join("");
-      // A server-made Mã số reads as the screens show it, the patient code cut off.
+    await test.step("a slip made for no service line is numbered on its whole Mã số — no more Labo:0037", async () => {
+      // A server-made Mã số keeps its patient code in the card code (BA: the Mã số is "{Mã BN}-{yyyyMMdd}-{xxx}").
       const serverNo = await nextSlipNo(page, patientId);
       const loose = await passedNoToothSlip(page, patientId, undefined, serverNo);
       const done = await activateWarranty(page, loose.id, [slipCard(12)]);
       expect(done.status, done.text).toBe(200);
       const card = ((await readBack(page, loose.id)) as WarrantedSlip).slipWarranty!;
-      expect(card.warrantyCardCode).toBe(`BH-${shownSlipNo(serverNo)}-${day}-01`);
+      expect(card.warrantyCardCode).toBe(`BH-${serverNo}-${cardDay()}-01`);
       // The count is the slip's own: another loose slip on the same day starts at 01 again.
       const other = await passedNoToothSlip(page, patientId);
       expect((await activateWarranty(page, other.id, [slipCard(6)])).status).toBe(200);
       const otherCard = ((await readBack(page, other.id)) as WarrantedSlip).slipWarranty!;
-      expect(otherCard.warrantyCardCode).toBe(`BH-${other.labSlipNo}-${day}-01`);
+      expect(otherCard.warrantyCardCode).toBe(`BH-${other.labSlipNo}-${cardDay()}-01`);
       expect(await listedIn(page, patientId, StatusFilter.InWarranty)).toEqual(expect.arrayContaining([loose.id, other.id]));
     });
 
-    await test.step("a slip with teeth and no service line is numbered the same way, one number per tooth", async () => {
-      const day = clinicToday().split("-").reverse().join("");
-      const made = await save(page, fullSlip(c, patientId, slipNo("bh-t-loose"), { teeth: [11, 21] }));
+    await test.step("two patients whose slips both show the same Mã số get two different card codes", async () => {
+      const first = (await freshLine(page, [11])).patientId;
+      const second = (await freshLine(page, [11])).patientId;
+      const firstNo = await nextSlipNo(page, first);
+      const secondNo = await nextSlipNo(page, second);
+      expect(shownSlipNo(firstNo)).toBe(shownSlipNo(secondNo));
+      const codes: string[] = [];
+      for (const [owner, no] of [
+        [first, firstNo],
+        [second, secondNo],
+      ] as const) {
+        const slip = await passedNoToothSlip(page, owner, undefined, no);
+        expect((await activateWarranty(page, slip.id, [slipCard(12)])).status).toBe(200);
+        codes.push(((await readBack(page, slip.id)) as WarrantedSlip).slipWarranty!.warrantyCardCode!);
+      }
+      expect(codes).toEqual([`BH-${firstNo}-${cardDay()}-01`, `BH-${secondNo}-${cardDay()}-01`]);
+      expect(codes[0]).not.toBe(codes[1]);
+    });
+
+    await test.step("a slip with teeth and no service line: one number per tooth, counted on across two activations", async () => {
+      const made = await save(page, fullSlip(c, patientId, slipNo("bh-t-loose"), { teeth: [11, 21, 22] }));
       expect(made.status, made.text).toBe(200);
       expect((await receive(page, made.body.id!, 1)).status).toBe(200);
-      await passAll(page, made.body.id!, [11, 21]);
+      await passAll(page, made.body.id!, [11, 21, 22]);
       const today = clinicToday();
-      const done = await activateWarranty(page, made.body.id!, [
+      const first = await activateWarranty(page, made.body.id!, [
         { toothNumber: 11, startDate: today, months: 12 },
         { toothNumber: 21, startDate: today, months: 12 },
       ]);
+      expect(first.status, first.text).toBe(200);
+      // Tooth 22 later the same day takes the next number of the slip, not 01 again.
+      const second = await activateWarranty(page, made.body.id!, [{ toothNumber: 22, startDate: today, months: 12 }]);
+      expect(second.status, second.text).toBe(200);
+      const codes = (second.body.teeth ?? []).map((tooth) => tooth.warrantyCardCode).sort();
+      const no = made.body.labSlipNo;
+      expect(codes).toEqual([1, 2, 3].map((n) => `BH-${no}-${cardDay()}-0${n}`));
+    });
+
+    await test.step("Mã số sent to the API: up to 34 characters, so the card code fits its 50", async () => {
+      const tooLong = slipNo("len").padEnd(35, "x");
+      refusedWith(await save(page, fullSlip(c, patientId, tooLong, { teeth: [] })), ERR.slipNoTooLong);
+      const longest = slipNo("len").padEnd(34, "x");
+      const slip = await passedNoToothSlip(page, patientId, undefined, longest);
+      expect(slip.labSlipNo).toBe(longest);
+      expect((await activateWarranty(page, slip.id, [slipCard(12)])).status).toBe(200);
+      const code = ((await readBack(page, slip.id)) as WarrantedSlip).slipWarranty!.warrantyCardCode!;
+      expect(code).toBe(`BH-${longest}-${cardDay()}-01`);
+      expect(code.length).toBeLessThanOrEqual(50);
+    });
+
+    await test.step("a slip already holding a longer Mã số is still saved as it is, and its card falls back to the Mã phiếu", async () => {
+      const notes = `<p>Mã số cũ e2e ${runId()}</p>`;
+      const draft = await save(page, fullSlip(c, patientId, slipNo("old"), { teeth: [], notes, submit: false }));
+      expect(draft.status, draft.text).toBe(200);
+      const id = draft.body.id!;
+      // Only old data can hold one: the SQL write stands in for a number saved before the limit.
+      const old = slipNo("old").padEnd(45, "o");
+      sqlScalar(`UPDATE bd_labo_orders SET "LabSlipNo" = '${old}' WHERE "Id" = '${id}'`);
+      // Another number that long is refused; the one the slip already holds is not.
+      refusedWith(await save(page, fullSlip(c, patientId, `${old}2`, { teeth: [], notes, submit: false }), id), ERR.slipNoTooLong);
+      const sent = await save(page, fullSlip(c, patientId, old, { teeth: [], notes }), id);
+      expect(sent.status, sent.text).toBe(200);
+      expect(sent.body.labSlipNo).toBe(old);
+      expect((await receive(page, id, 1)).status).toBe(200);
+      expect((await check(page, id, { teeth: [], conclusion: Conclusion.Pass })).status).toBe(200);
+      const done = await activateWarranty(page, id, [slipCard(12)]);
       expect(done.status, done.text).toBe(200);
-      const codes = (done.body.teeth ?? []).map((tooth) => tooth.warrantyCardCode).sort();
-      expect(codes).toEqual([`BH-${made.body.labSlipNo}-${day}-01`, `BH-${made.body.labSlipNo}-${day}-02`]);
+      const code = ((await readBack(page, id)) as WarrantedSlip).slipWarranty!.warrantyCardCode!;
+      expect(code).toBe(`BH-${sent.body.orderCode}-${cardDay()}-01`);
     });
 
     const order = await passedNoToothSlip(page, patientId, line.lineId);

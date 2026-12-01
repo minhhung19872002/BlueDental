@@ -263,15 +263,48 @@ public class LaboNoToothWarrantyTests
             WarrantyCardKind.Labo, notActivated.Id, lineId, [], [notActivated], PassDay)).Code.ShouldBe(code);
     }
 
-    /// <summary>A slip with no service line numbers its cards on the number the screens show (R-1358).</summary>
+    private static readonly Guid SlipId = Guid.Parse("0f088ec5-0000-4000-8000-000000001358");
+    private const string OrderCode = "LABO-202612010001";
+
+    /// <summary>
+    /// A slip with no service line numbers its cards on its whole Mã số, the
+    /// patient code kept, so two patients' "20261201-001" stay apart (R-1358).
+    /// </summary>
     [Theory]
-    [InlineData("DH26001-20261201-001", "20261201-001")]
-    [InlineData("DH-26-001-20261201-0012", "20261201-0012")]
-    [InlineData("ab1", "ab1")]
-    [InlineData("LABO-20261201-AB", "LABO-20261201-AB")]
-    public void The_Card_Scope_Of_A_Slip_Should_Be_Its_Shown_Number(string stored, string shown)
+    [InlineData("DH26001-20261201-001", "DH26001-20261201-001")]
+    [InlineData("DH26002-20261201-001", "DH26002-20261201-001")]
+    [InlineData("  ab1 ", "ab1")]
+    [InlineData(null, OrderCode)]
+    [InlineData("   ", OrderCode)]
+    public void The_Card_Scope_Of_A_Slip_Should_Be_Its_Whole_Number(string? stored, string scope)
     {
-        LaboSlipNumber.Shown(stored).ShouldBe(shown);
-        WarrantyCardCode.Format(LaboSlipNumber.Shown(stored), PassDay, 1).ShouldBe($"BH-{shown}-08122026-01");
+        LaboSlipNumber.CardScope(stored, OrderCode, SlipId).ShouldBe(scope);
+        WarrantyCardCode.Format(LaboSlipNumber.CardScope(stored, OrderCode, SlipId), PassDay, 1)
+            .ShouldBe($"BH-{scope}-08122026-01");
+    }
+
+    /// <summary>The longest Mã số still fits a card code of 50, even at the 100th card of the day.</summary>
+    [Fact]
+    public void The_Longest_Slip_Number_Should_Fit_The_Card_Code()
+    {
+        var longest = new string('9', LaboSlipNumber.MaxLength);
+
+        LaboSlipNumber.CardScope(longest, OrderCode, SlipId).ShouldBe(longest);
+        WarrantyCardCode.Format(longest, PassDay, 100).Length.ShouldBeLessThanOrEqualTo(50);
+    }
+
+    /// <summary>
+    /// A number too long for the card code — saved before the limit, or made
+    /// from a very long patient code — falls back to the Mã phiếu, then to the
+    /// order Id; the card is always numbered, never a failed save.
+    /// </summary>
+    [Fact]
+    public void A_Slip_Number_Too_Long_Should_Fall_Back_To_The_Order_Code_Then_The_Id()
+    {
+        var tooLong = new string('9', LaboSlipNumber.MaxLength + 1);
+
+        LaboSlipNumber.CardScope(tooLong, OrderCode, SlipId).ShouldBe(OrderCode);
+        LaboSlipNumber.CardScope(tooLong, tooLong, SlipId).ShouldBe(SlipId.ToString("N"));
+        WarrantyCardCode.Format(SlipId.ToString("N"), PassDay, 100).Length.ShouldBeLessThanOrEqualTo(50);
     }
 }

@@ -16796,17 +16796,19 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - `Labo:0028`: ngày bắt đầu trước ngày đạt.
     - `Labo:0029`: số tháng ngoài 1..600.
     - `Treatment:0060`: Tiếp tục bảo hành theo thẻ phiếu đã hết hạn, hoặc thẻ của dòng dịch vụ khác.
-  - **Bỏ chặn `Labo:0037` (BA 2026-12-01, "bỏ ràng buộc chọn Dịch vụ"):** Phiếu yêu cầu F-91 không gắn dòng dịch vụ nên trước đây không phiếu mới nào kích hoạt được. Nay phiếu không có dòng (có răng hay không) đánh số thẻ theo chính phiếu: `BH-{Mã số hiển thị}-{ddMMyyyy}-{xx}` (vd `BH-20261201-004-01122026-01`; mã gõ tay giữ nguyên), xx đếm riêng từng phiếu + ngày bắt đầu, dùng chung bảng `bd_warranty_card_sequences` với khoá = Id phiếu (không cần migration). Phiếu có dòng giữ `BH-{mã dòng}-…`. Thẻ của phiếu không dòng không hiện ở tab Bảo hành phiếu điều trị và không dùng cho Tiếp tục bảo hành (không có dòng / phiếu điều trị). Mã lỗi 0037 giữ lại, không dùng nữa.
+  - Lỗi mới `Labo:0065` ("Mã số tối đa 34 ký tự"): mã thẻ tối đa 50 ký tự nên Mã số gửi lên API khi lưu phiếu yêu cầu tối đa 34 ký tự (`LaboSlipNumber.MaxLength`). Chỉ chặn số gửi tay; Mã số server tự sinh không bao giờ bị chặn, và phiếu cũ đang giữ Mã số dài hơn vẫn lưu lại được với đúng số đó. Mã số không vừa (dữ liệu cũ, hoặc mã bệnh nhân quá dài) thì số thẻ lùi về Mã phiếu (`LABO-…`), rồi Id phiếu — không bao giờ lỗi 500 khi kích hoạt. Không migration.
+  - **Bỏ chặn `Labo:0037` (BA 2026-12-01, "bỏ ràng buộc chọn Dịch vụ"):** Phiếu yêu cầu F-91 không gắn dòng dịch vụ nên trước đây không phiếu mới nào kích hoạt được. Nay phiếu không có dòng (có răng hay không) đánh số thẻ theo chính phiếu: `BH-{Mã số}-{ddMMyyyy}-{xx}` với **Mã số đầy đủ, giữ mã bệnh nhân** (vd `BH-DH26001-20261201-004-01122026-01`; BA: hai bệnh nhân cùng hiện "20261201-004" vẫn ra hai mã thẻ khác nhau), xx đếm riêng từng phiếu + ngày bắt đầu, dùng chung bảng `bd_warranty_card_sequences` với khoá = Id phiếu (không cần migration). Phiếu có dòng giữ `BH-{mã dòng}-…`. Thẻ của phiếu không dòng không hiện ở tab Bảo hành phiếu điều trị và không dùng cho Tiếp tục bảo hành (không có dòng / phiếu điều trị). Mã lỗi 0037 giữ lại, không dùng nữa.
 - Sửa giao diện theo phản hồi BA trong lúc làm:
   - Tiêu đề "Thẻ bảo hành · Toàn bộ phiếu" bỏ dòng chữ ở giữa (mã phiếu · Đạt ngày).
   - Chip «Toàn bộ phiếu» ở thẻ tóm tắt bị cắt chữ. Đã sửa: cột Răng rộng tối thiểu bằng chip (`pd-labo-summary-card--slip-scope`).
   - "Phạm vi" xuống dòng riêng dưới nhà cung cấp (`cardWhat` nối bằng xuống dòng, `white-space: pre-line`).
 - Ảnh hưởng phụ: khoá ngày công đoạn F-88 nay áp dụng cả cho phiếu không răng đã đạt.
 - Test:
-  - BE: Domain `LaboNoToothWarrantyTests` 22/22 (thêm 4 ca mã số hiển thị: mã server, mã BN có gạch, mã gõ tay).
+  - BE: Domain `LaboNoToothWarrantyTests` 25/25 (phạm vi số thẻ = Mã số đầy đủ, Mã số 34 ký tự vừa 50 ký tự mã thẻ, Mã số quá dài lùi về Mã phiếu rồi Id).
   - E2E `labo-warranty-no-teeth.spec.ts` 4/4:
     - API quy tắc: 0026 / 0027 / 0028 / 0029, kích hoạt hai lần, lọc 4/5/6, hết hạn.
-    - API phiếu không dòng dịch vụ: phiếu không răng mã số server → `BH-{yyyyMMdd-xxx}-{ngày}-01`; phiếu thứ hai cùng ngày lại từ `-01` (mã gõ tay giữ nguyên); phiếu có răng [11, 21] không dòng → `-01` và `-02` theo mã phiếu.
+    - API phiếu không dòng dịch vụ: phiếu không răng mã số server → `BH-{Mã số đầy đủ}-{ngày}-01`; phiếu thứ hai cùng ngày lại từ `-01` (mã gõ tay giữ nguyên); hai bệnh nhân cùng hiện "yyyyMMdd-001" → hai mã thẻ khác nhau, mỗi mã mang mã bệnh nhân của mình; phiếu có răng [11, 21, 22] không dòng, kích hoạt hai lượt cùng ngày → `-01`, `-02` rồi `-03` (đếm tiếp, không quay lại 01).
+    - API Mã số: 35 ký tự → `Labo:0065`; 34 ký tự lưu được, mã thẻ đúng 49 ký tự; phiếu nháp giữ Mã số 45 ký tự (ghi bằng SQL thay cho dữ liệu cũ) → số dài khác bị `Labo:0065`, gửi lại đúng số cũ → 200, kích hoạt → `BH-{Mã phiếu}-{ngày}-01`.
     - API tổng quan + công đoạn: Chờ kích hoạt → Đã kích hoạt, thẻ hết hạn 0060, thẻ của dòng khác 0060, công đoạn [11, 21] + `/continue`.
     - Giao diện kích hoạt theo mock: không có caption, chip không bị cắt, Phạm vi ở dòng 2, tải lại vẫn còn.
     - Tab Bảo hành phiếu điều trị + TIẾP TỤC BẢO HÀNH chọn "Toàn bộ phiếu".
