@@ -16774,3 +16774,11 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Hồi quy `work-schedule-board` + `day-off-limit`: cùng lượt 10/10 xanh. tsc + eslint sạch.
   - PDF nhiều trang (4 trang dữ liệu chi nhánh 1) xem bằng mắt: mỗi trang có lề, một nét dưới header lặp, không dòng nào bị cắt.
 - Mức retest: 2. Ảnh hưởng: chỉ tab Lịch nghỉ.
+
+## R-1363 — Mẫu 2: hai ô "Họ và tên" ký tên đủ chỗ cho "BS. PHẠM THỊ THANH HƯƠNG" (2026-12-01, mức 1: Bệnh án — mẫu 2 màn hình, bản in)
+- Yêu cầu (ảnh màn hình mẫu 2, chỗ ký tên): "2 ô textbox nên dài ra thêm tí, tối thiểu đủ chữ BS. PHẠM THỊ THANH HƯƠNG".
+- Đo: "BS. PHẠM THỊ THANH HƯƠNG" Times New Roman 16px = 226.5px; ô cũ 228px (Giám đốc) và 179px (Bác sỹ khám bệnh) không đủ (cần ≥3px dư).
+- `templates/outpatientDental.ts`: `text.59` 228 → 250px, `text.63` 179 → 250px (tên còn dư ~23px).
+- `sheetCss.ts`: cột phải chỉ 272px nên dòng "Họ và tên" dưới Bác sỹ khám bệnh bỏ thụt 21px, lùi trái 50px (`margin-left:-50px`) — ô 250px vẫn kết thúc trước lề phải ≥3px; hai dòng tên cách nhau >20px. Tiêu đề, dòng Ngày tháng năm không đổi.
+- Kiểm: E2E mới "mẫu 2: the signers' Họ và tên blanks hold BS. PHẠM THỊ THANH HƯƠNG" (ô không giãn, còn ≥3px trong ô, cùng dòng "Họ và tên", cách lề phải ≥3px). E2E (build production :8080, API + PostgreSQL thật) 6 test mẫu 2 — xanh, gồm "three printed pages".
+- Mức retest: 1 (bố cục mẫu 2).
