@@ -81,6 +81,12 @@ function normalise(value: string): string {
 /** What Tiền sử bệnh says when the hồ sơ records nothing (clinic, 2026-11-09). */
 const NOTHING_ABNORMAL = "Chưa phát hiện gì bất thường";
 
+/** "12/3A Lý Thường Kiệt" → "12/3A" and "Lý Thường Kiệt"; a street with no number first is all `rest`. */
+export function splitHouseNumber(street: string): { number: string; rest: string } {
+  const match = street.trim().match(/^((?:số\s+)?\S*\d\S*?),?\s+(.+)$/i);
+  return match ? { number: match[1], rest: match[2] } : { number: "", rest: street.trim() };
+}
+
 /**
  * The record's facts, under the names the templates ask for.
  *
@@ -159,15 +165,19 @@ export function patientFieldValues(facts: SheetPatientFacts): FieldValues {
   alias("general-consultation.text.13", "patient.code");
 
   /*
-   * Bệnh án ngoại trú splits the address over Số nhà / Xã, phường / Tỉnh. Its
-   * Số nhà blank asks for the whole address by source, so it is answered by id
-   * with the street alone — the ward and province have blanks of their own.
-   * The printed Thôn, phố and Huyện blanks were dropped: the 2025 two-level
-   * units have neither (clinic, 2026-10-16).
+   * Bệnh án ngoại trú splits the address over Số nhà / Thôn, phố / Xã, phường /
+   * Huyện / Tỉnh, as the clinic's Word copy prints it (2026-12-01; Thôn, phố
+   * and Huyện were left out from 2026-10-16 until then). Its Số nhà blank asks
+   * for the whole address by source, so it is answered by id: the house
+   * number that starts the street, and the rest of the street under Thôn,
+   * phố — a street that starts with no number all under Thôn, phố. Huyện is
+   * left to be written: the 2025 two-level units have none.
    */
   if (values["patient.address"] !== undefined) {
+    const street = splitHouseNumber(typeof values["patient.addressStreet"] === "string" ? values["patient.addressStreet"] : "");
     // Even empty: left unanswered it would fall back to the whole address.
-    values["outpatient.patient.address"] = values["patient.addressStreet"] ?? "";
+    values["outpatient.patient.address"] = street.number;
+    values["outpatient-dental.text.4"] = street.rest;
   }
   alias("outpatient-dental.text.5", "patient.ward");
   alias("outpatient-dental.text.7", "patient.province");

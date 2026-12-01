@@ -246,37 +246,20 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl p[data-spacer]::before{content:none}
 .nfc-tpl h1:not([data-cover] *){margin:10px 0 6px;line-height:1.2!important}
 .nfc-tpl p:not(:is([data-cover],[data-grid-cell]) *){line-height:1.3!important}
-/* Mẫu 2 as the BA's Word copy (Mau-02-Benh-an-ngoai-tru-RHM.docx, 2026-11-21,
-   R-1268), measured line by line against the PDF Word prints of it. Times New
-   Roman at its own height (no font-size-adjust); every line 1.5 of Word's,
-   i.e. 1.725 × the size, no space around paragraphs: the text and blanks 12pt,
-   I.–IV. 14pt, the titles 16pt, "3. Hình vẽ" 12.5pt, "TỔNG KẾT BỆNH ÁN:"
-   13.5pt, what is inside its box 11.5pt; the letterhead four bold 12pt lines
-   in a wider column, the MS block's labels and blanks in Word's two tab
-   stops; a checkbox line stands taller, as Word's ☐ makes it; a line left
-   before the signatures; "+ Bản thân:" and its blank on one line, as "+ Gia
-   đình:" (BA, 2026-11-22, R-1270). The sizes the template draws in its spans
-   give way to these.
-   Its second copy (Mau-02-...RHM (1).docx, R-1269): the MS block 10pt, its
-   tab stops at 569 and 1703 twips.
-   Toàn thân's boxes stay in a column each, on Word's right tab, so the
-   checkbox margin below leaves them alone; Huyết áp's two blanks take the room
-   Word's tabs give them (1278/1770 twips), three digits each (BA, 2026-11-23,
-   R-1304). */
+/* Mẫu 2's letterhead, MS block and titles as the BA's Word copy (R-1268,
+   R-1269, R-1321): Times New Roman at its own height (no font-size-adjust),
+   the titles 16pt on 1.5 lines, the MS block in Word's two tab stops. The
+   sizes the template draws in its spans give way to these. */
 .nfc-tpl[data-form="2"]{--nfc-letter-height:none}
 .nfc-tpl[data-form="2"] span[style*="font-size"]{font-size:inherit!important}
 .nfc-tpl.nfc-tpl[data-form="2"] :is(p,h1,h2){line-height:1.725!important;margin:0}
-.nfc-tpl.nfc-tpl[data-form="2"] h2{font-size:18.667px}
-.nfc-tpl.nfc-tpl[data-form="2"] h2:has(>span[style*="font-size"]){font-size:16.667px}
 .nfc-tpl[data-form="2"] table[data-record-page="outpatient-main"] h1{font-size:21.333px;text-align:center}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-main"] h1:has(+h1){margin-top:10.4px}
+/* The titles closer under the letterhead, on 1.5 lines (clinic, 2026-12-01: "giảm gap top của tiêu đề"), so page 1 keeps its last dotted line with room to spare. */
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-main"] h1{line-height:1.5!important}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-main"] h1:has(+h1){margin-top:0}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-main"] h1+h1{margin-bottom:4.6px}
-.nfc-tpl.nfc-tpl[data-form="2"] p:has(>input.nfc-medical-record-checkbox):not(table[data-record-section="general-exam"] *){padding:2px 0 3.7px;white-space:nowrap}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="layout"]>tbody>tr>td{padding-top:0;padding-bottom:0}
 .nfc-tpl.nfc-tpl[data-form="2"] .nfc-medical-record-text-field:not([data-grid-cell] *){min-height:1em}
-.nfc-tpl.nfc-tpl[data-form="2"] [data-medical-record-field="outpatient-dental.text.80"]{min-width:426px!important}
-.nfc-tpl.nfc-tpl[data-form="2"] [data-medical-record-field="outpatient-dental.text.81"]{min-width:349px!important}
-.nfc-tpl.nfc-tpl[data-form="2"] p:not(table[data-record-section="general-exam"] *)>input.nfc-medical-record-checkbox{margin:0 .9px}
 .nfc-tpl[data-form="2"] table:has(.record-ids)>colgroup>col:first-child{width:378px!important}
 .nfc-tpl[data-form="2"] table:has(.record-ids)>tbody>tr>td:first-child>p{white-space:nowrap}
 .nfc-tpl[data-form="2"] table:has(.record-ids)>colgroup>col:last-child{width:auto!important}
@@ -285,38 +268,103 @@ ${SHEET_FONT_FACE_CSS}
    one line (BA, 2026-11-25, R-1321) — before that 43.4px into the column, boxes 128px. */
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-main"] p.record-ids{grid-template-columns:75.6px minmax(60px,max-content);column-gap:0;row-gap:0;width:max-content;margin:0 0 0 auto;font-size:13.333px;line-height:1.725!important}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-main"] p.record-ids .nfc-medical-record-text-field{min-width:0!important;max-width:none!important;width:100%;white-space:nowrap;padding-right:calc(1ch + 3px)}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="general-exam"]>tbody>tr>td>p{line-height:32px!important;margin:0}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] td>p:has([data-medical-record-field="outpatient-dental.text.26"]){gap:0}
-.nfc-tpl.nfc-tpl[data-form="2"] :is([data-medical-record-field="outpatient-dental.text.26"],[data-medical-record-field="outpatient-dental.text.27"]){padding-left:1px;padding-right:1px}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"]{margin:27.6px 0 0}
-.nfc-tpl[data-form="2"] table[data-record-section="outpatient-summary-title"] h1{font-size:18px;text-align:left}
-.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"]>tbody>tr:first-child>td{font-size:.9583em}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"]>tbody>tr:first-child>td p{line-height:1.722!important}
-.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"] table[data-record-section="layout"]{width:662px!important}
-.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"] table[data-record-section="layout"]>colgroup>col:first-child{width:520px!important}
-.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"] table[data-record-section="layout"]>colgroup>col:last-child{width:142px!important}
-/* The code boxes as in Word: an empty 1.5-spaced paragraph above them and one in each box, so each row is a line of the text beside it, the first on "Bệnh chính" (BA, 2026-11-22, R-1270; trHeight 255 is only a least height). */
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"]{width:116px;margin:1.722em 0 0 14.6px}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"] td{height:1.722em}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"] p{line-height:1.722!important;min-height:0}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]{width:100%!important}
-/* Loại 40px under the Word width so "Ngày … tháng … năm …" stays on one line (R-1278); the last col (auto) takes it. */
-.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(1){width:167.4px!important}
-.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(2){width:75.6px!important}
-.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(3){width:189px!important}
+/* From "I. HÀNH CHÍNH" down, the clinic's Word copy of the form
+   (docs/16_benh_an_ngoai_tru_rang_ham_mat.pdf.docx, 2026-12-01), measured off
+   the PDF Word prints of it: the same lines, boxes and page breaks. Each line
+   is as far from the next as in Word (--lh, set by the template) — on page 1
+   scaled to 0.935, so the six lines of "2. Bệnh chuyên khoa" end the page
+   under our taller letterhead as they end Word's; pages 2 and 3 as Word's.
+   Across, Word's tab stops scaled to our 180mm. The type: 11pt for the lines,
+   I.–IV. 11.7pt bold, the numbered headings 12pt bold (11.25pt in TỔNG KẾT),
+   "Đối tượng" and "Mạch…" small and italic as Word's. */
+.nfc-tpl.nfc-tpl[data-form="2"] [style*="--lh"]{margin:0;font-size:14.667px;line-height:var(--lh)!important}
+.nfc-tpl.nfc-tpl[data-form="2"] h2.ba16-head{position:relative;font-size:15.6px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-age-label{position:absolute;top:0;left:621px;font-size:16px;font-weight:400}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-heading{font-size:15.6px}
+.nfc-tpl.nfc-tpl[data-form="2"] :is(.ba16-label,.ba16-label-text){font-size:16px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-small{font-size:13.333px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-tab{display:inline-block;white-space:nowrap}
+.nfc-tpl.nfc-tpl[data-form="2"] p.ba16-before-reason{margin-bottom:28.7px}
+/* Word's square boxes, one character to a box: the blank lies over them, its
+   letters a box apart (a digit of Times New Roman is half its size wide). A
+   character more than the boxes hold drops inside the blank, which the sheet
+   refuses (fixedLines). Drawn as borders, which print whatever the printer's
+   background setting. */
+.nfc-tpl.nfc-tpl[data-form="2"] :is(.ba16-boxes,.ba16-card){position:relative;display:inline-block;height:18px;margin-left:8px;vertical-align:-4px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-boxes>i{float:left;box-sizing:border-box;width:18px;height:18px;margin-right:3px;border:1px solid #000}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-boxes>i:last-of-type{margin-right:0}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card{height:19px;margin-left:4px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card>i{float:left;box-sizing:border-box;height:19px;margin-left:-1px;border:1px solid #000}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card>i:nth-of-type(1){width:39px;margin-left:0}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card>i:nth-of-type(2){width:41px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card>i:nth-of-type(3){width:40px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card>i:nth-of-type(4){width:40px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card>i:nth-of-type(5){width:77px}
+.nfc-tpl.nfc-tpl[data-form="2"] :is(.ba16-boxes,.ba16-card)>.nfc-medical-record-text-field:not(#_){position:absolute;top:0;left:0;box-sizing:border-box;min-width:0!important;max-width:none!important;min-height:100%;border:0!important;--nfc-dots:0!important;background-color:transparent;font-size:14.667px;font-style:normal;font-weight:400;line-height:18px!important;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-boxes>.nfc-medical-record-text-field:not(#_){width:calc(var(--boxes) * 21px + 6px);padding:0 0 0 5.33px;letter-spacing:13.67px}
+.nfc-tpl.nfc-tpl[data-form="2"] .ba16-card>.nfc-medical-record-text-field:not(#_){width:100%;padding:0 4px;line-height:19px!important}
+.nfc-tpl.nfc-tpl[data-form="2"] [style*="--lh"] .nfc-medical-record-checkbox{width:17px;height:17px;margin:0 0 0 3px;vertical-align:-4px}
+.nfc-tpl.nfc-tpl[data-form="2"] [style*="--lh"] em.ba16-small{margin-left:6px}
+/* "1. Toàn thân": the ten in two columns on Word's 16pt (scaled), each box on
+   its column's right tab; the vitals boxed to the right, 9pt italic. */
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="general-exam"]{width:680px!important;margin:0 0 4px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="general-exam"]>tbody>tr>td{padding:0!important;vertical-align:top}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="general-exam"]>tbody>tr>td:nth-child(-n+2)>p{display:flex;align-items:center;width:224px;margin:0;font-size:16px;line-height:19.9px!important;white-space:nowrap}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="general-exam"]>tbody>tr>td:nth-child(2)>p{width:270px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="general-exam"]>tbody>tr>td:nth-child(-n+2) .nfc-medical-record-checkbox{width:14px;height:14px;margin:0 0 0 auto}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"]{width:159px;margin:-9px 0 0 1px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] td{padding:1px 9px 4px 9.8px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] td>p{margin:0;font-size:12px;font-style:italic;line-height:19.3px!important}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] td>p>span{flex:1 1 0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] .nfc-medical-record-text-field{padding-left:1px;padding-right:1px}
+/* Page 2 as Word's: "3. Hình vẽ" as far down the page, the drawing across the
+   180mm, the legend boxed against the right margin; the signatures in Word's
+   columns — the titles centred, "Họ và tên" on their tabs, room to sign. */
+.nfc-tpl.nfc-tpl[data-form="2"] p.ba16-figure-title{margin-top:24px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-figure"] img[src*="diagram"]{display:block;width:680px;height:auto;margin:0}
+.nfc-tpl.nfc-tpl[data-form="2"] p.ba16-legend{margin:6.5px 0 35px;line-height:0!important;text-align:right}
+.nfc-tpl.nfc-tpl[data-form="2"] p.ba16-legend img{width:216px;height:auto;vertical-align:top}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"]{width:680px;margin:33px 0 0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"]>tbody>tr>td{padding:0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] p{font-size:16px;line-height:21px!important;text-align:center}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] p.ba16-sign-date{height:18.4px;line-height:18.4px!important}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] td:first-child>p.ba16-sign-title{margin-top:18.4px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] p.ba16-sign-name{padding-top:70.9px;text-align:left}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] td:last-child>p.ba16-sign-name{padding-left:21px}
+/* Page 3: TỔNG KẾT 14pt over Word's box; the writing 11pt, the headings
+   11.25pt bold; the discharge code's eight boxes against the box's right
+   side; the files table in Word's columns and 16.4pt rows, the box closing
+   8pt under it. */
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="outpatient-summary-title"] h1{margin:0 0 -2px 4.5px;padding-top:3px;font-size:18.667px;line-height:23px!important;text-align:left}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"]{width:680px;margin:0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"]>tbody>tr:first-child>td{padding:6px 28px 0 11px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"]>tbody>tr:last-child>td{padding:0 0 11px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"] .ba16-label{font-size:15px}
+.nfc-tpl.nfc-tpl[data-form="2"] table.ba16-discharge{width:669px!important;margin:0 -28px 0 0}
+.nfc-tpl.nfc-tpl[data-form="2"] table.ba16-discharge>tbody>tr>td{padding:0!important;vertical-align:top}
+.nfc-tpl.nfc-tpl[data-form="2"] table.ba16-discharge p:not(:first-child){font-size:16px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"]{width:78px;margin:21.6px 0 0 9px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"] td{height:20.4px;padding:0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"] p{min-height:0;line-height:1!important}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]{width:100%!important;margin:0;border:0}
+.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(1){width:200px!important}
+.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(2){width:90px!important}
+.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(3){width:182px!important}
 .nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(4){width:auto!important}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is(td,th){line-height:1.725}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is([colwidth="208"],[colwidth="90"],[colwidth="208,90"]){vertical-align:middle}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] td[rowspan="3"] p{line-height:1.15!important}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-page="outpatient-summary"] table[data-record-section="layout"]{margin-bottom:4px}
-.nfc-tpl.nfc-tpl[data-form="2"] h2:has(>span[style*="font-size"])+p:empty{display:none}
-.nfc-tpl.nfc-tpl[data-form="2"] [data-medical-record-field="outpatient-dental.text.99"]{min-width:24px!important}
-.nfc-tpl.nfc-tpl[data-form="2"] [data-medical-record-field="outpatient-dental.text.100"]{min-width:20px!important}
-.nfc-tpl.nfc-tpl[data-form="2"] [data-medical-record-field="outpatient-dental.text.101"]{min-width:28px!important}
-/* 100px, not Word's 140: Loại is 40px narrower so the date line holds (R-1278). */
-.nfc-tpl.nfc-tpl[data-form="2"] [data-medical-record-field="outpatient-dental.text.108"]{min-width:100px!important}
-/* Người nhận hồ sơ's "Họ tên ......" on one line, as in Word (R-1270). */
-.nfc-tpl.nfc-tpl[data-form="2"] [data-medical-record-field="outpatient-dental.text.107"]{min-width:120px!important}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is(td,th){height:21.9px;padding:0 6px;font-size:16px;line-height:21px!important;vertical-align:top}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is(td,th) p{line-height:21px!important}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] tr:nth-child(n+3)>td:first-child{padding-left:11px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] tr:nth-child(-n+2)>th:is([colwidth="200,90"],[colwidth="200"],[colwidth="90"]){text-align:center;font-weight:700}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is(th[rowspan],td[rowspan]){font-weight:400}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] .ba16-files-signer{padding-left:28px;font-weight:700}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] th[rowspan="8"] :is(.ba16-files-date,.ba16-files-signer){padding-left:0;text-align:center}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] th[rowspan="4"] .ba16-files-name{margin-top:43px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] td[rowspan="4"] .ba16-files-name{margin-top:43px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] th[rowspan="8"] .ba16-files-name{margin-top:110.5px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] tr:first-child>*{border-top:0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] tr>:first-child{border-left:0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] th[rowspan="8"]{border-right:0}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is(tr:last-child>*,[rowspan="4"]:is(td),th[rowspan="8"]){border-bottom:0}
 /* Mẫu 4 as the BA's Word copy (Mau-04-Phieu-tu-van.docx, R-1273; again 2026-11-23,
    R-1291: paragraphs 13pt, titles 15pt), as mẫu 2 above: Times New Roman at its
    own height; every line Word's 1.3 (1.495 × the size), no space around
@@ -538,7 +586,7 @@ ${SHEET_FONT_FACE_CSS}
 /* On the 15mm forms a long blank's lines of its own (flowLines) reach the right
    margin, as the clinic's copies of mẫu 2 and mẫu 7 draw them (2026-10-29,
    R-1073). The text on them still breaks where the blank's first line did. */
-.nfc-tpl:is([data-form="2"],[data-form="6"],[data-form="7"],[data-form="10"],[data-form="11"],[data-form="12"]) [data-flow-of]{width:100%;min-width:0!important;max-width:none;box-sizing:border-box}
+.nfc-tpl:is([data-form="2"],[data-form="6"],[data-form="7"],[data-form="10"],[data-form="11"],[data-form="12"]) [data-flow-of]{width:100%;min-width:0!important;max-width:none!important;box-sizing:border-box}
 /* Mẫu 6 as the BA's Word copy (R-1275, sizes again R-1293 2026-11-23): Times
    New Roman at its own height, 13pt on Word's 1.3 lines, no space around
    paragraphs; the letterhead 11pt bold on Word's 1.5 lines; the Quốc hiệu 14pt
@@ -636,8 +684,8 @@ ${SHEET_FONT_FACE_CSS}
 @media print{
   .nfc-tpl [data-grid-cell] .nfc-medical-record-text-field{border-bottom:0!important;--nfc-dots:0!important}
   .nfc-tpl table[data-record-section="surgical-count"] td:first-child .nfc-medical-record-text-field:not([data-field-full-width="true"]){border-bottom:1px dotted #000!important;--nfc-dots:1!important}
-  /* Mẫu 2's vitals box and files table keep their dots on paper, as the BA's Word copy has them: "Mạch ......lần/ph", "Số tờ ......", "Họ tên ......" (R-1270). */
-  .nfc-tpl[data-form="2"] :is(table[data-record-section="vitals"],table[data-record-section="summary-files"]) .nfc-medical-record-text-field{border-bottom:1px dotted #000!important;--nfc-dots:1!important}
+  /* Mẫu 2's vitals box keeps its dots on paper, and so do the files table's date, "- Khác……" and "Họ tên……"; its "Số tờ" cells print empty, as the clinic's Word copy (2026-12-01). */
+  .nfc-tpl[data-form="2"] :is(table[data-record-section="vitals"],table[data-record-section="summary-files"] :is(th,td):not([colwidth="90"])) .nfc-medical-record-text-field{border-bottom:1px dotted #000!important;--nfc-dots:1!important}
   /* Mẫu 11's and 12's signers' names print with no dotted line (clinic 2026-11-16): the room above is for the signature. */
   .nfc-tpl:is([data-form="11"],[data-form="12"])>table[data-record-section="signature"] .nfc-medical-record-text-field{border-bottom:0!important;--nfc-dots:0!important}
   .nfc-tpl .nfc-material-add{display:none}

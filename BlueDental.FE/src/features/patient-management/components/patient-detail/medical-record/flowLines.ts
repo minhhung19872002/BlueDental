@@ -10,6 +10,7 @@
  * because only then is a blank's width known.
  */
 
+import { hasFixedLines, spillToLines } from "./fixedLines";
 import { isEditableBlank } from "./heldBlanks";
 import { drawnLetterSize } from "./lineFit";
 
@@ -132,7 +133,8 @@ function drawnSize(style: CSSStyleDeclaration): number {
 function flow(field: Element, context: CanvasRenderingContext2D) {
   const text = field.textContent ?? "";
   const block = field.closest(BLOCK_SELECTOR);
-  if (!text.trim() || !block || field.children.length > 0) return;
+  // A row of boxes holds one character to a box, never a line more (mẫu 2).
+  if (!text.trim() || !block || field.children.length > 0 || field.hasAttribute("data-boxes")) return;
 
   const view = field.ownerDocument.defaultView;
   const style = view?.getComputedStyle(field);
@@ -166,8 +168,12 @@ function contextFor(doc: Document): CanvasRenderingContext2D | null {
   return doc.createElement("canvas").getContext("2d");
 }
 
-/** Flows every blank on the laid-out sheet whose text runs past its line. */
+/**
+ * Flows every blank on the laid-out sheet whose text runs past its line. Not
+ * on a sheet whose lines are fixed: fitWrittenToLines lays its values out.
+ */
 export function flowLongBlanks(doc: Document) {
+  if (hasFixedLines(doc)) return;
   const context = contextFor(doc);
   if (!context) return;
   doc.querySelectorAll(TEXT_BLANK_SELECTOR).forEach((field) => flow(field, context));
@@ -200,9 +206,17 @@ export function renameFlowed(renames: ReadonlyArray<{ field: Element; id: string
   }
 }
 
-/** Writes a value from outside the sheet into a blank, flowing it again. */
+/**
+ * Writes a value from outside the sheet into a blank, flowing it again — or,
+ * on a sheet whose lines are fixed, laying it on the lines the form prints
+ * under the blank (fixedLines.spillToLines): no line is added there.
+ */
 export function writeFlowed(field: Element, text: string) {
   unflow(field, text);
+  if (hasFixedLines(field.ownerDocument)) {
+    spillToLines(field as HTMLElement);
+    return;
+  }
   const context = contextFor(field.ownerDocument);
   if (context) flow(field, context);
 }

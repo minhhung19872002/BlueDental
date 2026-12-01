@@ -1,3 +1,4 @@
+import { hasFixedLines } from "./fixedLines";
 import { renameFlowed } from "./flowLines";
 import { FIELD_SELECTOR, GENERATED_ROW_ATTR } from "./rowEditing";
 
@@ -121,6 +122,8 @@ export function enterInBlank(blank: HTMLElement): HTMLElement | null {
     placeCaret(next);
     return next;
   }
+  // A sheet whose lines are fixed gains none (fixedLines).
+  if (hasFixedLines(blank.ownerDocument)) return null;
 
   const added = addLineAfter(blank, block);
   if (added) placeCaret(added);

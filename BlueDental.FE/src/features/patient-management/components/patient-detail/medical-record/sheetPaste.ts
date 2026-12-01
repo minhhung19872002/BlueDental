@@ -1,3 +1,4 @@
+import { hasFixedLines } from "./fixedLines";
 import { offsetInFlowed, placeCaretAt } from "./flowCaret";
 import { FLOW_LINE_ATTR, flowOwner, flowedText, lineEnd, writeFlowed } from "./flowLines";
 import { isEditableBlank } from "./heldBlanks";
@@ -55,10 +56,16 @@ function emptyWritingLine(block: Element | null): Element | null {
   return (block.textContent ?? "").trim() === "" ? blank : null;
 }
 
-/** The blank the next pasted line goes in, under `blank`: an empty line below, or one added. */
+/**
+ * The blank the next pasted line goes in, under `blank`: an empty line below,
+ * or one added — never on a sheet whose lines are fixed (fixedLines), where
+ * what is left goes on at the end of the last line and is cut to fit.
+ */
 function lineBelow(blank: Element): Element | null {
   const end = lineEnd(blank);
-  return emptyWritingLine(end.nextElementSibling) ?? addLineAfter(blank, end);
+  const empty = emptyWritingLine(end.nextElementSibling);
+  if (empty || hasFixedLines(blank.ownerDocument)) return empty;
+  return addLineAfter(blank, end);
 }
 
 /** Writes `text` over `owner`'s value from `start` to `end`, line by line. */
@@ -81,7 +88,7 @@ export function pasteLines(owner: Element, start: number, end: number, text: str
   writeFlowed(owner, written);
   while (left.length > 0) {
     const next = lineBelow(current);
-    // Only a blank outside any line has none; the first is in one, and so is every line under it.
+    // None: a blank outside any line, or the last line of a fixed sheet's run.
     if (!next) break;
     if (next.closest(`[${GENERATED_ROW_ATTR}]`)) grown.add(next);
     [written, ...left] = left;
