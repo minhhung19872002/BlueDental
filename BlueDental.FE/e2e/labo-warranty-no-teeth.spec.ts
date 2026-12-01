@@ -50,6 +50,7 @@ const ERR = {
   startBeforePass: "BlueDental:Labo:0028",
   monthsInvalid: "BlueDental:Labo:0029",
   laboOrderInvalid: "BlueDental:Treatment:0060",
+  teethRequired: "BlueDental:Treatment:0032",
   slipNoTooLong: "BlueDental:Labo:0065",
 };
 const WHOLE_SLIP = 0;
@@ -389,6 +390,23 @@ test.describe("Bảo hành of a Labo slip with no tooth (R-1358)", () => {
       const read = await call<StageView>(page, `${STAGES}/${continued.body.id}`, { branchId: line.branchId });
       expect(read.body).toMatchObject({ isGuarantee: true, warrantyKind: WarrantyKind.Labo, warrantyLaboOrderId: order.id });
     });
+
+    await test.step("any one tooth of a line with teeth, never none; no tooth on a line with none", async () => {
+      // A line holds one open warranty at a time (Treatment:0033), so each line is fresh. Picking no tooth on a
+      // line with teeth is refused as for any công đoạn (Treatment:0032) — a Nha khoa card is held to it too.
+      for (const lineTeeth of [[11, 21], []]) {
+        const own = await freshLine(page, lineTeeth);
+        const slip = await passedNoToothSlip(page, own.patientId, own.lineId);
+        expect((await completeLine(page, own)).status).toBe(200);
+        expect((await activateWarranty(page, slip.id, [slipCard(12)])).status).toBe(200);
+        const pick = { kind: WarrantyKind.Labo, laboOrderId: slip.id };
+        if (lineTeeth.length > 0) refusedWith(await postStage(page, own, [], pick), ERR.teethRequired);
+        const teeth = lineTeeth.slice(1);
+        const made = await postStage(page, own, teeth, pick);
+        expect(made.status, `${JSON.stringify(teeth)} ${made.text}`).toBe(200);
+        expect(made.body).toMatchObject({ isGuarantee: true, warrantyKind: WarrantyKind.Labo, warrantyLaboOrderId: slip.id });
+      }
+    });
   });
 
   test("UI: Kích hoạt bảo hành of a slip with no tooth reads as the BA mock, then lands in Tổng quan after a reload", async ({
@@ -453,6 +471,8 @@ test.describe("Bảo hành of a Labo slip with no tooth (R-1358)", () => {
       const what = (await preview.locator(".pd-labo-warranty-card-what").innerText()).split("\n");
       expect(what).toHaveLength(2);
       expect(what[1]).toMatch(/^Phạm vi: toàn bộ phiếu \S+/);
+      // Lần bảo hành reads as on a tooth's card: 0 while it is typed.
+      await expect(preview).toContainText("Lần bảo hành: 0");
       await expect(box.locator(".pd-labo-warranty-preview-teeth")).toContainText("Phạm vi thẻ bảo hành");
       await expect(box.locator(".pd-labo-warranty-preview-teeth li")).toHaveText(["Bảo hành Labo"]);
 
@@ -497,6 +517,7 @@ test.describe("Bảo hành of a Labo slip with no tooth (R-1358)", () => {
       const activated = dialog.locator(".pd-labo-woverview-cards .pd-labo-warranty-card--active");
       await expect(activated).toContainText(`Thẻ bảo hành · ${code}`);
       await expect(activated.getByRole("button", { name: "Chỉnh sửa" })).toHaveCount(0);
+      await expect(activated).toContainText("Chưa bảo hành lần nào");
       await expect(dialog.locator(".pd-labo-woverview-cards .pd-labo-warranty-card--inactive")).toHaveCount(0);
       const tableRow = dialog.locator(".pd-labo-warranty-table tbody tr.ant-table-row");
       await expect(tableRow).toHaveCount(1);
@@ -510,9 +531,16 @@ test.describe("Bảo hành of a Labo slip with no tooth (R-1358)", () => {
   test("UI: the plan's Bảo hành tab and TIẾP TỤC BẢO HÀNH read the slip's card as «Toàn bộ phiếu»", async ({ page }) => {
     const line = await freshLine(page, [11, 21]);
     const order = await passedNoToothSlip(page, line.patientId, line.lineId);
+    // Never offered under Tiếp tục bảo hành: a slip made on its own, and a slip of this line whose card ran out.
+    // Both are made before the line is done — a done line takes no new Labo order (Labo:0010).
+    const loose = await passedNoToothSlip(page, line.patientId);
+    const expired = await passedNoToothSlip(page, line.patientId, line.lineId);
     expect((await completeLine(page, line)).status).toBe(200);
     expect((await activateWarranty(page, order.id, [slipCard(12)])).status).toBe(200);
     const code = ((await readBack(page, order.id)) as WarrantedSlip).slipWarranty!.warrantyCardCode!;
+    expect((await activateWarranty(page, loose.id, [slipCard(12)])).status).toBe(200);
+    expect((await activateWarranty(page, expired.id, [slipCard(6)])).status).toBe(200);
+    ageCard(expired.id);
 
     await test.step("Thẻ bảo hành đã kích hoạt: Toàn bộ phiếu · supplier; Xem chi tiết opens the slip on its card", async () => {
       await page.goto(`/patient/${line.patientId}/treatment-plan/${line.planId}?branchId=${line.branchId}&planTab=warranty`);

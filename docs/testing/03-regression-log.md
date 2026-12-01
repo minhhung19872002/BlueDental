@@ -16812,6 +16812,10 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - API tổng quan + công đoạn: Chờ kích hoạt → Đã kích hoạt, thẻ hết hạn 0060, thẻ của dòng khác 0060, công đoạn [11, 21] + `/continue`.
     - Giao diện kích hoạt theo mock: không có caption, chip không bị cắt, Phạm vi ở dòng 2, tải lại vẫn còn.
     - Tab Bảo hành phiếu điều trị + TIẾP TỤC BẢO HÀNH chọn "Toàn bộ phiếu".
+    - Rà lại đề xuất 1–6 (2026-12-01), chỉ đổi test, không đổi code; `labo-warranty-no-teeth` 4/4:
+      - Công đoạn bảo hành theo thẻ phiếu trên dòng có răng: chọn 1 răng được; không chọn răng nào bị `Treatment:0032` như mọi công đoạn (thẻ Nha khoa cũng vậy). Dòng không răng: không chọn răng được.
+      - Ô «Chọn phiếu Labo» chỉ có phiếu còn hạn của chính dòng: phiếu không gắn dòng và phiếu cùng dòng đã hết hạn không hiện.
+      - Thẻ nháp ghi "Lần bảo hành: 0", sau kích hoạt "Chưa bảo hành lần nào" (như thẻ răng).
     - Chạy trên build production `vite preview` :18457 → host riêng :5010 → PostgreSQL thật, đăng nhập thật, không chặn request.
   - Hồi quy mức 2 (12 spec Labo / bảo hành: labo-warranty-no-teeth, labo-check-no-teeth, labo-workflow, labo-api, plan-warranty-api, plan-warranty-tab, warranty-stage-api, warranty-stage, labo-request-slip-api, labo-request-slip-ui, labo-slip-number-api, labo-detail): 79 passed, 2 skipped, 1 failed — `labo-request-slip-api:69` (R-1340, chi nhánh 1 còn dữ liệu 3 nhóm cố định trong DB dùng chung), đỏ y hệt trước thay đổi, không liên quan.
   - tsc, eslint và build production đều sạch.
