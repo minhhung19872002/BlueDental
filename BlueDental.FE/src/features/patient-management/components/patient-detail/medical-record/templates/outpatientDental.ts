@@ -173,7 +173,7 @@ const EXAM = [
 
 const PAGE_1 = `${HEADER}${ADMIN.join("")}${HISTORY.join("")}${EXAM.join("")}</td></tr></tbody></table>`;
 
-const SIGNATURE = `<table data-record-section="signature" style="width: 680px;"><colgroup><col style="width: 278px;"><col style="width: 130px;"><col style="width: 272px;"></colgroup><tbody><tr><td colspan="1" rowspan="1" colwidth="278"><p class="ba16-sign-title">GIÁM ĐỐC PHÒNG KHÁM</p></td><td colspan="1" rowspan="1" colwidth="130"><p></p></td><td colspan="1" rowspan="1" colwidth="272"><p class="ba16-sign-date"><em>Ngày</em>${blank("outpatient-dental.text.60", 30)}<em>tháng</em>${blank("outpatient-dental.text.61", 30)}<em>năm</em>${blank("outpatient-dental.text.62", 36)}</p><p class="ba16-sign-title">BÁC SỸ KHÁM BỆNH</p></td></tr><tr><td colspan="2" rowspan="1" colwidth="278,130"><p class="ba16-sign-name">Họ và tên${blank("outpatient-dental.text.59", 174)}</p></td><td colspan="1" rowspan="1" colwidth="272"><p class="ba16-sign-name">Họ và tên${blank("outpatient-dental.text.63", 160)}</p></td></tr></tbody></table>`;
+const SIGNATURE = `<table data-record-section="signature" style="width: 680px;"><colgroup><col style="width: 278px;"><col style="width: 130px;"><col style="width: 272px;"></colgroup><tbody><tr><td colspan="1" rowspan="1" colwidth="278"><p class="ba16-sign-title">GIÁM ĐỐC PHÒNG KHÁM</p></td><td colspan="1" rowspan="1" colwidth="130"><p></p></td><td colspan="1" rowspan="1" colwidth="272"><p class="ba16-sign-date"><em>Ngày</em>${blank("outpatient-dental.text.60", 30)}<em>tháng</em>${blank("outpatient-dental.text.61", 30)}<em>năm</em>${blank("outpatient-dental.text.62", 36)}</p><p class="ba16-sign-title">BÁC SỸ KHÁM BỆNH</p></td></tr><tr><td colspan="2" rowspan="1" colwidth="278,130"><p class="ba16-sign-name">Họ và tên${blank("outpatient-dental.text.59", 228)}</p></td><td colspan="1" rowspan="1" colwidth="272"><p class="ba16-sign-name">Họ và tên${blank("outpatient-dental.text.63", 179)}</p></td></tr></tbody></table>`;
 
 const PAGE_2 = [
   `<table data-borderless="true" data-record-page="outpatient-figure" style="min-width: 25px;"><colgroup><col style="min-width: 25px;"></colgroup><tbody><tr><td colspan="1" rowspan="1">`,
@@ -201,7 +201,7 @@ const FILE_KINDS: ReadonlyArray<[string, string]> = [
   ["- CT Scanner", "104"],
   ["- Siêu âm", "105"],
   ["- Xét nghiệm", "106"],
-  [`- Khác${blank("outpatient-dental.text.108", 90)}`, "109"],
+  [`- Khác${blank("outpatient-dental.text.108", 65)}`, "109"],
   ["- Toàn bộ hồ sơ", "110"],
 ];
 
@@ -209,12 +209,12 @@ const FILE_KINDS: ReadonlyArray<[string, string]> = [
 function fileRow([kind, sheets]: [string, string], at: number): string {
   const receiver =
     at === 2
-      ? `<td colspan="1" rowspan="4" colwidth="182"><p class="ba16-files-signer">Người nhận hồ sơ:</p><p class="ba16-files-name">Họ tên${blank("outpatient-dental.text.107", 112)}</p></td>`
+      ? `<td colspan="1" rowspan="4" colwidth="182"><p class="ba16-files-signer">Người nhận hồ sơ:</p><p class="ba16-files-name">Họ tên${blank("outpatient-dental.text.107", 146)}</p></td>`
       : "";
   return `<tr><td colspan="1" rowspan="1" colwidth="200"><p>${kind}</p></td><td colspan="1" rowspan="1" colwidth="90"><p>${wideBlank(`outpatient-dental.text.${sheets}`)}</p></td>${receiver}</tr>`;
 }
 
-const FILES = `<table data-record-section="summary-files" style="width: 678px;"><colgroup><col style="width: 200px;"><col style="width: 90px;"><col style="width: 182px;"><col style="width: 206px;"></colgroup><tbody><tr><th colspan="2" rowspan="1" colwidth="200,90"><p>Hồ sơ, phim, ảnh</p></th><th colspan="1" rowspan="4" colwidth="182"><p class="ba16-files-signer">Người giao hồ sơ:</p><p class="ba16-files-name">Họ tên${blank("outpatient-dental.text.98", 112)}</p></th><th colspan="1" rowspan="8" colwidth="206"><p class="ba16-files-date"><em>Ngày</em>${blank("outpatient-dental.text.99", 24)}<em>tháng</em>${blank("outpatient-dental.text.100", 24)}<em>năm</em>${blank("outpatient-dental.text.101", 28)}</p><p class="ba16-files-signer">Bác sỹ điều trị</p><p class="ba16-files-name">Họ tên${blank("outpatient-dental.text.102", 128)}</p></th></tr><tr><th colspan="1" rowspan="1" colwidth="200"><p>Loại</p></th><th colspan="1" rowspan="1" colwidth="90"><p>Số tờ</p></th></tr>${FILE_KINDS.map(fileRow).join("")}</tbody></table>`;
+const FILES = `<table data-record-section="summary-files" style="width: 678px;"><colgroup><col style="width: 200px;"><col style="width: 90px;"><col style="width: 182px;"><col style="width: 206px;"></colgroup><tbody><tr><th colspan="2" rowspan="1" colwidth="200,90"><p>Hồ sơ, phim, ảnh</p></th><th colspan="1" rowspan="4" colwidth="182"><p class="ba16-files-signer">Người giao hồ sơ:</p><p class="ba16-files-name">Họ tên${blank("outpatient-dental.text.98", 146)}</p></th><th colspan="1" rowspan="8" colwidth="206"><p class="ba16-files-date"><em>Ngày</em>${blank("outpatient-dental.text.99", 24)}<em>tháng</em>${blank("outpatient-dental.text.100", 24)}<em>năm</em>${blank("outpatient-dental.text.101", 28)}</p><p class="ba16-files-signer">Bác sỹ điều trị</p><p class="ba16-files-name">Họ tên${blank("outpatient-dental.text.102", 161)}</p></th></tr><tr><th colspan="1" rowspan="1" colwidth="200"><p>Loại</p></th><th colspan="1" rowspan="1" colwidth="90"><p>Số tờ</p></th></tr>${FILE_KINDS.map(fileRow).join("")}</tbody></table>`;
 
 const DIAGNOSIS_CODE = `<table data-record-section="diagnosis-code" style="min-width: 76px;"><colgroup><col style="min-width: 19px;"><col style="min-width: 19px;"><col style="min-width: 19px;"><col style="min-width: 19px;"></colgroup><tbody>${"<tr>".concat("<td colspan=\"1\" rowspan=\"1\"><p></p></td>".repeat(4), "</tr>").repeat(2)}</tbody></table>`;
 

@@ -347,9 +347,9 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"] td{height:20.4px;padding:0}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="diagnosis-code"] p{min-height:0;line-height:1!important}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]{width:100%!important;margin:0;border:0}
-.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(1){width:200px!important}
+.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(1){width:135px!important}
 .nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(2){width:90px!important}
-.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(3){width:182px!important}
+.nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(3){width:217px!important}
 .nfc-tpl[data-form="2"] table[data-record-section="summary-files"]>colgroup>col:nth-child(4){width:auto!important}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is(td,th){height:21.9px;padding:0 6px;font-size:16px;line-height:21px!important;vertical-align:top}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] :is(td,th) p{line-height:21px!important}

@@ -16856,3 +16856,10 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Sửa (chỉ `@media print`, màn hình giữ nguyên): bỏ hai ngắt trang ép; dòng chữ mẫu 3 1.5 thay 1.725; bảng mẫu 3 `break-inside: avoid-page` (không vừa thì sang trang nguyên bảng); `h2:nth-of-type(8)` (VIII) `break-before: page`, margin-top 0.
 - Kiểm (PDF thật qua `copySheetsForPrint` + `page.pdf`, mẫu 3 có chẩn đoán): vẫn 4 trang — trang 1 I–IV trọn bảng khám mặt (còn ~38pt), trang 2 Khớp thái dương hàm + V trọn bảng Hệ răng và Mô mềm, trang 3 VI + VII, trang 4 VIII + IX. Trước: bảng khám mặt tách 1/2, bảng Mô mềm tách 2/3, VIII bắt đầu cuối trang 3.
 - Mức retest: 1 (bản in mẫu 3).
+
+## R-1360 — Mẫu 2: ô "Họ (và) tên" ký tên dài hơn; cột "Loại" của bảng Hồ sơ, phim, ảnh hẹp lại (2026-12-01, mức 1: Bệnh án — mẫu 2 màn hình, bản in)
+- Yêu cầu (ảnh màn hình mẫu 2): "cho textbox tên width dài ra, và cho cột loại hẹp lại".
+- `templates/outpatientDental.ts`: Giám đốc phòng khám `text.59` 174 → 228px; Bác sỹ khám bệnh `text.63` 160 → 179px (tới lề phải, giữ vị trí "Họ và tên"); Người giao / Người nhận hồ sơ `text.98` / `text.107` 112 → 146px; Bác sỹ điều trị `text.102` 128 → 161px; "- Khác" `text.108` 90 → 65px để vừa cột Loại mới.
+- `sheetCss.ts`: bảng `summary-files` cột Loại 200 → 135px, cột Người giao/nhận 182 → 217px, cột Bác sỹ điều trị tự giãn 206 → 236px; Số tờ giữ 90px.
+- Kiểm: đo trong iframe phiếu — mọi ô tên cách mép ô bảng ≥3px, các dòng Loại 1 dòng; PDF thật (`copySheetsForPrint` + `page.pdf`) vẫn 3 trang, "- Toàn bộ hồ sơ" và "- Khác……" 1 dòng. E2E (build production :8080, API + PostgreSQL thật) 8 test: 5 test mẫu 2, "every form draws…", "every form shares…", "a long name under a signature…" — xanh.
+- Mức retest: 1 (bố cục mẫu 2).
