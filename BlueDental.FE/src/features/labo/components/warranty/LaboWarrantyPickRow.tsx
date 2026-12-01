@@ -1,6 +1,7 @@
 import { RightOutlined } from "@ant-design/icons";
 import { Checkbox } from "antd";
-import { t } from "@/lib/i18n";
+import { Layers } from "lucide-react";
+import { cardHeading, WHOLE_SLIP_TOOTH } from "./laboWarrantyRules";
 import { LaboWarrantyReadiness } from "./LaboWarrantyReadiness";
 import { isWarrantyCardReady, type LaboWarrantyCardValues } from "./useLaboWarrantyForm";
 
@@ -31,10 +32,12 @@ interface Props {
  * One tooth in 1. Chọn răng kích hoạt (BA mock): the tick, centred, picks it;
  * the rest of the card — number tile, Răng n over the caption, ›, and the
  * readiness pill on its own line under the tile — picks it if need be and
- * jumps to its card form. The tile is green once the form is complete.
+ * jumps to its card form. The tile is green once the form is complete. The
+ * whole-slip card of a slip with no tooth reads "Bảo hành Labo" by a layers
+ * mark (BA mock R-1358).
  */
 export function LaboWarrantyPickRow({ toothNumber, caption, pick, disabled, onToggle, onJump }: Props) {
-  const label = t("Labo:Check:ToothLabel", toothNumber);
+  const label = cardHeading(toothNumber);
   const className = [
     "pd-labo-wpick",
     pick.on && "pd-labo-wpick--on",
@@ -49,7 +52,9 @@ export function LaboWarrantyPickRow({ toothNumber, caption, pick, disabled, onTo
     <li className={className}>
       <Checkbox className="pd-labo-wpick-check" checked={pick.on} disabled={disabled} aria-label={label} onChange={onToggle} />
       <button type="button" className="pd-labo-wpick-body" disabled={disabled} onClick={onJump}>
-        <span className="pd-labo-wpick-no">{toothNumber}</span>
+        <span className="pd-labo-wpick-no">
+          {toothNumber === WHOLE_SLIP_TOOTH ? <Layers size={18} aria-hidden /> : toothNumber}
+        </span>
         <strong className="pd-labo-wpick-title">{label}</strong>
         <span className="pd-labo-wpick-caption" title={fullCaption}>
           {caption.restoration}

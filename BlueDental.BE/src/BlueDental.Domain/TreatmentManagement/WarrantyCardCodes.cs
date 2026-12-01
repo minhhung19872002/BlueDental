@@ -57,7 +57,7 @@ public interface IWarrantyCardNumberer
     Task<int> ReserveAsync(Guid treatmentServiceId, DateOnly startDate, int count);
 }
 
-/// <summary>The last card number issued for one service line and start date.</summary>
+/// <summary>The last card number issued for one service line (or, R-1358, one Labo slip with no line) and start date.</summary>
 public class WarrantyCardSequence : Entity
 {
     public Guid TreatmentServiceId { get; private set; }

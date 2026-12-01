@@ -379,6 +379,7 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
         dto.IsOverdue = IsOverdueOn(entity, today);
         dto.IsWarrantyExpired = entity.IsWarrantyExpiredOn(today);
         dto.ReturnCount = entity.ReturnCount;
+        dto.SlipWarranty = entity.Teeth.Count == 0 && entity.IsQualityPassed ? SlipWarrantyOf(entity, today) : null;
         dto.Teeth = dto.Teeth.OrderBy(t => t.ToothNumber).ToList();
         dto.Rounds = dto.Rounds.OrderBy(r => r.RoundNo).ToList();
         foreach (var tooth in dto.Teeth)
@@ -387,6 +388,19 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
             tooth.IsWarrantyExpired = tooth.WarrantyActivatedAt.HasValue && tooth.WarrantyEndDate < today;
         }
     }
+
+    private static LaboSlipWarrantyDto SlipWarrantyOf(LaboOrder order, DateOnly today) => new()
+    {
+        PassedAt = order.SlipPassedAt,
+        WarrantyCardCode = order.SlipWarrantyCardCode,
+        ManufacturerSerial = order.SlipManufacturerSerial,
+        WarrantyStartDate = order.SlipWarrantyStartDate,
+        WarrantyMonths = order.SlipWarrantyMonths,
+        WarrantyEndDate = order.SlipWarrantyEndDate,
+        WarrantyConditions = order.SlipWarrantyConditions,
+        WarrantyActivatedAt = order.SlipWarrantyActivatedAt,
+        IsWarrantyExpired = order.IsSlipWarrantyActivated && order.SlipWarrantyEndDate < today,
+    };
 
     private static DateOnly ClinicToday() => ClinicCalendar.DateOf(DateTimeOffset.UtcNow);
 
@@ -525,13 +539,10 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
             LaboStatusFilter.Completed => query.Where(o => o.Status == LaboStatus.Completed),
             LaboStatusFilter.InWarranty => query
                 .Where(o => o.Status == LaboStatus.Warranty)
-                .Where(NotExpired(today)),
+                .Where(LaboOrder.WarrantyValidOn(today)),
             LaboStatusFilter.WarrantyExpired => query.Where(LaboOrder.WarrantyExpiredOn(today)),
             _ => query
         };
-
-    private static System.Linq.Expressions.Expression<Func<LaboOrder, bool>> NotExpired(DateOnly today) =>
-        o => o.Teeth.Any(t => t.WarrantyActivatedAt != null && t.WarrantyEndDate >= today);
 
     /// <summary>Still at the lab: Đã gửi Labo, or sent back as Trả hàng.</summary>
     private static bool IsAtLab(LaboOrder order)
@@ -1179,19 +1190,30 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
             .Select(c => new LaboWarrantyActivation(c.ToothNumber, c.StartDate, c.Months, c.ManufacturerSerial, c.Conditions))
             .ToList();
         var photos = CardPhotosOf(input);
-        // A Labo card is numbered on its service line, shared with the line's Dịch vụ cards.
-        if (order.TreatmentServiceId is not { } lineId
-            || !(await GetServiceLinesAsync([lineId])).TryGetValue(lineId, out var line))
-        {
-            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.WarrantyNeedsServiceLine);
-        }
-
+        var (scopeId, scopeCode) = await CardNumberScopeAsync(order);
         var codes = await LazyServiceProvider.LazyGetRequiredService<IWarrantyCardNumberer>()
-            .IssueAsync(lineId, line.LineCode, cards.Select(c => c.StartDate).ToList());
+            .IssueAsync(scopeId, scopeCode, cards.Select(c => c.StartDate).ToList());
         order.ActivateWarranty(cards, codes, DateTimeOffset.UtcNow, CurrentUser.Id);
         await _repository.UpdateAsync(order, autoSave: true);
         await AttachPicturesAsync(order, photos, roundNo: null);
         return await ToDtoAsync(order);
+    }
+
+    /// <summary>
+    /// What a Labo card is numbered on: its service line, sharing the count
+    /// with the line's Dịch vụ cards (R-1090) — or, for a slip with no line,
+    /// as a Phiếu yêu cầu is raised (F-91), the slip itself:
+    /// <c>BH-{yyyyMMdd-xxx}-{ddMMyyyy}-{xx}</c> counted per slip (R-1358).
+    /// </summary>
+    private async Task<(Guid ScopeId, string ScopeCode)> CardNumberScopeAsync(LaboOrder order)
+    {
+        if (order.TreatmentServiceId is { } lineId
+            && (await GetServiceLinesAsync([lineId])).TryGetValue(lineId, out var line))
+        {
+            return (lineId, line.LineCode);
+        }
+
+        return (order.Id, LaboSlipNumber.Shown(order.LabSlipNo ?? order.OrderCode));
     }
 
     /// <summary>

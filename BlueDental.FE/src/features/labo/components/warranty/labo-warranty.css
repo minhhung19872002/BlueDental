@@ -283,6 +283,8 @@
 .pd-labo-warranty-card-what {
   font-size: 13px;
   font-weight: 600;
+  /* A slip with no tooth puts its Phạm vi on a row of its own (R-1358). */
+  white-space: pre-line;
 }
 
 /* Track drawn from the text colour, so it reads on slate, purple and red alike. */

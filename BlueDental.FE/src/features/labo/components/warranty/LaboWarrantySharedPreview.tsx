@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { t } from "@/lib/i18n";
-import { cardEndDate, typedDurationText } from "./laboWarrantyRules";
+import { cardEndDate, cardHeading, typedDurationText, WHOLE_SLIP_TOOTH } from "./laboWarrantyRules";
 import { isWarrantyCardReady, type LaboWarrantyCardValues } from "./useLaboWarrantyForm";
 import { WarrantyCardFace, type WarrantyFace } from "./WarrantyCardFace";
 
@@ -23,14 +23,18 @@ interface Props {
   wording?: { code: string; pill: string };
 }
 
-/** Răng trong thẻ bảo hành (n), each picked tooth as a chip. */
+/**
+ * Răng trong thẻ bảo hành (n), each picked tooth as a chip — or, for the
+ * whole-slip card, Phạm vi thẻ bảo hành · "Bảo hành Labo" (BA mock R-1358).
+ */
 export function LaboWarrantyTeethInCard({ teeth }: { teeth: number[] }) {
+  const wholeSlip = teeth.length === 1 && teeth[0] === WHOLE_SLIP_TOOTH;
   return (
     <div className="pd-labo-warranty-preview-teeth">
-      <span>{t("Labo:Warranty:TeethInCard", teeth.length)}</span>
+      <span>{wholeSlip ? t("Labo:Warranty:Slip:CardScope") : t("Labo:Warranty:TeethInCard", teeth.length)}</span>
       <ul>
         {teeth.map((tooth) => (
-          <li key={tooth}>{t("Labo:Check:ToothLabel", tooth)}</li>
+          <li key={tooth}>{cardHeading(tooth)}</li>
         ))}
       </ul>
     </div>

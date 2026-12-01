@@ -29,6 +29,12 @@ internal sealed class PlanWarrantyHistory(PlanWarrantySnapshot snapshot)
                     passed.Select(t => t.ToothNumber));
             }
 
+            // R-1358: a slip with no tooth passes as a whole.
+            if (order.SlipPassedAt is { } slipPassed)
+            {
+                yield return Event(line, slipPassed, WarrantyEventSource.Labo, WarrantyEventKind.LaboPassed, order, []);
+            }
+
             foreach (var round in order.Rounds.Where(r => r.IsReturn))
             {
                 var failed = round.ToothResults
@@ -40,14 +46,11 @@ internal sealed class PlanWarrantyHistory(PlanWarrantySnapshot snapshot)
                     failed.Count > 0 ? failed : order.Teeth.Select(t => t.ToothNumber));
             }
 
-            var activations = order.Teeth
-                .Where(t => t.IsWarrantyActivated)
-                .GroupBy(t => t.WarrantyActivatedAt!.Value);
-            foreach (var activated in activations)
+            foreach (var activated in order.WarrantyCards.GroupBy(c => c.ActivatedAt))
             {
                 var e = Event(line, activated.Key, WarrantyEventSource.Labo, WarrantyEventKind.LaboActivated, order,
-                    activated.Select(t => t.ToothNumber));
-                e.CardCodes = activated.Select(t => t.WarrantyCardCode ?? string.Empty).Order(StringComparer.Ordinal).ToList();
+                    activated.Where(c => !c.IsWholeSlip).Select(c => c.ToothNumber));
+                e.CardCodes = activated.Select(c => c.Code).Order(StringComparer.Ordinal).ToList();
                 yield return e;
             }
         }
@@ -95,9 +98,9 @@ internal sealed class PlanWarrantyHistory(PlanWarrantySnapshot snapshot)
             .Select(c => c.Code);
         var labo = snapshot.OrdersOf(line)
             .Where(o => stage.WarrantyKind is null || o == order)
-            .SelectMany(o => o.Teeth)
-            .Where(t => t.IsWarrantyActivated && (stage.WarrantyKind is null || teeth.Contains(t.ToothNumber)))
-            .Select(t => t.WarrantyCardCode ?? string.Empty);
+            .SelectMany(o => o.WarrantyCards)
+            .Where(c => stage.WarrantyKind is null || c.IsWholeSlip || teeth.Contains(c.ToothNumber))
+            .Select(c => c.Code);
         return stage.WarrantyKind switch
         {
             WarrantyCardKind.Dental => dental.ToList(),

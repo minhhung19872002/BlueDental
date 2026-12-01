@@ -349,6 +349,10 @@
   padding: 12px 24px;
   background: var(--lw-panel);
 }
+/* The Răng cell holds the «Toàn bộ phiếu» chip whole (R-1358). */
+.pd-labo-workflow .pd-labo-summary-card--slip-scope {
+  grid-template-columns: 1.1fr 1.3fr 1.3fr minmax(max-content, 0.7fr) 1.2fr 1fr 0.9fr 1fr auto;
+}
 .pd-labo-workflow .pd-labo-summary-fact {
   gap: 3px;
   padding: 0 12px;
@@ -1077,6 +1081,18 @@
   background: var(--lw-primary-pale);
   color: var(--lw-primary);
   font-weight: 600;
+}
+/* «Toàn bộ phiếu» under Răng on tab 3 of a slip with no tooth (BA mock R-1358). */
+.pd-labo-slip-scope-chip {
+  display: inline-block;
+  padding: 1px 10px;
+  border: 1px solid var(--lw-primary-soft);
+  border-radius: var(--bd-radius-pill);
+  background: var(--lw-primary-pale);
+  color: var(--lw-primary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 /* Below 1100px the columns stack and the area between head and foot scrolls. */

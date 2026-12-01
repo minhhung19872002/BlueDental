@@ -16804,3 +16804,42 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - Còn `labo-request-slip-api:69` (R-1340) đỏ do dữ liệu: DB dùng chung còn nhóm cố định TOAN_SU/HOP_KIM/… ở chi nhánh 1. R-1357 không đụng seed danh mục.
   - tsc, eslint và build production đều sạch.
 - Mức retest: 2. Chỉ Labo (bước Nhận hàng & kiểm tra, lịch sử, bước workflow).
+
+## R-1358 — Labo: Bảo hành cho phiếu không chọn răng, một thẻ «Toàn bộ phiếu» (2026-12-01, mức 2: Labo + Bảo hành, chỉ develop)
+
+- Yêu cầu BA (2026-12-01, mock kèm theo; chủ dự án chốt 4 câu: theo mock / ok / cách làm do mình đề xuất / develop):
+  - Phiếu không răng đã QC đạt có **một** thẻ bảo hành cho cả phiếu.
+    - Badge bước Bảo hành: «Bảo hành toàn bộ phiếu».
+    - Ô Răng ở thẻ tóm tắt: chip «Toàn bộ phiếu».
+    - Một card "Bảo hành Labo", thanh đếm "0/1 phiếu", nút «Kích hoạt bảo hành (0/1 phiếu)».
+  - Thẻ trước khi kích hoạt: dòng 1 là nhà cung cấp, dòng 2 riêng là "Phạm vi: toàn bộ phiếu {mã}".
+  - Tab Bảo hành của phiếu điều trị và bảng Tổng quan: cột Răng ghi "Toàn bộ phiếu".
+  - «Tiếp tục bảo hành» theo thẻ của phiếu: phủ cả dòng dịch vụ (chọn răng nào của dòng cũng được).
+- Server:
+  - `LaboOrder` thêm thẻ cấp phiếu (`SlipWarranty*`, `WholeSlipCard = 0`).
+  - Kích hoạt / danh sách / tổng quan / lịch sử dùng chung đường thẻ răng, `toothNumber = null`, lịch sử `LaboActivated` có `teeth = []`.
+  - Migration `20261201073441_LaboOrderSlipWarrantyR1358`.
+  - Lỗi dùng lại:
+    - `Labo:0026`: phiếu chưa đạt.
+    - `Labo:0027`: phiếu không bảo hành được, hoặc đã kích hoạt rồi.
+    - `Labo:0028`: ngày bắt đầu trước ngày đạt.
+    - `Labo:0029`: số tháng ngoài 1..600.
+    - `Treatment:0060`: Tiếp tục bảo hành theo thẻ phiếu đã hết hạn, hoặc thẻ của dòng dịch vụ khác.
+  - **Bỏ chặn `Labo:0037` (BA 2026-12-01, "bỏ ràng buộc chọn Dịch vụ"):** Phiếu yêu cầu F-91 không gắn dòng dịch vụ nên trước đây không phiếu mới nào kích hoạt được. Nay phiếu không có dòng (có răng hay không) đánh số thẻ theo chính phiếu: `BH-{Mã số hiển thị}-{ddMMyyyy}-{xx}` (vd `BH-20261201-004-01122026-01`; mã gõ tay giữ nguyên), xx đếm riêng từng phiếu + ngày bắt đầu, dùng chung bảng `bd_warranty_card_sequences` với khoá = Id phiếu (không cần migration). Phiếu có dòng giữ `BH-{mã dòng}-…`. Thẻ của phiếu không dòng không hiện ở tab Bảo hành phiếu điều trị và không dùng cho Tiếp tục bảo hành (không có dòng / phiếu điều trị). Mã lỗi 0037 giữ lại, không dùng nữa.
+- Sửa giao diện theo phản hồi BA trong lúc làm:
+  - Tiêu đề "Thẻ bảo hành · Toàn bộ phiếu" bỏ dòng chữ ở giữa (mã phiếu · Đạt ngày).
+  - Chip «Toàn bộ phiếu» ở thẻ tóm tắt bị cắt chữ. Đã sửa: cột Răng rộng tối thiểu bằng chip (`pd-labo-summary-card--slip-scope`).
+  - "Phạm vi" xuống dòng riêng dưới nhà cung cấp (`cardWhat` nối bằng xuống dòng, `white-space: pre-line`).
+- Ảnh hưởng phụ: khoá ngày công đoạn F-88 nay áp dụng cả cho phiếu không răng đã đạt.
+- Test:
+  - BE: Domain `LaboNoToothWarrantyTests` 22/22 (thêm 4 ca mã số hiển thị: mã server, mã BN có gạch, mã gõ tay).
+  - E2E `labo-warranty-no-teeth.spec.ts` 4/4:
+    - API quy tắc: 0026 / 0027 / 0028 / 0029, kích hoạt hai lần, lọc 4/5/6, hết hạn.
+    - API phiếu không dòng dịch vụ: phiếu không răng mã số server → `BH-{yyyyMMdd-xxx}-{ngày}-01`; phiếu thứ hai cùng ngày lại từ `-01` (mã gõ tay giữ nguyên); phiếu có răng [11, 21] không dòng → `-01` và `-02` theo mã phiếu.
+    - API tổng quan + công đoạn: Chờ kích hoạt → Đã kích hoạt, thẻ hết hạn 0060, thẻ của dòng khác 0060, công đoạn [11, 21] + `/continue`.
+    - Giao diện kích hoạt theo mock: không có caption, chip không bị cắt, Phạm vi ở dòng 2, tải lại vẫn còn.
+    - Tab Bảo hành phiếu điều trị + TIẾP TỤC BẢO HÀNH chọn "Toàn bộ phiếu".
+    - Chạy trên build production `vite preview` :18457 → host riêng :5010 → PostgreSQL thật, đăng nhập thật, không chặn request.
+  - Hồi quy mức 2 (12 spec Labo / bảo hành: labo-warranty-no-teeth, labo-check-no-teeth, labo-workflow, labo-api, plan-warranty-api, plan-warranty-tab, warranty-stage-api, warranty-stage, labo-request-slip-api, labo-request-slip-ui, labo-slip-number-api, labo-detail): 79 passed, 2 skipped, 1 failed — `labo-request-slip-api:69` (R-1340, chi nhánh 1 còn dữ liệu 3 nhóm cố định trong DB dùng chung), đỏ y hệt trước thay đổi, không liên quan.
+  - tsc, eslint và build production đều sạch.
+- Mức retest: 2. Ảnh hưởng: Labo bước Bảo hành, tab Bảo hành phiếu điều trị, TIẾP TỤC BẢO HÀNH.

@@ -28,9 +28,11 @@ const captionOf = (tooth: LaboOrderToothDto, restoration: string) => ({
  * 1. Chọn răng kích hoạt: a card per Đạt tooth still without a warranty card,
  * "Tất cả" on the title — ticked when every tooth is, half when some are —
  * and Đủ thông tin r/s răng under them. Pressing a card opens its tooth's form.
+ * A slip with no tooth (R-1358): Phạm vi kích hoạt, its one "Bảo hành Labo"
+ * card captioned by the day it passed, no Tất cả, counted in phiếu.
  */
 export function LaboWarrantyToothPicker({ warranty, restoration, jump, active }: Props) {
-  const { pending: teeth, open } = warranty;
+  const { pending: teeth, open, wholeSlip, wording } = warranty;
   const disabled = warranty.busy || !open;
   const isPicked = (tooth: number) => open && warranty.selected.includes(tooth);
   const pickedCount = teeth.filter((tooth) => isPicked(tooth.toothNumber)).length;
@@ -48,8 +50,8 @@ export function LaboWarrantyToothPicker({ warranty, restoration, jump, active }:
     <div className="pd-labo-warranty-step">
       <h4 className="pd-labo-warranty-step-title">
         <span className="pd-labo-check-badge">1</span>
-        {t("Labo:Warranty:PickTitle")}
-        {teeth.length > 0 && (
+        {t(wording.pickTitle)}
+        {teeth.length > 0 && !wholeSlip && (
           <Checkbox
             className="pd-labo-warranty-pick-all"
             checked={allPicked}
@@ -66,7 +68,7 @@ export function LaboWarrantyToothPicker({ warranty, restoration, jump, active }:
           <LaboWarrantyPickRow
             key={tooth.toothNumber}
             toothNumber={tooth.toothNumber}
-            caption={captionOf(tooth, restoration)}
+            caption={captionOf(tooth, wholeSlip ? "" : restoration)}
             pick={{
               on: isPicked(tooth.toothNumber),
               card: warranty.sharing.cardOf(tooth.toothNumber),
@@ -79,7 +81,9 @@ export function LaboWarrantyToothPicker({ warranty, restoration, jump, active }:
         ))}
       </ul>
       {!open && <p className="pd-labo-warranty-note">{t("Labo:Warranty:NotYetOpen")}</p>}
-      {open && pickedCount > 0 && <LaboWarrantyReadyMeter ready={warranty.readyCount} total={pickedCount} />}
+      {open && pickedCount > 0 && (
+        <LaboWarrantyReadyMeter ready={warranty.readyCount} total={pickedCount} wording={wording.readyOf} />
+      )}
     </div>
   );
 }

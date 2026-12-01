@@ -13,7 +13,9 @@ interface Props {
 }
 
 /** `R11, R21`, as the mock prints a Labo order's teeth; a whole jaw by its name (R-1098). */
-const teethText = (teeth: number[]) => teethCaption(teeth, (tooth) => `R${tooth}`);
+const teethText = (teeth: number[] | null) =>
+  // A slip with no tooth: its card covers the whole slip (R-1358).
+  teeth === null ? t("Labo:Warranty:Slip:Scope") : teethCaption(teeth, (tooth) => `R${tooth}`);
 
 /** Line 1 the supplier, line 2 `{vật liệu} R11, R21 · Hạn dd/mm/yyyy` (G25; no "lượt", D5). */
 function OptionText({ option }: { option: LaboWarrantyOption }) {

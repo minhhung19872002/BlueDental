@@ -9,13 +9,14 @@ import {
   type TreatmentPlanSlipDto,
 } from "@/features/treatment-management/api/treatmentPlanApi";
 import { isRequestSlip, LABO_STATUS, useLaboOrder, type LaboOrderDto } from "@/features/labo/api/laboApi";
-import { laboStatusPill } from "@/features/labo/api/laboStatus";
+import { LABO_PILL_TONE, laboStatusPill } from "@/features/labo/api/laboStatus";
 import type { LaboOrderSource } from "../order-dialogs/laboOrderSource";
 import { LaboRequestSlipStep } from "../request-slip/LaboRequestSlipStep";
 import { requestSlipStart } from "../request-slip/requestSlipModel";
 import { LaboCheckStep } from "./LaboCheckStep";
 import { LaboOrderStep } from "./LaboOrderStep";
 import { LaboStepTabs } from "./LaboStepTabs";
+import { isWholeSlip } from "../warranty/laboWarrantyRules";
 import { LaboWarrantyStep } from "./LaboWarrantyStep";
 import {
   isStepDone,
@@ -134,6 +135,8 @@ function LaboWorkflowBody({ target, branchId, patient, onClose, onStepChange }: 
 
   const step = resolveStep(chosen, order);
   const pill = order ? laboStatusPill(order) : null;
+  // Tab 3 of a slip with no tooth: one card for the whole slip (BA mock R-1358).
+  const slipWarranty = step === "warranty" && order != null && isWholeSlip(order);
   // A doctor who has since left the list still names the saved order.
   const dentists = dentistRows.map((staff) => ({ value: staff.id, label: staff.fullName }));
   if (order?.dentistId && !dentists.some((option) => option.value === order.dentistId)) {
@@ -153,8 +156,9 @@ function LaboWorkflowBody({ target, branchId, patient, onClose, onStepChange }: 
           <div className="pd-labo-workflow-titlerow">
             <h2 className="bd-modal-title">{t(LABO_STEP_COPY[step].label)}</h2>
             {pill && <StatusBadge label={t(pill.label)} bg={pill.bg} color={pill.color} />}
+            {slipWarranty && <StatusBadge label={t("Labo:Warranty:Slip:Badge")} {...LABO_PILL_TONE.purple} />}
           </div>
-          <p className="pd-labo-step-hint">{t(LABO_STEP_COPY[step].hint)}</p>
+          <p className="pd-labo-step-hint">{t(slipWarranty ? "Labo:Warranty:Slip:Hint" : LABO_STEP_COPY[step].hint)}</p>
         </div>
         <LaboStepTabs
           active={step}

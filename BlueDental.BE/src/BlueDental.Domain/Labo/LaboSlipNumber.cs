@@ -22,6 +22,13 @@ public static partial class LaboSlipNumber
         $"{patientCode}-{createdOn.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{sequence:D3}";
 
     /// <summary>
+    /// The number as the screens show it, "{yyyyMMdd}-{xxx}" without the
+    /// patient code; a hand-typed number of another shape stays whole.
+    /// </summary>
+    public static string Shown(string number) =>
+        Tail().Match(number) is { Success: true } match ? $"{match.Groups[1].Value}-{match.Groups[2].Value}" : number;
+
+    /// <summary>
     /// The sequence the next slip of a patient takes: one past the highest
     /// already used on any of their slips, cancelled and deleted ones too, so
     /// a number is never handed out twice. Hand-typed numbers of another shape

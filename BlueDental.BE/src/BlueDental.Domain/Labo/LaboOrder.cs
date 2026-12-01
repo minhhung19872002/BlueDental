@@ -141,6 +141,56 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
     private readonly List<LaboOrderRound> _rounds = [];
     public IReadOnlyCollection<LaboOrderRound> Rounds => _rounds.AsReadOnly();
 
+    /// <summary>
+    /// The tooth number a whole-slip card answers to — on the activation, its
+    /// Ảnh thẻ and every reader of <see cref="WarrantyCards"/> (R-1358).
+    /// </summary>
+    public const int WholeSlipCard = 0;
+
+    // Bảo hành of a Phiếu Labo with no tooth (BA 2026-12-01, R-1358): one
+    // card for the whole slip, the same fields a tooth's card holds.
+    public string? SlipWarrantyCardCode { get; private set; }
+    public string? SlipManufacturerSerial { get; private set; }
+    public DateOnly? SlipWarrantyStartDate { get; private set; }
+    public int? SlipWarrantyMonths { get; private set; }
+    public DateOnly? SlipWarrantyEndDate { get; private set; }
+    public string? SlipWarrantyConditions { get; private set; }
+    public DateTimeOffset? SlipWarrantyActivatedAt { get; private set; }
+    public Guid? SlipWarrantyActivatedById { get; private set; }
+
+    public bool IsSlipWarrantyActivated => SlipWarrantyActivatedAt.HasValue;
+
+    /// <summary>
+    /// When a slip with no tooth was found Đạt — its latest Xác nhận đạt, the
+    /// earliest its card may start. Null on a slip with teeth (each tooth has
+    /// its own) and before it passed.
+    /// </summary>
+    public DateTimeOffset? SlipPassedAt =>
+        _teeth.Count == 0 && IsQualityPassed
+            ? _rounds.Where(r => r.Outcome == LaboRoundOutcome.Passed).Max(r => r.CheckedAt)
+            : null;
+
+    /// <summary>Every activated card of the order: each tooth's, or the whole slip's.</summary>
+    public IEnumerable<LaboWarrantyCardView> WarrantyCards
+    {
+        get
+        {
+            var teeth = _teeth
+                .Where(t => t.IsWarrantyActivated)
+                .OrderBy(t => t.ToothNumber)
+                .Select(t => new LaboWarrantyCardView(
+                    t.ToothNumber, t.WarrantyCardCode ?? string.Empty, t.ManufacturerSerial,
+                    t.WarrantyStartDate ?? default, t.WarrantyMonths ?? 0, t.WarrantyEndDate ?? default,
+                    t.WarrantyConditions, t.WarrantyActivatedAt!.Value));
+            return IsSlipWarrantyActivated
+                ? teeth.Append(new LaboWarrantyCardView(
+                    WholeSlipCard, SlipWarrantyCardCode ?? string.Empty, SlipManufacturerSerial,
+                    SlipWarrantyStartDate ?? default, SlipWarrantyMonths ?? 0, SlipWarrantyEndDate ?? default,
+                    SlipWarrantyConditions, SlipWarrantyActivatedAt!.Value))
+                : teeth;
+        }
+    }
+
     protected LaboOrder() { }
 
     /// <summary>Lưu nháp: a new order starts as a draft, however little is filled in.</summary>
@@ -186,17 +236,21 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
     public DateOnly? QualityPassedOn =>
         IsQualityPassed && _teeth.Any(t => t.PassedAt.HasValue)
             ? ClinicCalendar.DateOf(_teeth.Where(t => t.PassedAt.HasValue).Max(t => t.PassedAt!.Value))
-            : null;
+            : SlipPassedAt is { } slipPassedAt ? ClinicCalendar.DateOf(slipPassedAt) : null;
 
-    /// <summary>Kích hoạt bảo hành is still on offer: QC passed, and a passed tooth has no card yet.</summary>
+    /// <summary>
+    /// Kích hoạt bảo hành is still on offer: QC passed, and a passed tooth has
+    /// no card yet — or, on a slip with no tooth, the slip has none (R-1358).
+    /// </summary>
     public bool HasTeethAwaitingWarranty =>
         IsQualityPassed
-        && _teeth.Any(t => t.CheckResult == LaboToothCheckResult.Passed && !t.IsWarrantyActivated);
+        && (_teeth.Count == 0
+            ? !IsSlipWarrantyActivated
+            : _teeth.Any(t => t.CheckResult == LaboToothCheckResult.Passed && !t.IsWarrantyActivated));
 
-    /// <summary>Hết hạn bảo hành: in warranty, and every activated tooth's card has run out.</summary>
+    /// <summary>Hết hạn bảo hành: in warranty, and every activated card — the teeth's or the slip's — has run out.</summary>
     public bool IsWarrantyExpiredOn(DateOnly today) =>
-        Status == LaboStatus.Warranty
-        && _teeth.Where(t => t.IsWarrantyActivated).All(t => t.IsWarrantyExpiredOn(today));
+        Status == LaboStatus.Warranty && WarrantyCards.All(c => c.IsExpiredOn(today));
 
     /// <summary>
     /// <see cref="IsWarrantyExpiredOn"/> as a query, so the Hết hạn / Đang bảo
@@ -204,7 +258,13 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
     /// </summary>
     public static Expression<Func<LaboOrder, bool>> WarrantyExpiredOn(DateOnly today) =>
         o => o.Status == LaboStatus.Warranty
-             && o.Teeth.All(t => t.WarrantyActivatedAt == null || t.WarrantyEndDate < today);
+             && o.Teeth.All(t => t.WarrantyActivatedAt == null || t.WarrantyEndDate < today)
+             && (o.SlipWarrantyActivatedAt == null || o.SlipWarrantyEndDate < today);
+
+    /// <summary>The negation of <see cref="WarrantyExpiredOn"/> among Bảo hành orders: a card still runs today.</summary>
+    public static Expression<Func<LaboOrder, bool>> WarrantyValidOn(DateOnly today) =>
+        o => o.Teeth.Any(t => t.WarrantyActivatedAt != null && t.WarrantyEndDate >= today)
+             || (o.SlipWarrantyActivatedAt != null && o.SlipWarrantyEndDate >= today);
 
     /// <summary>Lưu nháp again: only a draft is still editable.</summary>
     public LaboOrder UpdateDraft(LaboOrderDetails details)
@@ -442,6 +502,8 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
             throw new BusinessException(BlueDentalDomainErrorCodes.Labo.ToothNotWarrantable);
         if (codes.Count != cards.Count)
             throw new ArgumentException("One code per card.", nameof(codes));
+        if (_teeth.Count == 0)
+            return ActivateSlipWarranty(cards[0], codes[0], activatedAt, activatedById, cards.Count);
 
         var teeth = cards.Select(card => (card, tooth: ToothOf(card.ToothNumber))).ToList();
         foreach (var (card, tooth) in teeth)
@@ -464,6 +526,33 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
             tooth.ActivateWarranty(code, trimmed, activatedAt, activatedById);
         }
 
+        Status = LaboStatus.Warranty;
+        return this;
+    }
+
+    /// <summary>
+    /// Bảo hành of a slip with no tooth (BA 2026-12-01, R-1358): one card,
+    /// named <see cref="WholeSlipCard"/>, covers the whole slip — once, from
+    /// the day it was found Đạt, for 1..<see cref="MaxWarrantyMonths"/> months.
+    /// </summary>
+    private LaboOrder ActivateSlipWarranty(
+        LaboWarrantyActivation card, string code, DateTimeOffset activatedAt, Guid? activatedById, int cardCount)
+    {
+        if (cardCount != 1 || card.ToothNumber != WholeSlipCard || IsSlipWarrantyActivated)
+            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.ToothNotWarrantable);
+        if (card.Months is < 1 or > MaxWarrantyMonths)
+            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.WarrantyMonthsInvalid);
+        if (SlipPassedAt is { } passedAt && card.StartDate < ClinicCalendar.DateOf(passedAt))
+            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.WarrantyStartBeforePass);
+
+        SlipWarrantyCardCode = code;
+        SlipManufacturerSerial = Blank(card.ManufacturerSerial);
+        SlipWarrantyStartDate = card.StartDate;
+        SlipWarrantyMonths = card.Months;
+        SlipWarrantyEndDate = card.StartDate.AddMonths(card.Months);
+        SlipWarrantyConditions = Blank(card.Conditions);
+        SlipWarrantyActivatedAt = activatedAt;
+        SlipWarrantyActivatedById = activatedById;
         Status = LaboStatus.Warranty;
         return this;
     }

@@ -13,8 +13,11 @@ export interface LaboWarrantyOption {
   supplierName: string | null;
   /** G25: the order's material, when it names one. */
   materialName: string | null;
-  /** Its teeth whose warranty is activated and still valid. */
-  teeth: number[];
+  /**
+   * Its teeth whose warranty is activated and still valid — null when the
+   * order is a slip with no tooth, whose one card covers the whole line (R-1358).
+   */
+  teeth: number[] | null;
   /** `YYYY-MM-DD`, the latest of those cards' end dates. */
   until: string;
 }
@@ -63,13 +66,15 @@ function addLabo(cover: LineCover, card: WarrantyCardRowDto) {
       orderCode: card.laboOrderCode ?? "",
       supplierName: card.supplierName ?? null,
       materialName: card.materialName ?? null,
-      teeth: tooth == null ? [] : [tooth],
+      teeth: tooth == null ? null : [tooth],
       until: card.endDate,
     });
     return;
   }
   held.until = later(held.until, card.endDate);
-  if (tooth != null && !held.teeth.includes(tooth)) held.teeth.push(tooth);
+  if (held.teeth === null) return;
+  if (tooth == null) held.teeth = null;
+  else if (!held.teeth.includes(tooth)) held.teeth.push(tooth);
 }
 
 /**
@@ -91,7 +96,7 @@ export function lineCovers(cards: readonly WarrantyCardRowDto[], today: string):
   }
   for (const cover of covers.values()) {
     cover.dental?.teeth?.sort((a, b) => a - b);
-    cover.labo.forEach((option) => option.teeth.sort((a, b) => a - b));
+    cover.labo.forEach((option) => option.teeth?.sort((a, b) => a - b));
   }
   return covers;
 }
@@ -121,13 +126,16 @@ export function pickedCover(
     return teeth === null || teeth === undefined ? [...lineTeeth] : lineTeeth.filter((code) => teeth.includes(code));
   }
   const order = cover.labo.find((option) => option.orderId === pick.laboOrderId);
-  return order ? lineTeeth.filter((code) => order.teeth.includes(code)) : [];
+  if (!order) return [];
+  const teeth = order.teeth;
+  return teeth === null ? [...lineTeeth] : lineTeeth.filter((code) => teeth.includes(code));
 }
 
 /** Every tooth of the line some valid card covers — what B8 offers. */
 export function anyCover(cover: LineCover, lineTeeth: readonly number[]): number[] {
   if (cover.dental && !cover.dental.teeth) return [...lineTeeth];
-  const held = new Set([...(cover.dental?.teeth ?? []), ...cover.labo.flatMap((option) => option.teeth)]);
+  if (cover.labo.some((option) => option.teeth === null)) return [...lineTeeth];
+  const held = new Set([...(cover.dental?.teeth ?? []), ...cover.labo.flatMap((option) => option.teeth ?? [])]);
   return lineTeeth.filter((code) => held.has(code));
 }
 

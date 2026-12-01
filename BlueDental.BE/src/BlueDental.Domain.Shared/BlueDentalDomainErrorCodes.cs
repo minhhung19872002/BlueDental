@@ -644,7 +644,7 @@ public static class BlueDentalDomainErrorCodes
         public const string DefectDescriptionRequired = "BlueDental:Labo:0035";
         /// <summary>Ảnh thẻ for a tooth not being activated, or two of one face (P3110 REQ-E1).</summary>
         public const string WarrantyCardPhotoInvalid = "BlueDental:Labo:0036";
-        /// <summary>Kích hoạt bảo hành on an order with no service line: its card number has none to count on (P3110 R-1090).</summary>
+        /// <summary>Retired (R-1358): a Labo order with no service line now numbers its cards on the slip. Kept so the code is never reused.</summary>
         public const string WarrantyNeedsServiceLine = "BlueDental:Labo:0037";
         /// <summary>Trả hàng while a Lỗi tooth with ordered Mặt răng has no Mặt bị lỗi picked (R-1151); data "tooth".</summary>
         public const string FaultSurfaceMissing = "BlueDental:Labo:0040";

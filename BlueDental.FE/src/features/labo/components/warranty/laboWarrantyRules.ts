@@ -2,6 +2,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import {
   LABO_STATUS,
   LABO_TOOTH_RESULT,
+  laboOrderNo,
   type LaboOrderDto,
   type LaboOrderToothDto,
 } from "@/features/labo/api/laboApi";
@@ -32,9 +33,111 @@ export function isWarrantyOpen(order: Pick<LaboOrderDto, "status">): boolean {
   return order.status === LABO_STATUS.Completed || order.status === LABO_STATUS.Warranty;
 }
 
-/** The teeth tab 3 is about: every Đạt tooth, activated or not. */
+/**
+ * The card of a slip with no tooth (R-1358) stands in tab 3 as "tooth 0" — no
+ * tooth is numbered 0 — so the server takes it, and its Ảnh thẻ, under 0.
+ * It meets SHARED_CARD's drafts never: Dùng chung needs two cards.
+ */
+export const WHOLE_SLIP_TOOTH = 0;
+
+/** A Phiếu Labo with no tooth: checked, and warranted, as a whole (R-1357, R-1358). */
+export function isWholeSlip(order: Pick<LaboOrderDto, "teeth">): boolean {
+  return order.teeth.length === 0;
+}
+
+/** "Răng 24", or "Bảo hành Labo" for the whole-slip card (BA mock R-1358). */
+export function cardHeading(toothNumber: number): string {
+  return toothNumber === WHOLE_SLIP_TOOTH ? t("Labo:Warranty:Slip:Card") : t("Labo:Check:ToothLabel", toothNumber);
+}
+
+/** The whole-slip card as a tab-3 tooth: Đạt, with no face, shade or return. */
+function slipCard(order: LaboOrderDto): LaboOrderToothDto[] {
+  if (!order.slipWarranty) return [];
+  return [
+    {
+      ...order.slipWarranty,
+      toothNumber: WHOLE_SLIP_TOOTH,
+      shadeBySurface: false,
+      surfaces: [],
+      checkResult: LABO_TOOTH_RESULT.Passed,
+      returnCount: 0,
+    },
+  ];
+}
+
+/** The teeth tab 3 is about: every Đạt tooth, activated or not — or a passed slip's one card. */
 export function warrantyTeeth(order: LaboOrderDto): LaboOrderToothDto[] {
+  if (isWholeSlip(order)) return slipCard(order);
   return order.teeth.filter((tooth) => tooth.checkResult === LABO_TOOTH_RESULT.Passed);
+}
+
+/**
+ * The wording tab 3 counts in: răng, or phiếu on a slip with no tooth
+ * (BA mock R-1358: "0/1 phiếu đã đủ thông tin", "Kích hoạt bảo hành (0/1 phiếu)").
+ */
+export interface LaboWarrantyWording {
+  pickTitle: string;
+  readyCount: string;
+  readyOf: string;
+  pendingCount: string;
+  cardsHint: string;
+  activated: string;
+  activateOf: string;
+  footerActivate: string;
+  footerAllReady: string;
+  footerMissing: string;
+  footerTrack: string;
+}
+
+export const LABO_WARRANTY_WORDING: Record<"teeth" | "slip", LaboWarrantyWording> = {
+  teeth: {
+    pickTitle: "Labo:Warranty:PickTitle",
+    readyCount: "Labo:Warranty:ReadyCount",
+    readyOf: "Labo:Warranty:ReadyOf",
+    pendingCount: "Labo:Warranty:PendingCount",
+    cardsHint: "Labo:Warranty:CardsHint",
+    activated: "Labo:Warranty:Activated",
+    activateOf: "Labo:Warranty:ActivateOf",
+    footerActivate: "Labo:Warranty:FooterActivate",
+    footerAllReady: "Labo:Warranty:FooterAllReady",
+    footerMissing: "Labo:Warranty:FooterMissing",
+    footerTrack: "Labo:Warranty:FooterTrack",
+  },
+  slip: {
+    pickTitle: "Labo:Warranty:Slip:PickTitle",
+    readyCount: "Labo:Warranty:Slip:ReadyCount",
+    readyOf: "Labo:Warranty:Slip:ReadyOf",
+    pendingCount: "Labo:Warranty:Slip:PendingCount",
+    cardsHint: "Labo:Warranty:Slip:CardsHint",
+    activated: "Labo:Warranty:Slip:Activated",
+    activateOf: "Labo:Warranty:Slip:ActivateOf",
+    footerActivate: "Labo:Warranty:Slip:FooterActivate",
+    footerAllReady: "Labo:Warranty:Slip:FooterAllReady",
+    footerMissing: "Labo:Warranty:Slip:FooterMissing",
+    footerTrack: "Labo:Warranty:Slip:FooterTrack",
+  },
+};
+
+export function warrantyWording(order: Pick<LaboOrderDto, "teeth">): LaboWarrantyWording {
+  return LABO_WARRANTY_WORDING[isWholeSlip(order) ? "slip" : "teeth"];
+}
+
+/**
+ * What an activated card names under its code: "Sứ Zirconia", or on a slip
+ * with no tooth "Phạm vi: toàn bộ phiếu 20261201-001" (BA mock R-1358).
+ */
+export function cardScope(order: LaboOrderDto): string {
+  return isWholeSlip(order) ? t("Labo:Warranty:Slip:What", laboOrderNo(order)) : restorationName(order);
+}
+
+/**
+ * The line under a card still being typed: "Sứ Zirconia · Việt Tiến Lab", or
+ * on a slip with no tooth the supplier with "Phạm vi: toàn bộ phiếu …" on a
+ * row of its own (BA mock R-1358; the card face keeps the line break).
+ */
+export function cardWhat(order: LaboOrderDto): string {
+  if (isWholeSlip(order)) return [order.supplierName, cardScope(order)].filter(Boolean).join("\n");
+  return [restorationName(order), order.supplierName].filter(Boolean).join(" · ");
 }
 
 /** The Ảnh thẻ bảo hành of one tooth, by face. */
@@ -135,7 +238,8 @@ export function elapsedShare(tooth: LaboOrderToothDto, today: Dayjs = dayjs()): 
 
 /**
  * The photo drafts' key of the shared card (Dùng chung 1 thông số): no tooth
- * is numbered 0, so it never meets a tooth's own drafts.
+ * is numbered 0, so it never meets a tooth's own drafts — nor the whole-slip
+ * card's (WHOLE_SLIP_TOOTH), which is never shared.
  */
 export const SHARED_CARD = 0;
 
