@@ -298,6 +298,7 @@
     "BlueDental:Labo:0062": "Chưa chọn nhà cung cấp.",
     "BlueDental:Labo:0063": "Dịch vụ còn vật liệu, hãy xoá hoặc chuyển các vật liệu trước khi xoá dịch vụ.",
     "BlueDental:Labo:0064": "Chưa nhập nội dung Yêu cầu.",
+    "BlueDental:Labo:0065": "Mã số tối đa {max} ký tự.",
     "BlueDental:Labo:0039": "R{tooth} không có mặt {surface}.",
     "BlueDental:Operations:0004": "Ảnh trong bài viết phải nhỏ hơn 5 MB.",
     "BlueDental:Promotions:0001": "Không tìm thấy voucher.",

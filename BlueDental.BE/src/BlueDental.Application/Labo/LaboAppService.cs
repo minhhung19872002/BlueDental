@@ -923,12 +923,25 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
     /// a new slip is created; an old blank Nháp takes the day of its save, so the
     /// number previewed on the dialog is the one saved); a
     /// saved slip keeps the number it has. One sent explicitly (the API, an
-    /// import) is kept as before, under the same uniqueness rule.
+    /// import) is kept as before, under the same uniqueness rule, and may not
+    /// pass <see cref="LaboSlipNumber.MaxLength"/> unless the slip already holds it (R-1358).
     /// </summary>
     private async Task AssignLabSlipNoAsync(SaveLaboOrderDto input, Guid patientId, LaboOrder? current)
     {
-        if (input.Layout != LaboOrderLayout.RequestSlip || !string.IsNullOrWhiteSpace(input.LabSlipNo))
+        if (input.Layout != LaboOrderLayout.RequestSlip)
         {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(input.LabSlipNo))
+        {
+            var sent = input.LabSlipNo.Trim();
+            if (sent.Length > LaboSlipNumber.MaxLength && sent != current?.LabSlipNo)
+            {
+                throw new BusinessException(BlueDentalDomainErrorCodes.Labo.LabSlipNoTooLong)
+                    .WithData("max", LaboSlipNumber.MaxLength);
+            }
+
             return;
         }
 
@@ -1203,7 +1216,8 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
     /// What a Labo card is numbered on: its service line, sharing the count
     /// with the line's Dịch vụ cards (R-1090) — or, for a slip with no line,
     /// as a Phiếu yêu cầu is raised (F-91), the slip itself:
-    /// <c>BH-{yyyyMMdd-xxx}-{ddMMyyyy}-{xx}</c> counted per slip (R-1358).
+    /// <c>BH-{Mã số}-{ddMMyyyy}-{xx}</c> counted per slip, the Mã số whole with
+    /// its patient code (R-1358, see <see cref="LaboSlipNumber.CardScope"/>).
     /// </summary>
     private async Task<(Guid ScopeId, string ScopeCode)> CardNumberScopeAsync(LaboOrder order)
     {
@@ -1213,7 +1227,7 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
             return (lineId, line.LineCode);
         }
 
-        return (order.Id, LaboSlipNumber.Shown(order.LabSlipNo ?? order.OrderCode));
+        return (order.Id, LaboSlipNumber.CardScope(order.LabSlipNo, order.OrderCode, order.Id));
     }
 
     /// <summary>

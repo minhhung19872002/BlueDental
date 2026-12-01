@@ -17,7 +17,7 @@ Source: BA `P2910_03.drawio` plus the owner's twelve answers (30/10, kept in
 | 5 | Kết luận box | Exactly `owner_ketluan.png`: "Lý do lỗi \*" kept as a heading without chips; Mô tả gửi Labo\*; Ngày trả hàng\* / Hẹn Labo giao lại\*; Chi phí phát sinh grey, disabled, "0 đ". No Răng trả lại, Bên chịu lỗi, checkboxes, or Bên chịu column |
 | 6 | Who moves the status | Saving Nhận hàng → Chờ kiểm tra; all teeth Đạt → "Xác nhận Labo đạt" → Hoàn thành; "Kiểm tra Labo" on Đã gửi Labo, Chờ kiểm tra and Trả hàng |
 | 7 | Partial pass | Passed teeth show on Bảo hành but activate only once the whole order is Hoàn thành. The next check re-checks the failed teeth only (Trả toàn bộ re-checks all) |
-| 8 | Warranty | No card sending. "Kích hoạt bảo hành (n răng)", per tooth. Order → Bảo hành on the first activation. Hết hạn computed at read time. Card code `BH-{service line code}-{ddMMyyyy of start}-{xx}`, xx from 01 per line and start day, shared with the line's Dịch vụ cards (R-1090; was `BH-{yyMM}-{last 4 of LABO}-{tooth}`). An order without a service line (every F-91 Phiếu yêu cầu) is numbered on the slip itself: `BH-{shown Mã số}-{ddMMyyyy}-{xx}`, xx per slip and start day (R-1358, BA 2026-12-01; `Labo:0037` retired) |
+| 8 | Warranty | No card sending. "Kích hoạt bảo hành (n răng)", per tooth. Order → Bảo hành on the first activation. Hết hạn computed at read time. Card code `BH-{service line code}-{ddMMyyyy of start}-{xx}`, xx from 01 per line and start day, shared with the line's Dịch vụ cards (R-1090; was `BH-{yyMM}-{last 4 of LABO}-{tooth}`). An order without a service line (every F-91 Phiếu yêu cầu) is numbered on the slip itself: `BH-{Mã số}-{ddMMyyyy}-{xx}` on the whole Mã số, patient code kept, xx per slip and start day (R-1358, BA 2026-12-01; `Labo:0037` retired). A Mã số sent to the API is held to 34 characters (`Labo:0065`) so the code fits its 50; one that does not fit falls back to the Mã phiếu, then the order Id |
 | 9 | Hoàn thành lock | The công đoạn that raised the order **and** the later công đoạn of the same service line lock (the raising one was exempt until the owner's review the same day — see §BA recheck); those worked before it stay tickable. They lock until the order is Hoàn thành / Bảo hành / Hết hạn. Đã hủy does not lock, Nháp does. "Kích hoạt bảo hành" sits on the line's latest công đoạn. The old green treatment "Bảo hành" button is untouched |
 | 10 | Plan column | Newest non-cancelled order: "Chờ Labo" (Nháp → Hoàn thành), "Bảo hành" (Bảo hành / Hết hạn); none, or cancelled only: "Không áp dụng" |
 | 11 | `/labo` Mẫu Labo | New status pill; the hand status select (`LaboStatusSelect`) removed; Chưa nhận / Giao trễ / Đã nhận recomputed |
@@ -686,7 +686,9 @@ interception.
 - Same rules as a tooth card: 0026 (not passed),
   0027 / 0028 / 0029; the card row and history carry no tooth.
 - A slip with no service line (with or without teeth) activates too: its
-  cards are numbered on the slip, `BH-{shown Mã số}-{ddMMyyyy}-{xx}`, xx per
+  cards are numbered on the slip, `BH-{Mã số}-{ddMMyyyy}-{xx}` (whole number,
+  patient code kept; a Mã số sent to the API is at most 34 characters,
+  `Labo:0065`; one too long falls back to the Mã phiếu, then the Id), xx per
   slip and start day (key = order Id in `bd_warranty_card_sequences`).
   `Labo:0037` is retired. Such cards are not on any plan's Bảo hành tab.
 - «Tiếp tục bảo hành» under the slip card covers every tooth of its line;

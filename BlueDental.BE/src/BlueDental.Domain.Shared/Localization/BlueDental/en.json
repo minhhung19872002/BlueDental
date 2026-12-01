@@ -348,6 +348,7 @@
     "BlueDental:Labo:0062": "Pick a supplier.",
     "BlueDental:Labo:0063": "This service still has materials; delete or move them before deleting the service.",
     "BlueDental:Labo:0064": "Write the Request.",
+    "BlueDental:Labo:0065": "The slip number can be at most {max} characters.",
     "BlueDental:Operations:0004": "An article image must be smaller than 5 MB.",
     "BlueDental:Promotions:0001": "Voucher not found.",
     "BlueDental:Promotions:0002": "That discount is not valid.",
