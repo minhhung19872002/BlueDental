@@ -16732,7 +16732,7 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Test: Domain Labo 88/88, EF mapping 9/9. E2E (build production `vite preview` :8091, BE host :5000 + PostgreSQL thật, 1 worker, đã `env -u E2E_PASSWORD`): `labo-request-slip-ui/api`, `labo-form-layout`, `labo-request-rich-text`, `labo-form-template-api`, `labo-slip-number-api` 54 passed, 2 skipped, 1 failed — "no branch lists the three fixed groups… (R-1340)" đỏ do dữ liệu local còn nhóm TOAN_SU tạo 2026-11-30 bởi build cũ (code không còn seed), không liên quan. Test mới: API "Gửi needs the Yêu cầu…", "a slip without teeth keeps…"; UI "Yêu cầu is what Tạo phiếu Labo waits on…". tsc + eslint sạch.
 - Mức retest: 2 (F-91/F-96 Labo Phiếu yêu cầu).
 
-## R-1356 — Bác sĩ chỉ định theo hồ sơ bệnh nhân, tự điền khi tạo lịch hẹn mới (2026-12-01, mức 3: Bệnh nhân + Lịch hẹn + Tiếp nhận + Ticket, F-99, CHỈ develop)
+## R-1356 — Bác sĩ chỉ định theo hồ sơ bệnh nhân, tự điền khi tạo lịch hẹn mới (2026-12-01, mức 3: Bệnh nhân + Lịch hẹn + Tiếp nhận + Ticket, F-99)
 - BA: thẻ hồ sơ, cột LỊCH HẸN GẦN NHẤT có thêm "Bác sĩ chỉ định" dưới ô Bác sĩ. Đây là **tự điền, không khoá**: chỉ áp dụng cho lịch hẹn MỚI, người dùng đổi được, lịch đã đặt giữ nguyên. Nếu bác sĩ chỉ định nghỉ ngày đó thì bấm Lưu báo lỗi; tên vẫn hiện, không bị mất.
 - Chủ dự án chốt:
   - Ô Bác sĩ đã có người (cột lịch, bộ lọc một bác sĩ, người dùng chọn) thì giữ nguyên; chỉ điền khi đang trống.

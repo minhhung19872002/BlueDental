@@ -1,6 +1,6 @@
 # F-99 — Bác sĩ chỉ định (patient designated dentist)
 
-Status: `VERIFIED` (2026-12-01, develop only) · R-1356
+Status: `VERIFIED` (2026-12-01) · R-1356
 
 ## Behaviour
 
