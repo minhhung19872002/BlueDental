@@ -2543,6 +2543,54 @@ test.describe("Bệnh án", () => {
   });
 
   /**
+   * Mẫu 2's two signers (2026-12-01, R-1363): "BS. PHẠM THỊ THANH HƯƠNG" fits
+   * the Họ và tên blank under Giám đốc phòng khám and under Bác sỹ khám bệnh —
+   * the blank does not grow for it, stays on the "Họ và tên" line, keeps 3px
+   * from the right margin, and the two lines never meet.
+   */
+  test("mẫu 2: the signers' Họ và tên blanks hold BS. PHẠM THỊ THANH HƯƠNG", async ({ page }) => {
+    const NAME = "BS. PHẠM THỊ THANH HƯƠNG";
+    const SIGNERS = ["outpatient-dental.text.59", "outpatient-dental.text.63"];
+    await openMedicalRecord(page);
+    await openFreshSheet(page, "Bệnh án ngoại trú Răng Hàm Mặt", Object.fromEntries(SIGNERS.map((id) => [id, NAME])));
+
+    const lines = await sheet(page)
+      .locator('table[data-record-section="signature"]')
+      .evaluate((table, ids) => {
+        const edge = table.getBoundingClientRect().right;
+        return ids.map((id) => {
+          const field = table.querySelector<HTMLElement>(`[data-medical-record-field="${id}"]`)!;
+          const label = field.closest("p")!.firstChild!;
+          const range = table.ownerDocument.createRange();
+          range.selectNodeContents(label);
+          const labelBox = range.getBoundingClientRect();
+          range.selectNodeContents(field);
+          const text = range.getBoundingClientRect();
+          const box = field.getBoundingClientRect();
+          return {
+            text: field.textContent,
+            drawn: box.width,
+            set: Number(field.dataset.fieldWidth) + 6,
+            room: box.right - box.left - 6 - text.width,
+            sameLine: Math.abs(box.top - labelBox.top) < 4,
+            left: labelBox.left,
+            right: box.right,
+            margin: edge - box.right,
+          };
+        });
+      }, SIGNERS);
+
+    for (const [at, line] of lines.entries()) {
+      expect(line.text, SIGNERS[at]).toBe(NAME);
+      expect(line.drawn, `${SIGNERS[at]}: the blank does not grow for the name`).toBeCloseTo(line.set, 0);
+      expect(line.room, `${SIGNERS[at]}: room left in the blank`).toBeGreaterThanOrEqual(3);
+      expect(line.sameLine, `${SIGNERS[at]}: on the Họ và tên line`).toBe(true);
+      expect(line.margin, `${SIGNERS[at]}: inside the right margin`).toBeGreaterThanOrEqual(3);
+    }
+    expect(lines[1].left - lines[0].right, "the two lines never meet").toBeGreaterThan(20);
+  });
+
+  /**
    * Mẫu 6 as the clinic's own copy (2026-10-29, R-1068): 15mm on every edge of
    * the sheet and of every printed page; the boxes that open a line on the left
    * margin; the blanks after "Tôi tên là", "Chức danh", "Chẩn đoán" running to the

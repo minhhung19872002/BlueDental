@@ -345,7 +345,7 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] p.ba16-sign-date{height:18.4px;line-height:18.4px!important}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] td:first-child>p.ba16-sign-title{margin-top:18.4px}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] p.ba16-sign-name{padding-top:70.9px;text-align:left}
-.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] td:last-child>p.ba16-sign-name{padding-left:21px}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="signature"] td:last-child>p.ba16-sign-name{margin-left:-50px}
 /* Page 3: TỔNG KẾT 14pt over Word's box; the writing 11pt, the headings
    11.25pt bold; the discharge code's eight boxes against the box's right
    side; the files table in Word's columns and 16.4pt rows, the box closing
