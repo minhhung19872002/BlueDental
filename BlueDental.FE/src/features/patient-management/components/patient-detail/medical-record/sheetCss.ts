@@ -407,9 +407,9 @@ ${SHEET_FONT_FACE_CSS}
    centred in the row (so no 1.2em least height on the cell's p). The ☐ lines
    stand as tall as Word's, whose tick glyph needs room above. Word's tab stops
    become grid columns: Giới tính, the TMJ ticks, Loại mắc cài; the blanks Word
-   draws to the right margin stretch to it. The pages break where the BA's copy
-   does — before Kích thước môi and before Thắng lưỡi; the template's old <hr>
-   breaks are gone. The gaps after the tables are Word's empty lines. */
+   draws to the right margin stretch to it. The template's old <hr> breaks are
+   gone. The gaps after the tables are Word's empty lines. On paper the pages
+   break as the print rules below the mẫu 3 block say (R-1359). */
 .nfc-tpl.nfc-tpl[data-form="3"]>:is(p,h1,h2,h3),.nfc-tpl.nfc-tpl[data-form="3"]>table:is(:first-of-type,:last-of-type){font-size:17.333px;font-size-adjust:none}
 .nfc-tpl.nfc-tpl[data-form="3"]>:is(p,h1,h2,h3){line-height:1.725!important;margin:0}
 .nfc-tpl.nfc-tpl[data-form="3"]>:is(h1,h2) span[style*="font-size"]{font-size:inherit!important}
@@ -431,7 +431,6 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:nth-of-type(3){margin-top:6px}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:nth-of-type(2){margin-top:-2px}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:nth-of-type(6){margin-top:4.17px}
-.nfc-tpl.nfc-tpl[data-form="3"]>table>tbody>tr:is(:has([data-medical-record-field="orthodontic.checkbox.34"]),:has([data-medical-record-field="orthodontic.text.53"])){break-before:page;page-break-before:always}
 .nfc-tpl[data-form="3"]>table:first-of-type>colgroup>col:first-child{width:384px!important}
 .nfc-tpl[data-form="3"]>table:first-of-type>colgroup>col:last-child{width:auto!important}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:first-of-type>tbody>tr{height:84px}
@@ -459,6 +458,17 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="3"] [data-medical-record-field="orthodontic.patient.date-of-birth"]{min-width:129px!important}
 .nfc-tpl.nfc-tpl[data-form="3"] :is([data-medical-record-field="orthodontic.text.3"],[data-medical-record-field="orthodontic.text.4"]){min-width:102px!important}
 .nfc-tpl.nfc-tpl[data-form="3"] .nfc-medical-record-text-field{min-height:1em}
+/* Mẫu 3 on paper (owner, 2026-12-01, R-1359): no table split across pages —
+   the forced breaks before Kích thước môi and Thắng lưỡi left half a table on
+   the next page, so they are gone, the lines are 1.5 instead of Word's 1.725
+   so each exam table fits whole on its page, and a table that would still not
+   fit moves whole. VIII. CHẨN ĐOÁN always starts a page. Pages: I–IV, V, VI–VII,
+   VIII–IX. The screen keeps Word's spacing. */
+@media print{
+  .nfc-tpl.nfc-tpl[data-form="3"]>:is(p,h1,h2,h3){line-height:1.5!important}
+  .nfc-tpl.nfc-tpl[data-form="3"]>table{break-inside:avoid-page;page-break-inside:avoid}
+  .nfc-tpl.nfc-tpl[data-form="3"]>h2:nth-of-type(8){break-before:page;page-break-before:always;margin-top:0}
+}
 /* Mẫu 5 as the BA's Word copy (Mau-05-Phieu-tu-van-va-xac-nhan-dong-y-dieu-
    tri.docx, R-1274; again 2026-11-23, R-1292: paragraphs 13pt, titles 15pt), as
    mẫu 3: Times New Roman at its own height, 13pt on Word's 1.5 lines, no space

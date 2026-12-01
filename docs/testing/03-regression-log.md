@@ -16843,3 +16843,10 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Hồi quy mức 2 (12 spec Labo / bảo hành: labo-warranty-no-teeth, labo-check-no-teeth, labo-workflow, labo-api, plan-warranty-api, plan-warranty-tab, warranty-stage-api, warranty-stage, labo-request-slip-api, labo-request-slip-ui, labo-slip-number-api, labo-detail): 79 passed, 2 skipped, 1 failed — `labo-request-slip-api:69` (R-1340, chi nhánh 1 còn dữ liệu 3 nhóm cố định trong DB dùng chung), đỏ y hệt trước thay đổi, không liên quan.
   - tsc, eslint và build production đều sạch.
 - Mức retest: 2. Ảnh hưởng: Labo bước Bảo hành, tab Bảo hành phiếu điều trị, TIẾP TỤC BẢO HÀNH.
+
+## R-1359 — Mẫu 3: VIII. CHẨN ĐOÁN luôn đầu trang; bảng không bị tách sang trang sau (2026-12-01, mức 1: Bệnh án — mẫu 3 bản in)
+- Yêu cầu (ảnh preview in): mục VIII luôn nằm đầu trang mới; các dòng "Kích thước môi / Cằm/nền mũi trán / Khác" và "Thắng lưỡi / Lưỡi / Khác" không bị nhảy sang trang mới — giảm line height, spacing mẫu 3.
+- Nguyên nhân: `sheetCss.ts` ép ngắt trang trước hàng Kích thước môi và Thắng lưỡi (theo Word của BA, R-1290) dù trang trước còn chỗ.
+- Sửa (chỉ `@media print`, màn hình giữ nguyên): bỏ hai ngắt trang ép; dòng chữ mẫu 3 1.5 thay 1.725; bảng mẫu 3 `break-inside: avoid-page` (không vừa thì sang trang nguyên bảng); `h2:nth-of-type(8)` (VIII) `break-before: page`, margin-top 0.
+- Kiểm (PDF thật qua `copySheetsForPrint` + `page.pdf`, mẫu 3 có chẩn đoán): vẫn 4 trang — trang 1 I–IV trọn bảng khám mặt (còn ~38pt), trang 2 Khớp thái dương hàm + V trọn bảng Hệ răng và Mô mềm, trang 3 VI + VII, trang 4 VIII + IX. Trước: bảng khám mặt tách 1/2, bảng Mô mềm tách 2/3, VIII bắt đầu cuối trang 3.
+- Mức retest: 1 (bản in mẫu 3).
