@@ -16722,3 +16722,12 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Chưa xử lý (UNRESOLVED, có sẵn từ trước): `AppointmentSlot` kiểm `DurationMinutes > 480` trước khi gán Start/End → luôn 0, luật tối đa 8 giờ không bao giờ chạy (mọi lịch hẹn).
 - Edge chưa mở: lịch đã huỷ sau khi khách đến, khôi phục về "đang chờ" qua dialog ở giờ đã qua vẫn bị chặn — server xét trạng thái trước khi đổi (Cancelled).
 - Mức retest: 2 (Lịch hẹn — sửa lịch hẹn).
+
+## R-1355 — Phiếu yêu cầu Labo: bỏ bắt buộc Răng / Dịch vụ-Vật liệu / Màu răng, Yêu cầu bắt buộc (2026-12-01, mức 2: Labo — Phiếu yêu cầu, CHỈ develop)
+- BA (ảnh Đặt hàng → Phiếu yêu cầu): "bỏ bắt buộc" Chỉ định (Răng), Dịch vụ / Vật liệu, Màu răng; "Nội dung yêu cầu mới bắt buộc". Chủ dự án chốt: bỏ luôn Răng, Dịch vụ cũng không bắt buộc, phiếu không răng lưu thông số **theo phiếu**, lên develop trước cho BA test.
+- BE: `LaboOrder.EnsureRequestSlipComplete` bỏ kiểm Răng / Loại phục hình / Màu răng, thêm Yêu cầu bắt buộc — `Labo:0064` `NotesRequired` (rỗng = chỉ thẻ HTML / `&nbsp;` / khoảng trắng, `LaboRichText.HasText`); Mẫu phiếu ẩn khối Yêu cầu thì không đòi. Phiếu đặt vật liệu / màu răng / đường hoàn tất lên chính đơn (`ShadeZones`, `FinishLineIds`, `Restorations` cấp đơn), vẫn chép xuống từng răng như trước; phiếu không răng: Số lượng 1.
+- Migration `20261201035609_LaboOrderRequestSpecR1355`: cột cấp đơn + backfill từ răng đầu của mỗi đơn Layout=2 (local: 622 phiếu — 493 có màu răng, 382 có đường hoàn tất, 496 có vật liệu).
+- FE: 3 phần trên mất `*`, hiện "Không bắt buộc"; Yêu cầu có `*` + "Chưa nhập"/"Đã nhập"; thanh trạng thái "Chưa nhập yêu cầu" thay các lỗi răng/phục hình/màu; Chi tiết phiếu + bản in đọc thông số cấp đơn; xem trước Mẫu phiếu theo cùng quy tắc. Bỏ khoá i18n `Labo:Slip:Err:Teeth/Restoration/Shade`.
+- Giới hạn đã biết (BA nhận, sửa sau): phiếu không răng chưa có Kiểm tra / Bảo hành theo răng.
+- Test: Domain Labo 88/88, EF mapping 9/9. E2E (build production `vite preview` :8091, BE host :5000 + PostgreSQL thật, 1 worker, đã `env -u E2E_PASSWORD`): `labo-request-slip-ui/api`, `labo-form-layout`, `labo-request-rich-text`, `labo-form-template-api`, `labo-slip-number-api` 54 passed, 2 skipped, 1 failed — "no branch lists the three fixed groups… (R-1340)" đỏ do dữ liệu local còn nhóm TOAN_SU tạo 2026-11-30 bởi build cũ (code không còn seed), không liên quan. Test mới: API "Gửi needs the Yêu cầu…", "a slip without teeth keeps…"; UI "Yêu cầu is what Tạo phiếu Labo waits on…". tsc + eslint sạch.
+- Mức retest: 2 (F-91/F-96 Labo Phiếu yêu cầu).

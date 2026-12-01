@@ -20,10 +20,8 @@ export function ServiceRadioList({ items, value, editable, onChange, title }: Pr
   return (
     <section className="rs-sec">
       <div className="rs-sech">
-        <span>
-          {heading} <span className="rs-req">*</span>
-        </span>
-        <SectionBadge tone={picked ? "ok" : "miss"}>{picked ?? t("Labo:Slip:NotPicked")}</SectionBadge>
+        <span>{heading}</span>
+        <SectionBadge tone={picked ? "ok" : "opt"}>{picked ?? t("Labo:Slip:Optional")}</SectionBadge>
       </div>
       {items.length === 0 ? (
         <p className="rs-empty">{t("Labo:Slip:NoServices")}</p>

@@ -12,11 +12,11 @@ const cell = (value: string | null | undefined) => value?.trim() || "—";
 
 /**
  * What the order makes: the Phiếu yêu cầu's Loại phục hình ("Sứ Lava, Zirconia
- * (trên implant)"), else the old form's Vật liệu. Every tooth carries the same
- * picks, so the first one speaks for the order.
+ * (trên implant)"), else the old form's Vật liệu. The picks are kept on the
+ * order (R-1355), so a slip with no tooth still names them.
  */
-export function laboWorkOf(order: Pick<LaboOrderDto, "teeth" | "materialName">): string | undefined {
-  const restorations = order.teeth[0]?.restorations ?? [];
+export function laboWorkOf(order: Pick<LaboOrderDto, "restorations" | "materialName">): string | undefined {
+  const restorations = order.restorations ?? [];
   if (restorations.length === 0) return order.materialName;
   return restorations
     .map((pick) => (pick.onImplant ? t("Labo:Slip:OnImplantName", pick.materialName ?? "") : (pick.materialName ?? "")))
@@ -32,5 +32,5 @@ export function laboShadeZonesText(zones: LaboShadeZonesDto | null | undefined):
 }
 
 /** The ticked Đường hoàn tất names. */
-export const laboFinishLinesText = (order: Pick<LaboOrderDto, "teeth">): string =>
-  (order.teeth[0]?.finishLineNames ?? []).join(", ");
+export const laboFinishLinesText = (order: Pick<LaboOrderDto, "finishLineNames">): string =>
+  (order.finishLineNames ?? []).join(", ");

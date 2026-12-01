@@ -6,7 +6,7 @@ import {
   type LaboShadeZonesDto,
 } from "@/features/labo/api/laboApi";
 import { LABO_BLOCK_KIND, type LaboBlockKind } from "@/features/labo/api/laboFormTemplateApi";
-import { asRichText, richTextForSave } from "@/utils/sanitizeHtml";
+import { asRichText, richTextForSave, stripHtml } from "@/utils/sanitizeHtml";
 import { extraBody, extraFromOrder, extraMissing, type ExtraFormValues } from "./extraFormModel";
 import { hidesBlock, hidesRestorations } from "./slipLayout";
 
@@ -78,9 +78,9 @@ function mapZones<T>(pick: (zone: ShadeZone) => T): Record<ShadeZone, T> {
 const EMPTY_SHADE: ShadeValues = mapZones(() => "");
 
 /**
- * The form's first values. A saved Phiếu yêu cầu reads its spec off the first
- * tooth — every tooth carries the same one; an old draft brings only what the
- * new form shares with it (doctor, teeth, dates, note) and is filled in again.
+ * The form's first values. A saved Phiếu yêu cầu reads its spec off the order
+ * (R-1355: a slip may name no tooth); an old draft brings only what the new
+ * form shares with it (doctor, teeth, dates, note) and is filled in again.
  */
 export function requestSlipSeed(
   order: LaboOrderDto | undefined,
@@ -106,7 +106,7 @@ export function requestSlipSeed(
     };
   }
   const first = order.teeth[0];
-  const zones = first?.shadeZones ?? {};
+  const zones = order.shadeZones ?? {};
   return {
     labSlipNo: order.labSlipNo ?? "",
     caseType: order.caseType ?? LABO_CASE_TYPE.New,
@@ -115,11 +115,11 @@ export function requestSlipSeed(
     sentDate: order.sentAt ? dayjs(order.sentAt) : dayjs(),
     dueDate: order.dueAt ? dayjs(order.dueAt) : null,
     teeth: order.teeth.map((tooth) => tooth.toothNumber).sort((a, b) => a - b),
-    // Every material of the first tooth, each once; a slip from before P1311 may mix Dịch vụ — the picker keeps them until one is chosen.
+    // Every material of the slip, each once; a slip from before P1311 may mix Dịch vụ — the picker keeps them until one is chosen.
     serviceId: undefined,
-    materialIds: [...new Set((first?.restorations ?? []).map((one) => one.materialId))],
+    materialIds: [...new Set((order.restorations ?? []).map((one) => one.materialId))],
     shade: mapZones((zone) => zones[zone] ?? ""),
-    finishLineIds: first?.finishLineIds ?? [],
+    finishLineIds: order.finishLineIds ?? [],
     rhythmId: order.rhythmId ?? first?.rhythmId ?? undefined,
     biteId: order.biteId ?? first?.biteId ?? undefined,
     notes: asRichText(order.notes),
@@ -157,16 +157,22 @@ export const hasShade = (shade: ShadeValues): boolean =>
 const hidden = (values: Pick<RequestSlipValues, "extra">, kind: LaboBlockKind): boolean =>
   hidesBlock(values.extra?.blocks, kind);
 
-/** The i18n keys of what «Tạo phiếu Labo» still waits for, in the mock's order. */
+/** True when Yêu cầu holds a character a reader would see — an emptied editor still writes markup. */
+export const hasRequestText = (notes: string): boolean =>
+  stripHtml(notes).replace(/&nbsp;/g, " ").trim() !== "";
+
+/**
+ * The i18n keys of what «Tạo phiếu Labo» still waits for, in the mock's order.
+ * Răng, Dịch vụ / Vật liệu and Màu răng may stay empty since R-1355 (BA);
+ * Yêu cầu is asked for instead, unless the Mẫu phiếu hides it.
+ */
 export function requestSlipErrors(values: RequestSlipValues): string[] {
   const errors: string[] = [];
   if (!values.supplierId) errors.push("Labo:Slip:Err:Supplier");
   if (!values.dentistId) errors.push("Labo:Slip:Err:Dentist");
   if (isDueBad(values)) errors.push("Labo:Slip:Err:Due");
-  if (values.teeth.length === 0) errors.push("Labo:Slip:Err:Teeth");
-  if (!hidesRestorations(values.extra?.blocks) && values.materialIds.length === 0)
-    errors.push("Labo:Slip:Err:Restoration");
-  if (!hidden(values, LABO_BLOCK_KIND.Shade) && !hasShade(values.shade)) errors.push("Labo:Slip:Err:Shade");
+  if (!hidden(values, LABO_BLOCK_KIND.Notes) && !hasRequestText(values.notes))
+    errors.push("Labo:Slip:Err:Request");
   if (extraMissing(values.extra)) errors.push("Labo:Slip:Err:Extra");
   return errors;
 }

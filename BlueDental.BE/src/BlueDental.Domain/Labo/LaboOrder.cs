@@ -120,6 +120,21 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
     /// </summary>
     public LaboExtraForm? ExtraForm { get; private set; }
 
+    /// <summary>
+    /// Màu răng of the Phiếu yêu cầu, held by the order itself since R-1355:
+    /// Răng is optional, so a slip with no tooth still keeps what was entered.
+    /// Every tooth gets a copy too, for the check and the warranty.
+    /// </summary>
+    public LaboShadeZones? ShadeZones { get; private set; }
+
+    /// <summary>Đường hoàn tất of the Phiếu yêu cầu, on the order (R-1355); see <see cref="ShadeZones"/>.</summary>
+    public List<Guid> FinishLineIds { get; private set; } = [];
+
+    private readonly List<LaboToothRestoration> _restorations = [];
+
+    /// <summary>Vật liệu of the Phiếu yêu cầu, on the order (R-1355), in the order they were ticked.</summary>
+    public IReadOnlyList<LaboToothRestoration> Restorations => _restorations.AsReadOnly();
+
     private readonly List<LaboOrderTooth> _teeth = [];
     public IReadOnlyCollection<LaboOrderTooth> Teeth => _teeth.AsReadOnly();
 
@@ -237,8 +252,9 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
 
     /// <summary>
     /// Tạo phiếu Labo on the Phiếu yêu cầu (F-91), in the form's own order:
-    /// Mã số, Nhà cung cấp (P1311), Bác sĩ chỉ định, both days, Răng, Loại
-    /// phục hình, then Màu răng (any of the six zones). No plan line or Mặt răng.
+    /// Mã số, Nhà cung cấp (P1311), Bác sĩ chỉ định, both days, then Yêu cầu.
+    /// Răng, Dịch vụ / Vật liệu and Màu răng are optional since R-1355 (BA);
+    /// Yêu cầu is asked for instead, unless the order's Mẫu phiếu hides it (F-94).
     /// </summary>
     private void EnsureRequestSlipComplete()
     {
@@ -246,23 +262,10 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
             throw new BusinessException(BlueDentalDomainErrorCodes.Labo.LabSlipNoRequired);
         if (!SupplierId.HasValue)
             throw new BusinessException(BlueDentalDomainErrorCodes.Labo.SupplierRequired);
-        if (!DentistId.HasValue || !SentAt.HasValue || !DueAt.HasValue || _teeth.Count == 0)
+        if (!DentistId.HasValue || !SentAt.HasValue || !DueAt.HasValue)
             throw new BusinessException(BlueDentalDomainErrorCodes.Labo.OrderIncomplete);
-
-        // F-94: a part the order's Mẫu phiếu hides is not asked for.
-        var noRestoration = ExtraForm?.HidesRestorations() == true
-            ? null
-            : _teeth.FirstOrDefault(t => t.Restorations.Count == 0);
-        if (noRestoration is not null)
-            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.RestorationMissing)
-                .WithData("tooth", noRestoration.ToothNumber);
-
-        var noShade = ExtraForm?.Hides(LaboFormBlockKind.Shade) == true
-            ? null
-            : _teeth.FirstOrDefault(t => !t.HasShadeZones);
-        if (noShade is not null)
-            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.ToothSpecIncomplete)
-                .WithData("tooth", noShade.ToothNumber);
+        if (ExtraForm?.Hides(LaboFormBlockKind.Notes) != true && !LaboRichText.HasText(Notes))
+            throw new BusinessException(BlueDentalDomainErrorCodes.Labo.NotesRequired);
 
         // F-93: Thông tin bổ sung comes last, as it sits under the fixed form.
         if (ExtraForm?.FirstMissing() is { } missing)
@@ -469,11 +472,12 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
 
     /// <summary>
     /// The Phiếu yêu cầu (F-91): the supplier as Apply set it (P1311); Khớp cắn and Kiểu nhịp once for the
-    /// order (R-1216), copied onto every tooth with the rest of the one
-    /// spec. The order-level Màu, Đường hoàn tất and
-    /// Vật liệu mirror it (the first finish line, the first restoration) for
-    /// the readers that predate the form. A Nháp that was written on the
-    /// classic form and is saved again here becomes a Phiếu yêu cầu.
+    /// order (R-1216). Màu răng, Đường hoàn tất and Vật liệu are kept on the
+    /// order (R-1355, so a slip with no tooth keeps them) and copied onto
+    /// every tooth for the check and the warranty. The classic Màu, Đường hoàn
+    /// tất and Vật liệu columns mirror them (the first finish line, the first
+    /// restoration) for the readers that predate the form. A Nháp that was
+    /// written on the classic form and is saved again here becomes a Phiếu yêu cầu.
     /// </summary>
     private void SetRequestSlip(LaboOrderDetails details)
     {
@@ -485,10 +489,16 @@ public class LaboOrder : FullAuditedAggregateRoot<Guid>
         foreach (var tooth in _teeth)
             tooth.SetRequestSpec(details.ShadeZones, details.FinishLineIds, details.Restorations, details.RhythmId, details.BiteId);
 
-        var zones = details.ShadeZones is { IsEmpty: false } ? details.ShadeZones : null;
-        ToothShade = zones?.Summary;
-        FinishLineId = details.FinishLineIds.Count == 0 ? null : details.FinishLineIds[0];
-        MaterialId = details.Restorations.Count == 0 ? null : details.Restorations[0].MaterialId;
+        ShadeZones = details.ShadeZones is { IsEmpty: false } zones ? zones.Copy() : null;
+        FinishLineIds = details.FinishLineIds.Distinct().ToList();
+        _restorations.Clear();
+        _restorations.AddRange(details.Restorations
+            .DistinctBy(r => (r.MaterialId, r.OnImplant))
+            .Select(r => new LaboToothRestoration(r.MaterialId, r.OnImplant)));
+
+        ToothShade = ShadeZones?.Summary;
+        FinishLineId = FinishLineIds.Count == 0 ? null : FinishLineIds[0];
+        MaterialId = _restorations.Count == 0 ? null : _restorations[0].MaterialId;
     }
 
     /// <summary>

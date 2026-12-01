@@ -59,7 +59,7 @@ function printParts(order: LaboOrderDto) {
     shade: (title: string) => (
       <>
         <h3>{title}</h3>
-        <PrintShadeTable zones={order.teeth[0]?.shadeZones} />
+        <PrintShadeTable zones={order.shadeZones} />
       </>
     ),
     teeth: (title: string) => (

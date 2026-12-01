@@ -146,6 +146,8 @@ export async function fillRequired(
   no: string,
   material: { name: string; groupName: string },
   supplier: { name: string },
+  /** Yêu cầu, the one part of the spec a slip must hold since R-1355; "" leaves it to the caller. */
+  notes = "Làm sát nướu",
 ) {
   await pickSupplier(page, dialog, supplier.name);
   await dialog.getByLabel("Màu thân gần").fill("a2");
@@ -156,6 +158,7 @@ export async function fillRequired(
   await typeDate(dialog.getByLabel("Ngày nhận dự kiến"), stamp(5));
   await pickTeeth(page, dialog, [16, 17]);
   await pickRestoration(page, dialog, material);
+  if (notes) await dialog.getByLabel("Yêu cầu", { exact: true }).fill(notes);
 }
 
 /** The slip's Mã số: read-only text, never an input (R-1288). */

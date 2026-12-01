@@ -46,11 +46,9 @@ export function MaterialMultiPicker({ options, serviceId, value, editable, onCha
   return (
     <section className="rs-sec">
       <div className="rs-sech">
-        <span>
-          {t("Labo:Slip:Material")} <span className="rs-req">*</span>
-        </span>
-        <SectionBadge tone={value.length ? "ok" : "miss"}>
-          {value.length ? t("Labo:Slip:PickedCount", String(value.length)) : t("Labo:Slip:NotPicked")}
+        <span>{t("Labo:Slip:Material")}</span>
+        <SectionBadge tone={value.length ? "ok" : "opt"}>
+          {value.length ? t("Labo:Slip:PickedCount", String(value.length)) : t("Labo:Slip:Optional")}
         </SectionBadge>
       </div>
       <div className="rs-mtools">

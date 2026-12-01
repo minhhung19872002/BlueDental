@@ -701,6 +701,8 @@ public static class BlueDentalDomainErrorCodes
         public const string SupplierRequired = "BlueDental:Labo:0062";
         /// <summary>A Dịch vụ Labo deleted while Vật liệu are still filed under it.</summary>
         public const string ServiceHasMaterials = "BlueDental:Labo:0063";
+        /// <summary>Tạo phiếu Labo on the Phiếu yêu cầu with no text in Yêu cầu, while its Mẫu phiếu shows it (R-1355).</summary>
+        public const string NotesRequired = "BlueDental:Labo:0064";
     }
 
     public static class Promotions

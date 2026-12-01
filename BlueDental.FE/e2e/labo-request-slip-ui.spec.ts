@@ -29,7 +29,9 @@ import {
   restorationRows,
   sentOrder,
   slipDialog,
+  stamp,
   startSlip,
+  typeDate,
 } from "./fixtures/laboSlipUi";
 
 /**
@@ -190,6 +192,62 @@ test.describe("Labo Phiếu yêu cầu UI (F-91)", () => {
       await detail.getByRole("button", { name: "In Phiếu Labo" }).click();
       const pdf = await page.pdf({ width: "105mm", height: "148mm", preferCSSPageSize: true });
       expect(pdfShape(pdf)).toEqual({ pages: 1, size: [595, 842] });
+    });
+  });
+
+  test("Yêu cầu is what Tạo phiếu Labo waits on; Răng, Dịch vụ / Vật liệu and Màu răng may stay empty (R-1355)", async ({
+    page,
+  }) => {
+    const c = await slipCatalog(page);
+    const patientId = await newPatient(page, "r1351");
+    const no = await nextSlipNo(page, patientId);
+    const dialog = await startSlip(page, patientId);
+    const send = dialog.getByRole("button", { name: "Tạo phiếu Labo" });
+    const request = dialog.locator(".rs-sec").filter({ has: page.getByLabel("Yêu cầu", { exact: true }) });
+
+    await test.step("the three parts read Không bắt buộc, Yêu cầu keeps its star", async () => {
+      for (const part of [dialog.locator(".rs-teeth").locator(".."), dialog.locator(".rs-shade").locator("..")]) {
+        await expect(part.locator(".rs-sech")).toContainText("Không bắt buộc");
+        await expect(part.locator(".rs-sech .rs-req")).toHaveCount(0);
+      }
+      await expect(request.locator(".rs-sech .rs-req")).toHaveText("*");
+      await expect(request.locator(".rs-sech")).toContainText("Chưa nhập");
+    });
+
+    await test.step("Nhà cung cấp, bác sĩ and Ngày nhận filled, an empty Yêu cầu still blocks the slip", async () => {
+      await pickSupplier(page, dialog, c.supplier.name);
+      await expectSlipNo(dialog, shownSlipNo(no));
+      await dialog.getByLabel("Bác sĩ chỉ định").click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().click();
+      await typeDate(dialog.getByLabel("Ngày nhận dự kiến"), stamp(5));
+      await expect(dialog.getByRole("status")).toContainText("Chưa nhập yêu cầu");
+      await expect(send).toBeDisabled();
+      // Spaces are no Yêu cầu either.
+      await dialog.getByLabel("Yêu cầu", { exact: true }).fill("   ");
+      await expect(send).toBeDisabled();
+    });
+
+    await test.step("no teeth, Dịch vụ / Vật liệu or Màu răng: Yêu cầu alone sends it", async () => {
+      await expect(restorationRows(dialog).box.getByRole("radio", { checked: true })).toHaveCount(0);
+      await dialog.getByLabel("Yêu cầu", { exact: true }).fill("Làm mão theo mẫu hàm");
+      await expect(request.locator(".rs-sech")).toContainText("Đã nhập");
+      await expect(dialog.getByRole("status")).toHaveText("Phiếu đã đủ thông tin.");
+      await send.click();
+      await expect(slipDialog(page)).toBeHidden();
+    });
+
+    await test.step("stored with no teeth, quantity 1, read back with its own GET", async () => {
+      const order = await readBack(page, (await sentOrder(page, patientId, no)).id);
+      expect(order.status).toBe(LaboStatus.Sent);
+      expect(order.teeth).toEqual([]);
+      expect(order.quantity).toBe(1);
+      expect(order.restorations).toEqual([]);
+      expect((order.notes ?? "").replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ")).toBe("Làm mão theo mẫu hàm");
+    });
+
+    await test.step("after a reload, the patient's Labo list still holds it", async () => {
+      await page.reload();
+      await expect(patientRow(page, shownSlipNo(no)).locator(".pd-labo-code")).toHaveText(shownSlipNo(no));
     });
   });
 

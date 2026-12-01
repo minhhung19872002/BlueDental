@@ -40,6 +40,11 @@ export interface SlipOrderView extends Omit<LaboOrderView, "teeth"> {
   rhythmName: string | null;
   biteName: string | null;
   teeth: SlipToothView[];
+  /** The slip's spec kept on the order itself (R-1355), so a slip without teeth still holds it. */
+  shadeZones: Partial<Record<Zone, string | null>> | null;
+  finishLineIds: string[];
+  finishLineNames: string[];
+  restorations: (Restoration & { materialName: string | null; groupName: string | null })[];
 }
 
 export interface SlipBody {
@@ -243,7 +248,7 @@ export async function readBack(page: Page, id: string): Promise<SlipOrderView> {
   return res.body as SlipOrderView;
 }
 
-/** A full Phiếu yêu cầu: Mã số, supplier, doctor, two teeth, a restoration, a shade and a finish line. */
+/** A full Phiếu yêu cầu: Mã số, supplier, doctor, two teeth, a restoration, a shade, a finish line and the Yêu cầu (required since R-1355). */
 export function fullSlip(c: SlipCatalog, patientId: string, labSlipNo: string, extra: Partial<SlipBody> = {}): SlipBody {
   return {
     patientId,
@@ -254,6 +259,7 @@ export function fullSlip(c: SlipCatalog, patientId: string, labSlipNo: string, e
     zones: { bodyMesial: "a2" },
     finishLineIds: [c.finishLines[0].id],
     restorations: [{ materialId: c.ceramic.id, onImplant: false }],
+    notes: "<p>Làm sát nướu e2e</p>",
     submit: true,
     ...extra,
   };

@@ -45,7 +45,7 @@ export function LaboRequestSlipFacts({ order, patient, pill }: Props) {
         title={t("Patient:Labo:Params")}
         rows={[
           [t("Patient:Labo:ProsthesisType"), laboWorkOf(order) ?? ""],
-          [t("Labo:Slip:Shade"), laboShadeZonesText(tooth?.shadeZones)],
+          [t("Labo:Slip:Shade"), laboShadeZonesText(order.shadeZones)],
           [t("Labo:Slip:FinishLine"), laboFinishLinesText(order)],
           [t("Patient:DentalChart:RhythmType"), order.rhythmName ?? tooth?.rhythmName ?? ""],
           [t("Patient:DentalChart:Occlusion"), order.biteName ?? tooth?.biteName ?? ""],

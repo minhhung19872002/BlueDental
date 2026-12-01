@@ -58,6 +58,17 @@ public class LaboOrderDto : FullAuditedEntityDto<Guid>
     /// <summary>Thông tin bổ sung (F-93): the Mẫu phiếu copied onto the order, with its answers; null when none.</summary>
     public LaboExtraFormDto? ExtraForm { get; set; }
 
+    /// <summary>
+    /// The Phiếu yêu cầu's Màu răng, Đường hoàn tất and Vật liệu, held by the
+    /// order (R-1355) — a slip may have no tooth. Empty on a classic order.
+    /// </summary>
+    public LaboShadeZonesDto? ShadeZones { get; set; }
+    public List<Guid> FinishLineIds { get; set; } = [];
+
+    /// <summary>Names of <see cref="FinishLineIds"/>, same order; a removed row is left out.</summary>
+    public List<string> FinishLineNames { get; set; } = [];
+    public List<LaboOrderToothRestorationDto> Restorations { get; set; } = [];
+
     public string? SupplierName { get; set; }
 
     /// <summary>The supplier's badge colour, "#RRGGBB"; null reads grey (R-1072).</summary>

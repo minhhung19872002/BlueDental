@@ -33,11 +33,11 @@ export function RequestToothChart({ branchId, code, teeth, editable, priors, onC
   return (
     <section className="rs-sec">
       <div className="rs-sech">
-        {title ?? t("Labo:Slip:Teeth")} <span className="rs-req">*</span>
-        <SectionBadge tone={teeth.length ? "ok" : "miss"}>
+        {title ?? t("Labo:Slip:Teeth")}
+        <SectionBadge tone={teeth.length ? "ok" : "opt"}>
           {teeth.length
             ? t("Labo:Slip:TeethCount", String(teeth.length))
-            : t("Labo:Slip:NotPicked")}
+            : t("Labo:Slip:Optional")}
         </SectionBadge>
       </div>
       <div className="rs-secb rs-teeth">

@@ -45,9 +45,9 @@ export function ShadeZoneMap({ shade, editable, onChange, title }: Props) {
   return (
     <section className="rs-sec">
       <div className="rs-sech">
-        {title ?? t("Labo:Slip:Shade")} <span className="rs-req">*</span>
-        <SectionBadge tone={filled ? "ok" : "miss"}>
-          {t(filled ? "Labo:Slip:ShadeFull" : "Labo:Slip:ShadeMissing")}
+        {title ?? t("Labo:Slip:Shade")}
+        <SectionBadge tone={filled ? "ok" : "opt"}>
+          {t(filled ? "Labo:Slip:ShadeFull" : "Labo:Slip:Optional")}
         </SectionBadge>
       </div>
       <div className="rs-shade">

@@ -920,6 +920,18 @@ public static class BlueDentalDbContextModelCreatingExtensions
                 // F-94: the layout copied with it.
                 f.OwnsMany(x => x.Blocks, b => b.Ignore(x => x.IsCustom).Ignore(x => x.IsLocked));
             });
+            // R-1355: the Phiếu yêu cầu's Màu răng, Đường hoàn tất and Vật liệu on the order,
+            // so a slip with no tooth keeps them; stored as the tooth rows store theirs.
+            entity.OwnsOne(x => x.ShadeZones, z =>
+            {
+                z.ToJson();
+                z.Ignore(x => x.Zones);
+                z.Ignore(x => x.IsEmpty);
+                z.Ignore(x => x.Summary);
+            });
+            entity.Property(x => x.FinishLineIds);
+            entity.OwnsMany(x => x.Restorations, r => r.ToJson());
+            entity.Navigation(x => x.Restorations).UsePropertyAccessMode(PropertyAccessMode.Field);
 
             // P2910_03: each tooth carries its check result and warranty card,
             // each Nhận hàng · lần N its own row.
