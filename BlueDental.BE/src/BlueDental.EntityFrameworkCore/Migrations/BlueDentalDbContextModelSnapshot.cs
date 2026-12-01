@@ -4577,6 +4577,10 @@ namespace BlueDental.Migrations
                     b.Property<Guid?>("FinishLineId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<List<Guid>>("FinishLineIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -12568,7 +12572,69 @@ namespace BlueDental.Migrations
                             b1.Navigation("Entries");
                         });
 
+                    b.OwnsMany("BlueDental.Labo.LaboToothRestoration", "Restorations", b1 =>
+                        {
+                            b1.Property<Guid>("LaboOrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("MaterialId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<bool>("OnImplant")
+                                .HasColumnType("boolean");
+
+                            b1.HasKey("LaboOrderId", "__synthesizedOrdinal");
+
+                            b1.ToTable("bd_labo_orders");
+
+                            b1.ToJson("Restorations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("LaboOrderId");
+                        });
+
+                    b.OwnsOne("BlueDental.Labo.LaboShadeZones", "ShadeZones", b1 =>
+                        {
+                            b1.Property<Guid>("LaboOrderId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("BodyDistal")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("BodyMesial")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("CervicalDistal")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("CervicalMesial")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("IncisalDistal")
+                                .HasColumnType("text");
+
+                            b1.Property<string>("IncisalMesial")
+                                .HasColumnType("text");
+
+                            b1.HasKey("LaboOrderId");
+
+                            b1.ToTable("bd_labo_orders");
+
+                            b1.ToJson("ShadeZones");
+
+                            b1.WithOwner()
+                                .HasForeignKey("LaboOrderId");
+                        });
+
                     b.Navigation("ExtraForm");
+
+                    b.Navigation("Restorations");
+
+                    b.Navigation("ShadeZones");
                 });
 
             modelBuilder.Entity("BlueDental.Labo.LaboOrderRound", b =>
@@ -12623,6 +12689,31 @@ namespace BlueDental.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsMany("BlueDental.Labo.LaboToothRestoration", "Restorations", b1 =>
+                        {
+                            b1.Property<Guid>("LaboOrderToothId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            b1.Property<Guid>("MaterialId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<bool>("OnImplant")
+                                .HasColumnType("boolean");
+
+                            b1.HasKey("LaboOrderToothId", "__synthesizedOrdinal");
+
+                            b1.ToTable("bd_labo_order_teeth");
+
+                            b1.ToJson("Restorations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("LaboOrderToothId");
+                        });
+
                     b.OwnsOne("BlueDental.Labo.LaboShadeZones", "ShadeZones", b1 =>
                         {
                             b1.Property<Guid>("LaboOrderToothId")
@@ -12651,31 +12742,6 @@ namespace BlueDental.Migrations
                             b1.ToTable("bd_labo_order_teeth");
 
                             b1.ToJson("ShadeZones");
-
-                            b1.WithOwner()
-                                .HasForeignKey("LaboOrderToothId");
-                        });
-
-                    b.OwnsMany("BlueDental.Labo.LaboToothRestoration", "Restorations", b1 =>
-                        {
-                            b1.Property<Guid>("LaboOrderToothId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<int>("__synthesizedOrdinal")
-                                .ValueGeneratedOnAdd()
-                                .HasColumnType("integer");
-
-                            b1.Property<Guid>("MaterialId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<bool>("OnImplant")
-                                .HasColumnType("boolean");
-
-                            b1.HasKey("LaboOrderToothId", "__synthesizedOrdinal");
-
-                            b1.ToTable("bd_labo_order_teeth");
-
-                            b1.ToJson("Restorations");
 
                             b1.WithOwner()
                                 .HasForeignKey("LaboOrderToothId");

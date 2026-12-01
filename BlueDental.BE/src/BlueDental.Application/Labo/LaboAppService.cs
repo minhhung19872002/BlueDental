@@ -214,10 +214,11 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
                 .ToDictionary(s => s.Id);
         }
 
-        // The order's material, and every Loại phục hình ticked on a Phiếu yêu cầu tooth.
+        // The order's material, and every Vật liệu ticked on a Phiếu yêu cầu (the order's, R-1355, and each tooth's).
         var materialIds = entities
             .Where(o => o.MaterialId.HasValue)
             .Select(o => o.MaterialId!.Value)
+            .Concat(entities.SelectMany(o => o.Restorations.Select(r => r.MaterialId)))
             .Concat(entities.SelectMany(o => o.Teeth.SelectMany(t => t.Restorations.Select(r => r.MaterialId))))
             .Distinct()
             .ToList();
@@ -238,6 +239,7 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
                     .Concat(t.Surfaces.Select(s => s.FinishLineId)))))
             .Where(id => id.HasValue)
             .Select(id => id!.Value)
+            .Concat(entities.SelectMany(o => o.FinishLineIds))
             .Concat(entities.SelectMany(o => o.Teeth.SelectMany(t => t.FinishLineIds)))
             .Concat(materials.Values.Select(m => m.TaxonomyId))
             .Distinct()
@@ -290,6 +292,19 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
         var images = await GetImagesAsync(entities.Select(o => o.Id).Distinct().ToList());
         var today = ClinicToday();
 
+        // Đường hoàn tất and Vật liệu are named the same on the order (R-1355) and on each tooth.
+        List<string> NamesOf(IEnumerable<Guid> finishLineIds) =>
+            finishLineIds.Select(id => taxonomies.GetValueOrDefault(id)).OfType<string>().ToList();
+        void NameRestorations(IEnumerable<LaboOrderToothRestorationDto> restorations)
+        {
+            foreach (var restoration in restorations)
+            {
+                var picked = materials.GetValueOrDefault(restoration.MaterialId);
+                restoration.MaterialName = picked?.Name;
+                restoration.GroupName = picked is null ? null : taxonomies.GetValueOrDefault(picked.TaxonomyId);
+            }
+        }
+
         for (var i = 0; i < entities.Count; i++)
         {
             var entity = entities[i];
@@ -298,6 +313,8 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
             dto.BiteName = entity.BiteId.HasValue ? taxonomies.GetValueOrDefault(entity.BiteId.Value) : null;
             dto.FinishLineName = entity.FinishLineId.HasValue ? taxonomies.GetValueOrDefault(entity.FinishLineId.Value) : null;
             dto.RhythmName = entity.RhythmId.HasValue ? taxonomies.GetValueOrDefault(entity.RhythmId.Value) : null;
+            dto.FinishLineNames = NamesOf(dto.FinishLineIds);
+            NameRestorations(dto.Restorations);
             foreach (var tooth in dto.Teeth)
             {
                 tooth.BiteName = tooth.BiteId.HasValue ? taxonomies.GetValueOrDefault(tooth.BiteId.Value) : null;
@@ -307,16 +324,8 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
                     surface.FinishLineName = surface.FinishLineId.HasValue
                         ? taxonomies.GetValueOrDefault(surface.FinishLineId.Value)
                         : null;
-                tooth.FinishLineNames = tooth.FinishLineIds
-                    .Select(id => taxonomies.GetValueOrDefault(id))
-                    .OfType<string>()
-                    .ToList();
-                foreach (var restoration in tooth.Restorations)
-                {
-                    var picked = materials.GetValueOrDefault(restoration.MaterialId);
-                    restoration.MaterialName = picked?.Name;
-                    restoration.GroupName = picked is null ? null : taxonomies.GetValueOrDefault(picked.TaxonomyId);
-                }
+                tooth.FinishLineNames = NamesOf(tooth.FinishLineIds);
+                NameRestorations(tooth.Restorations);
             }
 
             if (entity.TreatmentServiceId.HasValue &&
@@ -1258,8 +1267,8 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
         if (row.Layout != LaboOrderLayout.RequestSlip)
             return row.MaterialName;
         var onImplant = L["BE:LaboField:OnImplant"].Value;
-        var names = row.Teeth
-            .SelectMany(t => t.Restorations)
+        // The Phiếu yêu cầu keeps its Vật liệu on the order (R-1355), so a slip with no tooth still names it.
+        var names = row.Restorations
             .Select(r => r.OnImplant ? $"{r.MaterialName} ({onImplant})" : r.MaterialName)
             .Where(n => !string.IsNullOrWhiteSpace(n))
             .Distinct()

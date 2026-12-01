@@ -35,12 +35,11 @@ import {
 
 const code = (n: number) => `BlueDental:Labo:${String(n).padStart(4, "0")}`;
 const LAB_SLIP_NO_TAKEN = code(43);
-const RESTORATION_MISSING = code(44);
 const RESTORATION_INVALID = code(45);
-const TOOTH_SPEC_INCOMPLETE = code(34);
 const MATERIAL_CODE_TAKEN = code(47);
 const SUPPLIER_REQUIRED = code(62);
 const SERVICE_HAS_MATERIALS = code(63);
+const NOTES_REQUIRED = code(64);
 const TAXONOMIES = "/api/v1/app/taxonomies";
 const MATERIALS = "/api/v1/app/labo-materials";
 const BRANCH_TWO = "22222222-2222-2222-2222-222222222222";
@@ -369,16 +368,51 @@ test.describe("Labo Phiếu yêu cầu API (F-91)", () => {
     for (const tooth of order.teeth) expect([tooth.rhythmId, tooth.biteId]).toEqual([null, null]);
   });
 
-  test("Gửi needs a Loại phục hình and a Màu răng", async ({ page }) => {
+  test("Gửi needs the Yêu cầu, not Răng, Dịch vụ / Vật liệu or Màu răng (R-1355)", async ({ page }) => {
     const c = await slipCatalog(page);
     const patientId = await newPatient(page, "missing");
-    const noRestoration = await save(page, fullSlip(c, patientId, slipNo("nr"), { restorations: [] }));
-    expect(noRestoration.status).toBe(403);
-    expect(noRestoration.body.error?.code).toBe(RESTORATION_MISSING);
+    // Editor markup with no words in it is no Yêu cầu.
+    for (const notes of [undefined, "   ", "<p><br></p>", "<p>&nbsp;</p>"]) {
+      const res = await save(page, fullSlip(c, patientId, slipNo("nn"), { notes }));
+      expect(res.status, `${JSON.stringify(notes)}: ${res.text}`).toBe(403);
+      expect(res.body.error?.code).toBe(NOTES_REQUIRED);
+    }
+    // A draft still keeps no Yêu cầu.
+    const draft = await save(page, fullSlip(c, patientId, slipNo("nnd"), { notes: undefined, submit: false }));
+    expect(draft.status, draft.text).toBe(200);
 
-    const noShade = await save(page, fullSlip(c, patientId, slipNo("ns"), { zones: {} }));
-    expect(noShade.status).toBe(403);
-    expect(noShade.body.error?.code).toBe(TOOTH_SPEC_INCOMPLETE);
+    const bare = await save(
+      page,
+      fullSlip(c, patientId, slipNo("bare"), { teeth: [], restorations: [], zones: {}, finishLineIds: [] }),
+    );
+    expect(bare.status, bare.text).toBe(200);
+    const order = await readBack(page, bare.body.id!);
+    expect(order.status).toBe(LaboStatus.Sent);
+    expect(order.teeth).toEqual([]);
+    expect(order.quantity).toBe(1);
+    expect(order.restorations).toEqual([]);
+    expect(order.finishLineIds).toEqual([]);
+    expect(order.toothShade ?? null).toBeNull();
+  });
+
+  test("a slip without teeth keeps its Vật liệu, Màu răng and Đường hoàn tất on the order (R-1355)", async ({ page }) => {
+    const c = await slipCatalog(page);
+    const patientId = await newPatient(page, "noteeth");
+    const made = await save(
+      page,
+      fullSlip(c, patientId, slipNo("nt"), { teeth: [], zones: { bodyMesial: "a2", incisalDistal: "b1" } }),
+    );
+    expect(made.status, made.text).toBe(200);
+
+    const order = await readBack(page, made.body.id!);
+    expect(order.teeth).toEqual([]);
+    expect(order.toothShade).toBe("A2/B1");
+    expect(order.shadeZones).toMatchObject({ bodyMesial: "A2", incisalDistal: "B1" });
+    expect(order.finishLineIds).toEqual([c.finishLines[0].id]);
+    expect(order.finishLineNames).toEqual([c.finishLines[0].name]);
+    expect(order.restorations).toEqual([
+      { materialId: c.ceramic.id, onImplant: false, materialName: c.ceramic.name, groupName: c.ceramic.groupName },
+    ]);
   });
 
   test("the /labo search finds an order by its Mã số", async ({ page }) => {

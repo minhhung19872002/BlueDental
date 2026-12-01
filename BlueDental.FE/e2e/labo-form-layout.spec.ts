@@ -30,12 +30,11 @@ import { expectSlipNo, openLaboTab, patientRow, pickRestoration, pickTeeth, sent
  */
 
 const code = (n: number) => `BlueDental:Labo:${String(n).padStart(4, "0")}`;
-const TOOTH_SPEC_INCOMPLETE = code(34);
-const RESTORATION_MISSING = code(44);
 const FIELD_COUNT = code(52);
 const LAYOUT_INVALID = code(58);
 const BLOCK_TITLE_REQUIRED = code(59);
 const BLOCK_EMPTY = code(60);
+const NOTES_REQUIRED = code(64);
 
 type Refusable = { status: number; body: { error?: { code?: string } }; text: string };
 
@@ -230,14 +229,15 @@ test.describe("Labo Mẫu phiếu layout API (F-94)", () => {
       [{ label: "Mã labo", type: FieldType.Text, required: true, blockKey: "lab" }],
     );
 
-    await test.step("a layout that shows them still asks for Loại phục hình and Màu răng", async () => {
+    await test.step("a layout that shows Yêu cầu asks for it, not for Loại phục hình or Màu răng (R-1355)", async () => {
       const shown = await layoutTemplate(page, "Hiện đủ", [...systemBlocks(), section("lab", "Phòng lab")], [
         { label: "Mã labo", type: FieldType.Text, blockKey: "lab" },
       ]);
-      const body = fullSlip(c, patientId, slipNo("lay0"), { restorations: [] });
-      expectRefused(await saveExtra(page, body, shown.id, []), RESTORATION_MISSING);
-      const noShade = fullSlip(c, patientId, slipNo("lay1"), { zones: {} });
-      expectRefused(await saveExtra(page, noShade, shown.id, []), TOOTH_SPEC_INCOMPLETE);
+      const noNotes = fullSlip(c, patientId, slipNo("lay0"), { notes: undefined });
+      expectRefused(await saveExtra(page, noNotes, shown.id, []), NOTES_REQUIRED);
+      const bare = fullSlip(c, patientId, slipNo("lay1"), { restorations: [], zones: {} });
+      const sent = await saveExtra(page, bare, shown.id, []);
+      expect(sent.status, sent.text).toBe(200);
     });
 
     await test.step("Loại phục hình hidden is not asked for, and what was sent for it is dropped (R-1216)", async () => {

@@ -205,6 +205,15 @@ export interface LaboOrderDto {
   caseType?: LaboCaseType | null;
   /** Thông tin bổ sung (F-93): the Mẫu phiếu copied when picked, with the answers; not printed. */
   extraForm?: LaboExtraFormDto | null;
+  /**
+   * The Phiếu yêu cầu's Màu răng, Đường hoàn tất and Vật liệu, kept on the
+   * order (R-1355) so a slip with no tooth still holds them; each tooth
+   * carries a copy for the check and the warranty.
+   */
+  shadeZones?: LaboShadeZonesDto | null;
+  finishLineIds?: string[];
+  finishLineNames?: string[];
+  restorations?: LaboToothRestorationDto[];
   patientId: string;
   branchId: string;
   patientName?: string;

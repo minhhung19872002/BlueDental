@@ -408,7 +408,7 @@ Step 1 Đặt hàng of a **new** order is now the Labo's own Phiếu yêu cầu
   - `Labo:0044` means none is picked; `Labo:0045` means the pick is not in the
     catalog, or Trên implant was picked on a material that does not allow it.
 - Màu răng has 6 zones (Cổ / Thân / Rìa cắn × Gần / Xa).
-- Chỉ định is the system's "Răng *" row (`LaboToothRow`):
+- Chỉ định is the system's "Răng" row (`LaboToothRow`; optional since R-1355 — a slip may hold no teeth, its spec then kept on the order):
   - The purple tooth button opens the shared Chọn răng dialog (Răng vĩnh viễn
     / Răng sữa).
   - The picked teeth follow as chips, with Số lượng.

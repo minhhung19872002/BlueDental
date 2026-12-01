@@ -40,8 +40,8 @@ const ignore = () => undefined;
 const Teeth = ({ title }: { title: string }) => (
   <section className="rs-sec">
     <div className="rs-sech">
-      {title} <span className="rs-req">*</span>
-      <SectionBadge tone="miss">{t("Labo:Slip:NotPicked")}</SectionBadge>
+      {title}
+      <SectionBadge tone="opt">{t("Labo:Slip:Optional")}</SectionBadge>
     </div>
     <div className="rs-secb rs-teeth">
       <LaboToothRow bridge={false} code="" empty="—" readOnly={false} priors={NO_PRIORS} />
@@ -51,7 +51,12 @@ const Teeth = ({ title }: { title: string }) => (
 
 const Notes = ({ title }: { title: string }) => (
   <section className="rs-sec">
-    <div className="rs-sech">{title}</div>
+    <div className="rs-sech">
+      <span>
+        {title} <span className="rs-req">*</span>
+      </span>
+      <SectionBadge tone="miss">{t("Labo:Slip:RequestMissing")}</SectionBadge>
+    </div>
     <p className="rs-note rs-note--preview">{t("Labo:Slip:RequestPlaceholder")}</p>
     <div className="rs-pictures">
       <p className="pd-labo-row-label">

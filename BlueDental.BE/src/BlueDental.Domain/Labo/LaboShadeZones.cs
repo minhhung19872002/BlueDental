@@ -6,8 +6,8 @@ namespace BlueDental.Labo;
 
 /// <summary>
 /// Màu răng of the Phiếu yêu cầu (F-91): three bands of the crown — Cổ, Thân,
-/// Rìa cắn — each split gần / xa. Any zone may be blank; Tạo phiếu Labo needs
-/// at least one filled.
+/// Rìa cắn — each split gần / xa. Any zone may be blank, and since R-1355 all
+/// of them may be.
 /// </summary>
 public class LaboShadeZones : ValueObject
 {
@@ -40,6 +40,13 @@ public class LaboShadeZones : ValueObject
         [CervicalMesial, CervicalDistal, BodyMesial, BodyDistal, IncisalMesial, IncisalDistal];
 
     public bool IsEmpty => Zones.All(z => z is null);
+
+    /// <summary>
+    /// A fresh instance of the same zones: EF tracks an owned value per owner,
+    /// so one instance cannot sit on the order and its teeth at once.
+    /// </summary>
+    public LaboShadeZones Copy() =>
+        new(CervicalMesial, CervicalDistal, BodyMesial, BodyDistal, IncisalMesial, IncisalDistal);
 
     /// <summary>The distinct shades, "A2/A3" — what the readers of <c>ToothShade</c> show.</summary>
     public string? Summary

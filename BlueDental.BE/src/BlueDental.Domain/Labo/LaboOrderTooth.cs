@@ -123,12 +123,7 @@ public class LaboOrderTooth : Entity<Guid>
     {
         // Each tooth gets its own copies: EF tracks an owned value per owner,
         // so one instance cannot sit on several rows.
-        ShadeZones = zones is { IsEmpty: false }
-            ? new LaboShadeZones(
-                zones.CervicalMesial, zones.CervicalDistal,
-                zones.BodyMesial, zones.BodyDistal,
-                zones.IncisalMesial, zones.IncisalDistal)
-            : null;
+        ShadeZones = zones is { IsEmpty: false } ? zones.Copy() : null;
         Shade = ShadeZones?.Summary;
         FinishLineIds = finishLineIds.Distinct().ToList();
         FinishLineId = FinishLineIds.Count == 0 ? null : FinishLineIds[0];

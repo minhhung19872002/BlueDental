@@ -3,6 +3,8 @@ import { RichTextField } from "@/components/RichTextField";
 import { RichTextView } from "@/components/RichTextView";
 import { LaboPictureWell } from "../order-dialogs/LaboPictureWell";
 import type { LaboPictureTiles } from "../order-dialogs/useLaboPictureTiles";
+import { hasRequestText } from "./requestSlipModel";
+import { SectionBadge } from "./SectionBadge";
 
 interface Props {
   /** Rich text (HTML) since P1211 — {@link asRichText} already applied. */
@@ -21,9 +23,18 @@ interface Props {
  * reads the same body back without an editor.
  */
 export function RequestNotes({ notes, editable, pictures, busy, onChange, title }: Props) {
+  // Yêu cầu is what Tạo phiếu Labo asks for since R-1355 (BA), in place of Răng, Vật liệu and Màu răng.
+  const written = hasRequestText(notes);
   return (
     <section className="rs-sec">
-      <div className="rs-sech">{title ?? t("Labo:Slip:Request")}</div>
+      <div className="rs-sech">
+        <span>
+          {title ?? t("Labo:Slip:Request")} <span className="rs-req">*</span>
+        </span>
+        <SectionBadge tone={written ? "ok" : "miss"}>
+          {t(written ? "Labo:Slip:RequestWritten" : "Labo:Slip:RequestMissing")}
+        </SectionBadge>
+      </div>
       {editable ? (
         <RichTextField
           className="rs-note"

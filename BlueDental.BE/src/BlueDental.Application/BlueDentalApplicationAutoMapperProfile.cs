@@ -110,7 +110,8 @@ public class BlueDentalApplicationAutoMapperProfile : Profile
             .ForMember(d => d.IsOverdue, opt => opt.Ignore())
             .ForMember(d => d.IsAwaitingReturn, opt => opt.Ignore())
             .ForMember(d => d.IsWarrantyExpired, opt => opt.Ignore())
-            .ForMember(d => d.Images, opt => opt.Ignore());
+            .ForMember(d => d.Images, opt => opt.Ignore())
+            .ForMember(d => d.FinishLineNames, opt => opt.Ignore());
         CreateMap<LaboOrderTooth, LaboOrderToothDto>()
             .ForMember(d => d.IsWarrantyExpired, opt => opt.Ignore())
             .ForMember(d => d.ReturnCount, opt => opt.Ignore())
