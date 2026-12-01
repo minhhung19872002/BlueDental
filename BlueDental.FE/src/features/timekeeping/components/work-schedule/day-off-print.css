@@ -1,0 +1,131 @@
+/*
+ * "In lịch nghỉ" (BA 2026-12-01): the clinic's paper form "DANH SÁCH ĐĂNG KÝ
+ * LỊCH NGHỈ THÁNG {M}" on A4 landscape — black on white, Times, every cell
+ * ruled, one table per team. Sizes measured off the BA's photo of the paper:
+ * the stacked logo about 46mm wide top left, the title 20pt centred beside it,
+ * the first team heading level with the logo's foot, a name column (45mm, see below), the
+ * rest shared by the days (about 8mm in a 30-day month), rows about 5mm.
+ */
+@page day-off-a4 {
+  size: A4 landscape;
+  /* On the page, not the sheet: every page keeps it, not just the first. */
+  margin: 8mm 10mm;
+}
+
+.pd-print-sheet article.dop-sheet {
+  display: block;
+  box-sizing: border-box;
+  width: 277mm;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  page: day-off-a4;
+  font-family: "Times New Roman", Times, serif;
+  color: #000;
+  background: #fff;
+}
+
+.dop-head {
+  display: grid;
+  grid-template-columns: 46mm 1fr 46mm;
+  align-items: center;
+  /* The first team heading rides up beside the logo's foot, as on the paper. */
+  margin-bottom: -6mm;
+}
+.dop-logo {
+  display: block;
+  width: 46mm;
+  height: 42mm;
+  object-fit: contain;
+  object-position: left top;
+  /* The paper copy is printed dark grey, not the brand yellow. */
+  filter: grayscale(1) brightness(0.35);
+}
+.dop-head h1 {
+  grid-column: 2;
+  margin: 0;
+  font-size: 20pt;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.dop-team {
+  break-inside: avoid;
+  margin-top: 5mm;
+}
+.dop-team h2 {
+  margin: 0 0 1.5mm;
+  font-size: 10pt;
+  font-weight: 700;
+  text-align: center;
+}
+
+.dop-table {
+  width: 100%;
+  table-layout: fixed;
+  /*
+   * Separate, not collapsed: a collapsed table repeated on a new page draws the
+   * header's foot and the first row's top on top of each other, a double line.
+   * Each cell draws its right and bottom edge, the header's first row the top,
+   * the name cells the left — not the table, whose left edge would run on past
+   * the last row into the space left at a page's foot.
+   */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 9pt;
+}
+.dop-col-name {
+  /* Wider than the paper's 31mm: the board prints full names ("BS. Đinh Thành Long"), not "Bs Hương", and they should keep to one line. */
+  width: 45mm;
+}
+.dop-table th,
+.dop-table td {
+  height: 5mm;
+  padding: 0 1mm;
+  border: 0;
+  border-right: 0.75pt solid #000;
+  border-bottom: 0.75pt solid #000;
+  line-height: 1.1;
+  text-align: center;
+  vertical-align: middle;
+}
+/* A row never splits over two pages: its foot would print under the next page's header as a second line. */
+.dop-table tr {
+  break-inside: avoid;
+}
+.dop-table thead tr:first-child th {
+  border-top: 0.75pt solid #000;
+}
+.dop-table thead tr:first-child th:first-child,
+.dop-table tbody th {
+  border-left: 0.75pt solid #000;
+}
+.dop-table thead th {
+  font-weight: 400;
+}
+.dop-table tbody th {
+  font-size: 9pt;
+  font-weight: 700;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dop-table tbody td {
+  font-size: 11pt;
+  font-weight: 700;
+}
+
+@media print {
+  /* Whatever else is left on the page prints on the sheet's page, not a new one. */
+  html:has(body.pd-printing > .dop-print-sheet) {
+    page: day-off-a4;
+  }
+  /* The app's tinted ground would print under a short sheet with background graphics on. */
+  body.pd-printing:has(> .dop-print-sheet)::before {
+    display: none;
+  }
+  .dop-table thead {
+    display: table-header-group;
+  }
+}

@@ -14,6 +14,7 @@ import type { ScheduleGroupVm, ScheduleView } from "../../types/workSchedule";
 import { viewerFirst } from "../../utils/workScheduleOrder";
 import { monthDays, type BrushShift } from "../../utils/workScheduleShift";
 import { DayOffLimitControl } from "./DayOffLimitControl";
+import { DayOffPrintButton } from "./DayOffPrintButton";
 import type { GridContext } from "./ScheduleGroupRows";
 import { PersonScheduleView } from "./PersonScheduleView";
 import { SaveScheduleDialog } from "./SaveScheduleDialog";
@@ -124,9 +125,13 @@ export function WorkScheduleBoard({ initialDate }: Props) {
         groups={groups}
         filters={filters}
       >
-        {limit ? (
-          <DayOffLimitControl key={limit.max} limit={limit} saving={setLimit.isPending} onSave={handleSaveLimit} />
-        ) : null}
+        {/* Always there, so the print button keeps its place while the limit box loads. */}
+        <div className="ws-toolbar-end">
+          {limit ? (
+            <DayOffLimitControl key={limit.max} limit={limit} saving={setLimit.isPending} onSave={handleSaveLimit} />
+          ) : null}
+          <DayOffPrintButton month={period.month} days={days} groups={shown} pendingCount={draft.changes.length} />
+        </div>
       </ScheduleToolbar>
       <ShiftBrushBar
         brush={brush}

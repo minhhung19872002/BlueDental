@@ -119,3 +119,16 @@ Lỗi (đều trả HTTP 403):
 - Bản ghi nghỉ (DayOff) cũ vẫn chặn đặt lịch hẹn, nhưng trên bảng mới hiện là "Chưa đăng ký". Chủ dự án chấp nhận giữ nguyên (2026-11-10). Từ R-1189 không còn chặn nữa.
 - Đã chốt R-1210 (2026-11-11): bảng là Lịch nghỉ, ngày không đánh dấu là đi làm. Quy tắc "ngày nào không đăng ký là nghỉ" bị bỏ.
 - Bước đánh dấu "nghỉ ngang" cuối ngày (`TimekeepingEndOfDayWorker`) bị comment lại, vì không còn ai chấm công. Chủ dự án chấp nhận (2026-11-10).
+
+## In lịch nghỉ (R-1362, BA 2026-12-01)
+
+Nguồn: ảnh tờ giấy "DANH SÁCH ĐĂNG KÝ LỊCH NGHỈ THÁNG 12" BA gửi. Bản gốc app.nfcdental.com không có chức năng này (yêu cầu riêng của phòng khám).
+
+- Nút «In lịch nghỉ» (icon máy in) ở cuối thanh công cụ, sau giới hạn ngày nghỉ.
+- Tờ in A4 ngang, lề 8mm trên/dưới, 10mm hai bên, chữ Times đen trên nền trắng:
+  - logo xếp chồng (`logo-full.png`, in xám đậm) góc trái, rộng 46mm; tiêu đề 20pt in hoa ở giữa, không có năm;
+  - mỗi team một bảng; tên team in hoa 10pt ở giữa phía trên; nhóm không có người hiện thì bỏ;
+  - cột tên 45mm (giấy dùng 31mm với tên viết tắt; bảng in tên đầy đủ); các ngày chia đều phần còn lại; hai hàng header: số ngày, thứ (CN, T2…T7); dòng cao 5mm;
+  - ô: X nghỉ cả ngày, S nghỉ sáng, C nghỉ chiều, trống = đi làm.
+- Dữ liệu: những người đang hiện trên bảng (tìm kiếm, lọc team), theo thứ tự trên bảng; chỉ lịch đã lưu. Có thay đổi chưa lưu → toast "Còn {n} thay đổi chưa lưu — bản in chỉ có lịch nghỉ đã lưu."
+- Bảng dài sang trang sau thì lặp lại hai hàng header; một dòng không bao giờ bị cắt đôi; một team ngắn không bị tách trang.

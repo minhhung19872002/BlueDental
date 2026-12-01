@@ -149,3 +149,9 @@ Chưa chạy: toàn bộ `appointment*` / `reception*`.
     - Còn đỏ: `appointment-day-timeline` "a mouse drag scrolls the board sideways" — đã ghi đỏ sẵn từ R-1173, do thiếu cột bác sĩ để bảng tràn ngang.
   - Domain `BranchDayOffLimitTests` + `DentistShiftCheckerTests` 42/42. tsc + eslint sạch.
 - **Mức retest**: 3 (luật lưu Lịch nghỉ ảnh hưởng đặt lịch và các spec dùng `setDayOff`).
+
+## R-1362 — In lịch nghỉ (BA 2026-12-01)
+- Nút «In lịch nghỉ» cuối thanh công cụ. In tờ "DANH SÁCH ĐĂNG KÝ LỊCH NGHỈ THÁNG {M}" khổ A4 ngang theo tờ giấy của phòng khám: logo trái, mỗi team một bảng, X/S/C.
+- In đúng phần bảng đang hiện (tìm kiếm + lọc team), chỉ ngày đã lưu; còn thay đổi chưa lưu thì báo toast rồi vẫn in.
+- **Kiểm thử**: `e2e/day-off-print.spec.ts` 1/1 trên build production :8161 + host :5161, không chặn request; cùng `work-schedule-board` + `day-off-limit` 10/10. Chi tiết: regression log R-1362.
+- **Mức retest**: 2.

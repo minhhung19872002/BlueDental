@@ -16760,3 +16760,17 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `sheetCss.ts`: quy tắc giấy của mẫu 3 (R-1359) tách thành `ORTHODONTIC_PAPER_CSS` — trong phiếu chỉ `@media print`, trên bản sao in thì luôn áp dụng để đo đúng như khi in; thêm biến khoảng cách, bảng ký tên không tách khỏi dòng "Tôi …", đoạn trống sau bảng ký tên ẩn trên giấy.
 - Kiểm (PDF thật qua `copySheetsForPrint` + `copiesReadyToPrint` + `page.pdf`): phiếu trống và phiếu có chẩn đoán 2 dòng — vẫn 4 trang, trang 1–3 không đổi, "Tôi" ở cùng y=687pt, dòng tên ký cách mép vùng in ~13pt; chẩn đoán rất dài — 5 trang, chữ ký đầu trang 5. E2E (build production :8080, API + PostgreSQL thật) 10 test in phiếu: 9 xanh; "picking the day prints it on the sheet…" đỏ ở ô ngày (in ra "26/10/2026" thay vì "15/08/2026") — test này đã ghi nhận đỏ trên develop sạch từ 2026-10-29, hôm nay chưa chạy lại trên bản sạch để đối chứng.
 - Mức retest: 2 (F-30 bệnh án — in phiếu).
+
+## R-1362 — Lịch nghỉ: nút «In lịch nghỉ», bản in như tờ giấy "DANH SÁCH ĐĂNG KÝ LỊCH NGHỈ THÁNG {M}" (2026-12-01, mức 2: F-90 Lịch nghỉ)
+- Yêu cầu (BA gửi ảnh tờ giấy phòng khám): in lịch nghỉ ra giấy giống mẫu, khổ A4. Chủ dự án chốt: in đúng những gì bảng đang hiện (ô tìm + lọc team), chỉ ngày đã lưu (có thay đổi chưa lưu thì báo toast), không thêm dòng trống, tiêu đề không có năm, chỉ FE + i18n.
+- FE (`features/timekeeping/components/work-schedule`):
+  - `DayOffPrintButton` cuối thanh công cụ, sau ô "Tối đa N ngày nghỉ"; bọc trong `.ws-toolbar-end` luôn có mặt nên nút không nhảy chỗ khi ô giới hạn đang tải. Tắt khi không có ai để in.
+  - `DayOffPrintSheet` (portal vào `body`, dùng `usePrintSheet` chung): logo `public/logo-full.png` (xám đậm như bản photo) góc trái, tiêu đề giữa; mỗi team một bảng, tên team in hoa ở giữa phía trên; cột tên 45mm (giấy 31mm, nới để tên đầy đủ nằm một dòng), hàng số ngày + hàng thứ (CN/T2…T7); X = nghỉ cả ngày, S = sáng, C = chiều.
+  - `day-off-print.css`: `@page day-off-a4 { A4 landscape; margin 8mm 10mm }` — lề nằm trên trang nên trang 2 trở đi không dính sát mép; header bảng lặp lại mỗi trang.
+  - Viền: `border-collapse: separate`, mỗi ô vẽ cạnh phải + dưới, header dòng đầu vẽ cạnh trên, ô tên vẽ cạnh trái; `tr { break-inside: avoid }`. Trước đó bảng gộp viền / dòng bị cắt ngang trang làm đường kẻ dưới header lặp thành 2 nét đậm, và viền trái của bảng kéo dài xuống khoảng trống cuối trang.
+  - i18n: `Timekeeping:Board:Print`, `:Print:Title`, `:Print:PendingNote`.
+- Kiểm: build production `vite preview` :8161 → host riêng :5161 → PostgreSQL thật, đăng nhập thật, không chặn request (chỉ đếm `window.print`).
+  - `e2e/day-off-print.spec.ts` (mới) 1/1: nhân viên chạy test có X/S/C đã lưu ngày 2/3/4 tháng sau + 1 ô chưa lưu ngày 5 → toast "Còn 1 thay đổi chưa lưu…", `print` gọi 1 lần; dưới print media bảng chỉ còn đúng 1 dòng, ô = X/S/C, ngày 5 trống, tiêu đề/thứ đúng, khổ 277mm; nút giữ mép phải thanh công cụ.
+  - Hồi quy `work-schedule-board` + `day-off-limit`: cùng lượt 10/10 xanh. tsc + eslint sạch.
+  - PDF nhiều trang (4 trang dữ liệu chi nhánh 1) xem bằng mắt: mỗi trang có lề, một nét dưới header lặp, không dòng nào bị cắt.
+- Mức retest: 2. Ảnh hưởng: chỉ tab Lịch nghỉ.
