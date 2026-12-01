@@ -148,7 +148,9 @@ export function useLaboCheckForm(order: LaboOrderDto, onDone: () => void, readOn
     const faultFields = teeth
       .filter((tooth) => failed.includes(tooth.toothNumber) && orderedFaces(tooth).length > 0)
       .map((tooth) => ["teeth", toothKey(tooth.toothNumber), "faults"]);
-    const returnFields = returning ? [...noteFields, ...faultFields, ...RETURN_FIELDS] : [];
+    // A slip with no tooth has no C. (R-1357): it goes back today with no Hẹn giao lại.
+    const datesAsked = returning && order.teeth.length > 0;
+    const returnFields = returning ? [...noteFields, ...faultFields, ...(datesAsked ? RETURN_FIELDS : [])] : [];
     if (!(await validate([...RECEIVE_FIELDS, ...toothFields, ...returnFields]))) return;
     const values: LaboCheckValues = form.getFieldsValue(true);
     // Every checked tooth sends its pictures, Đạt ones too (P0111_02, R-1110).
@@ -181,8 +183,8 @@ export function useLaboCheckForm(order: LaboOrderDto, onDone: () => void, readOn
           };
         }),
         // Days only (R-1092): the server's "after" check then compares days too.
-        returnedAt: returning ? values.returnedAt?.startOf("day").toISOString() : undefined,
-        redeliveryDueAt: returning ? values.redeliveryDueAt?.startOf("day").toISOString() : undefined,
+        returnedAt: datesAsked ? values.returnedAt?.startOf("day").toISOString() : undefined,
+        redeliveryDueAt: datesAsked ? values.redeliveryDueAt?.startOf("day").toISOString() : undefined,
         toothPictures,
       });
       toast.success(t(returning ? "Labo:Check:Returned" : "Labo:Check:Passed"));

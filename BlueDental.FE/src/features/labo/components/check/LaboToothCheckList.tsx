@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import { t } from "@/lib/i18n";
 import type { LaboOrderDto, LaboOrderToothDto } from "@/features/labo/api/laboApi";
+import { LaboCheckRequestNote, LaboCheckRequestSection } from "./LaboCheckRequestNote";
 import { LaboTeethHead } from "./LaboTeethHead";
 import { LaboToothCheckRow } from "./LaboToothCheckRow";
 import { LaboReturnCount, LaboToothSurfaces, LaboToothWarranty } from "./LaboToothCells";
@@ -56,6 +57,7 @@ export function LaboToothCheckList({ order, check }: { order: LaboOrderDto; chec
           </button>
         )}
       </LaboTeethHead>
+      <LaboCheckRequestNote notes={order.notes} />
       <ul className="pd-labo-tooth-list">
         {check.teeth.map((tooth) => (
           <LaboToothCheckRow key={tooth.toothNumber} tooth={tooth} order={order} check={check} />
@@ -71,10 +73,11 @@ export function LaboToothCheckList({ order, check }: { order: LaboOrderDto; chec
 /**
  * B. once every tooth has passed (Hoàn thành / Bảo hành): the same greyed rows,
  * read-only, so "đã lắp dd/mm" and the activated card stay in sight (m342).
+ * Otherwise B. holds only the slip's Yêu cầu (R-1357).
  */
 export function LaboPassedTeethList({ order }: { order: LaboOrderDto }) {
   const teeth = passedTeeth(order);
-  if (teeth.length === 0 || teeth.length < order.teeth.length) return null;
+  if (teeth.length === 0 || teeth.length < order.teeth.length) return <LaboCheckRequestSection notes={order.notes} />;
   return (
     <section className="pd-labo-check-section">
       <LaboTeethHead status={t("Labo:Check:Tally", teeth.length, 0)} tone="pass" />

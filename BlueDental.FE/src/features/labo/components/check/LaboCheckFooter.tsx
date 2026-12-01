@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { LABO_CHECK_CONCLUSION, LABO_STATUS, LABO_TOOTH_RESULT, type LaboOrderDto } from "@/features/labo/api/laboApi";
 import { LaboCancelOrderButton } from "../workflow/LaboCancelOrderButton";
 import { pickOf, undescribedTeeth } from "./laboCheckRules";
+import { LaboNoToothActions } from "./LaboNoToothActions";
 import type { LaboCheckForm } from "./useLaboCheckForm";
 
 interface Props {
@@ -17,7 +18,8 @@ interface Props {
  * without a result, then Lỗi teeth without Mô tả gửi Labo — in amber, else
  * where the order goes next.
  */
-function footerHint(check: LaboCheckForm): { text: string; warn: boolean } {
+function footerHint(order: LaboOrderDto, check: LaboCheckForm): { text: string; warn: boolean } {
+  if (order.teeth.length === 0) return { text: t("Labo:Check:FooterNoTeeth"), warn: false };
   const numbers = check.teeth.map((tooth) => tooth.toothNumber);
   const pending = numbers.filter((tooth) => pickOf(check.picks, tooth) == null).length;
   if (pending > 0) return { text: t("Labo:Check:FooterPending", pending), warn: true };
@@ -94,27 +96,41 @@ function ConfirmPassButton({ check }: { check: LaboCheckForm }) {
  */
 export function LaboCheckFooter({ order, check, onClose }: Props) {
   const concluding = check.editable && check.started;
+  // A slip with no tooth has nothing to judge first (R-1357): Trả hàng and Xác nhận đạt are live at once.
+  const byTooth = concluding && order.teeth.length > 0;
   return (
     <div className="pd-labo-footer pd-labo-step-footer">
-      {concluding && <FooterHint hint={footerHint(check)} />}
+      {concluding && <FooterHint hint={footerHint(order, check)} />}
       <div className="pd-labo-footer-actions">
         <Button onClick={onClose}>{t("Labo:Workflow:Dismiss")}</Button>
         <LaboCancelOrderButton order={order} disabled={check.busy} onDone={onClose} />
-        {concluding && check.verdict !== "pass" && <ReturnButtons order={order} check={check} />}
-        {concluding && check.verdict !== "return" && <ConfirmPassButton check={check} />}
+        {concluding && !byTooth && <LaboNoToothActions check={check} />}
+        {byTooth && check.verdict !== "pass" && <ReturnButtons order={order} check={check} />}
+        {byTooth && check.verdict !== "return" && <ConfirmPassButton check={check} />}
       </div>
     </div>
   );
 }
 
-/** "Tất cả răng đã đạt…" once every tooth passed; "Còn n răng chờ Labo giao lại" while some are at the Labo. */
+/**
+ * "Tất cả răng đã đạt…" once every tooth passed; "Còn n răng chờ Labo giao lại"
+ * while some are at the Labo. A slip with no tooth (R-1357) reads the same
+ * without counting teeth.
+ */
 function doneHint(order: LaboOrderDto): string | null {
+  if (order.teeth.length === 0) return noToothHint(order);
   const waiting = order.teeth.filter((tooth) => tooth.checkResult !== LABO_TOOTH_RESULT.Passed).length;
   if (order.teeth.length > 0 && waiting === 0) return t("Labo:Check:FooterAllPassed");
   return AT_LABO.has(order.status) ? t("Labo:Check:FooterWaiting", waiting) : null;
 }
 
 const AT_LABO = new Set<number>([LABO_STATUS.Sent, LABO_STATUS.Returned]);
+const PASSED = new Set<number>([LABO_STATUS.Completed, LABO_STATUS.Warranty]);
+
+function noToothHint(order: LaboOrderDto): string | null {
+  if (PASSED.has(order.status)) return t("Labo:Check:FooterSlipPassed");
+  return AT_LABO.has(order.status) ? t("Labo:Check:FooterSlipWaiting") : null;
+}
 
 /**
  * Tab 2 once there is nothing to conclude (Labo 2 v2 mock, R-1151): where the

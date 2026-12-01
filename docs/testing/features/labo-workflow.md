@@ -663,3 +663,15 @@ interception.
   `labo-form-layout-dnd` and `labo-form-template-ui` are `describe.skip`,
   marked HIDDEN-FORM-TEMPLATE. Their API describes still run. `labo.spec`
   asserts the "Mẫu phiếu" link is absent.
+
+## R-1357 — Nhận hàng & kiểm tra of a slip with no tooth (BA 2026-12-01, develop)
+
+- Yêu cầu (`notes`) shows read-only under the B. head on every slip
+  (`LaboCheckRequestNote`, amber note, `role="note"` named "Yêu cầu").
+- No tooth: no tooth rows / Đạt tất cả / tally, no C.; after «Kiểm tra Labo»
+  the footer offers «Trả hàng» (ConfirmDialog → ReturnAll, no dates) and
+  «Xác nhận đạt» (Pass). The server's `ReturnWithoutTeeth` takes ReturnAll only
+  (`Labo:0021`), an optional Hẹn giao lại after the return day (`Labo:0024`)
+  becomes `DueAt`, none leaves `DueAt` null.
+- History column: `LaboSlipRoundHistory`, one card per delivery.
+- Spec: `e2e/labo-check-no-teeth.spec.ts`.

@@ -63,7 +63,9 @@ export function isStepOpen(step: LaboStep, order: LaboOrderDto | undefined): boo
 export function isStepDone(step: LaboStep, order: LaboOrderDto | undefined): boolean {
   if (!order || order.status === LABO_STATUS.Draft) return false;
   if (step === "order") return true;
-  if (order.teeth.length === 0) return false;
+  // A slip with no tooth is checked as a whole: done once Xác nhận đạt closed it (R-1357).
+  if (order.teeth.length === 0)
+    return step === "check" && (order.status === LABO_STATUS.Completed || order.status === LABO_STATUS.Warranty);
   if (step === "check") return order.teeth.every((tooth) => tooth.checkResult === LABO_TOOTH_RESULT.Passed);
   return order.teeth.every((tooth) => Boolean(tooth.warrantyActivatedAt));
 }
