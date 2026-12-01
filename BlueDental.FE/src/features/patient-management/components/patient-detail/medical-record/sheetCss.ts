@@ -1,6 +1,21 @@
 import { SHEET_FONT_FACE_CSS, SHEET_FONT_FAMILY } from "./sheetFont";
 
 /*
+ * Mẫu 3 as it is laid out on paper (R-1359, R-1361): on the sheet only in
+ * print, but on the copy made for the printer always, so the copy measures
+ * as it prints — orthodonticSignatureFit reads it to set the signatures at the
+ * foot of the last page, through --orthodontic-sign-gap.
+ */
+const ORTHODONTIC_PAPER_CSS = String.raw`
+  .nfc-tpl.nfc-tpl[data-form="3"]>:is(p,h1,h2,h3){line-height:1.5!important}
+  .nfc-tpl.nfc-tpl[data-form="3"]>table{break-inside:avoid-page;page-break-inside:avoid}
+  .nfc-tpl.nfc-tpl[data-form="3"]>h2:nth-of-type(8){break-before:page;page-break-before:always;margin-top:0}
+  .nfc-tpl.nfc-tpl[data-form="3"]>p[data-record-section="orthodontic-agreement"]{margin-top:var(--orthodontic-sign-gap,0px)}
+  .nfc-tpl.nfc-tpl[data-form="3"]>p[data-record-section="orthodontic-agreement"]+table{break-before:avoid-page;page-break-before:avoid}
+  .nfc-tpl.nfc-tpl[data-form="3"]>table:last-of-type~p:not(:has(.nfc-medical-record-text-field)){display:none}
+`;
+
+/*
  * The stylesheet the A4 sheets are drawn with, measured off the reference's
  * own preview frame (staging, 2026-09-09).
  *
@@ -464,11 +479,7 @@ ${SHEET_FONT_FACE_CSS}
    so each exam table fits whole on its page, and a table that would still not
    fit moves whole. VIII. CHẨN ĐOÁN always starts a page. Pages: I–IV, V, VI–VII,
    VIII–IX. The screen keeps Word's spacing. */
-@media print{
-  .nfc-tpl.nfc-tpl[data-form="3"]>:is(p,h1,h2,h3){line-height:1.5!important}
-  .nfc-tpl.nfc-tpl[data-form="3"]>table{break-inside:avoid-page;page-break-inside:avoid}
-  .nfc-tpl.nfc-tpl[data-form="3"]>h2:nth-of-type(8){break-before:page;page-break-before:always;margin-top:0}
-}
+@media print{${ORTHODONTIC_PAPER_CSS}}
 /* Mẫu 5 as the BA's Word copy (Mau-05-Phieu-tu-van-va-xac-nhan-dong-y-dieu-
    tri.docx, R-1274; again 2026-11-23, R-1292: paragraphs 13pt, titles 15pt), as
    mẫu 3: Times New Roman at its own height, 13pt on Word's 1.5 lines, no space
@@ -1293,6 +1304,7 @@ export const PRINT_COPY_CSS = String.raw`${SHEET_CSS}
     .nfc-tpl[data-form="10"]{padding:18mm 20mm 18mm 22mm}
     .nfc-tpl[data-form="11"]{width:297mm;padding:10mm 10mm 5mm}
     .nfc-tpl>hr{margin:0;border:0}
+${ORTHODONTIC_PAPER_CSS}
 ${SHEET_FIELD_CSS}
 ${SHEET_PRINT_CSS}
   `;

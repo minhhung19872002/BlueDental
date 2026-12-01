@@ -16863,3 +16863,10 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `sheetCss.ts`: bảng `summary-files` cột Loại 200 → 135px, cột Người giao/nhận 182 → 217px, cột Bác sỹ điều trị tự giãn 206 → 236px; Số tờ giữ 90px.
 - Kiểm: đo trong iframe phiếu — mọi ô tên cách mép ô bảng ≥3px, các dòng Loại 1 dòng; PDF thật (`copySheetsForPrint` + `page.pdf`) vẫn 3 trang, "- Toàn bộ hồ sơ" và "- Khác……" 1 dòng. E2E (build production :8080, API + PostgreSQL thật) 8 test: 5 test mẫu 2, "every form draws…", "every form shares…", "a long name under a signature…" — xanh.
 - Mức retest: 1 (bố cục mẫu 2).
+
+## R-1361 — Mẫu 3: phần ký tên neo ở cuối trang cuối (2026-12-01, mức 2: Bệnh án — mẫu 3 bản in)
+- Yêu cầu (ảnh preview in trang 4): "ở mẫu 3 neo phần ký tên vào cuối trang được không".
+- `orthodonticSignatureFit.ts` (mới, gọi trong `copiesReadyToPrint` sau fit mẫu 7): trên bản sao in, đo từ "VIII. CHẨN ĐOÁN" (luôn đầu trang, R-1359) tới hết phiếu; chỗ trống còn lại của trang 287mm (A4 trừ lề 5mm), trừ 6px an toàn, đặt vào `--orthodontic-sign-gap` = margin-top của dòng "Tôi …… (Khách hàng tự ghi …)" → dòng đó và bảng NGƯỜI BỆNH/THÂN NHÂN – BÁC SĨ xuống sát cuối trang. VIII + IX dài quá 1 trang thì không neo, chữ ký nằm ngay sau nội dung.
+- `sheetCss.ts`: quy tắc giấy của mẫu 3 (R-1359) tách thành `ORTHODONTIC_PAPER_CSS` — trong phiếu chỉ `@media print`, trên bản sao in thì luôn áp dụng để đo đúng như khi in; thêm biến khoảng cách, bảng ký tên không tách khỏi dòng "Tôi …", đoạn trống sau bảng ký tên ẩn trên giấy.
+- Kiểm (PDF thật qua `copySheetsForPrint` + `copiesReadyToPrint` + `page.pdf`): phiếu trống và phiếu có chẩn đoán 2 dòng — vẫn 4 trang, trang 1–3 không đổi, "Tôi" ở cùng y=687pt, dòng tên ký cách mép vùng in ~13pt; chẩn đoán rất dài — 5 trang, chữ ký đầu trang 5. E2E (build production :8080, API + PostgreSQL thật) 10 test in phiếu: 9 xanh; "picking the day prints it on the sheet…" đỏ ở ô ngày (in ra "26/10/2026" thay vì "15/08/2026") — test này đã ghi nhận đỏ trên develop sạch từ 2026-10-29, hôm nay chưa chạy lại trên bản sạch để đối chứng.
+- Mức retest: 2 (F-30 bệnh án — in phiếu).

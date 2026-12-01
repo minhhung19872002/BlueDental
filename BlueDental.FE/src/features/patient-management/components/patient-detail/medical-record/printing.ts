@@ -1,4 +1,5 @@
 import { holdLines } from "./holdLines";
+import { fitOrthodonticSignatures } from "./orthodonticSignatureFit";
 import { fitProcedureRecords } from "./procedurePageFit";
 import { PRINT_COPY_CSS } from "./sheetCss";
 import { typeReady } from "./sheetFont";
@@ -96,7 +97,8 @@ export function copySheetsForPrint(frames: readonly HTMLIFrameElement[]): () => 
  * The letters likewise: on a machine without Times New Roman the copy is set in
  * the face the app carries (sheetFont), fetched into this document only now.
  *
- * Then, set in its type, mẫu 7 is fitted to its page (procedurePageFit).
+ * Then, set in its type, mẫu 7 is fitted to its page (procedurePageFit) and
+ * mẫu 3's signatures are set at the foot of its last page (orthodonticSignatureFit).
  */
 export async function copiesReadyToPrint(within = 4000): Promise<void> {
   const pictures = Array.from(document.querySelectorAll<HTMLImageElement>(`.${COPY_CLASS} img`));
@@ -105,7 +107,10 @@ export async function copiesReadyToPrint(within = 4000): Promise<void> {
     typeReady(document, within),
   ]);
   await Promise.race([loaded, new Promise((settle) => window.setTimeout(settle, within))]);
-  document.querySelectorAll(`.${COPY_CLASS}`).forEach(fitProcedureRecords);
+  document.querySelectorAll(`.${COPY_CLASS}`).forEach((copy) => {
+    fitProcedureRecords(copy);
+    fitOrthodonticSignatures(copy);
+  });
 }
 
 /**
