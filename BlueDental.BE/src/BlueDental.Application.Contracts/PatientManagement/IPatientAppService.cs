@@ -22,6 +22,9 @@ public interface IPatientAppService : IApplicationService
     /// <summary>Thẻ hồ sơ — replaces the record's tags alone.</summary>
     Task<PatientDto> SetTagsAsync(Guid id, SetPatientTagsDto input);
 
+    /// <summary>Bác sĩ chỉ định (F-99) — sets or clears the record's doctor alone.</summary>
+    Task<PatientDto> SetDesignatedDentistAsync(Guid id, SetPatientDesignatedDentistDto input);
+
     /// <summary>The code the "BE:Common:CreateRecord" dialog opens with.</summary>
     Task<PatientCodeEstimateDto> GetCodeEstimateAsync();
 

@@ -183,6 +183,9 @@ public static class BlueDentalDomainErrorCodes
         /// in a cancelled slip or line (R-1326; any slip of the patient since R-1346).
         /// </summary>
         public const string MedicalRecordServiceNotInSet = "BlueDental:Patient:0041";
+
+        /// <summary>Bác sĩ chỉ định must be an active staff account marked Bác sĩ (F-99).</summary>
+        public const string DesignatedDentistInvalid = "BlueDental:Patient:0042";
     }
 
     public static class Appointments

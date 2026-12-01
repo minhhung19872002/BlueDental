@@ -6176,6 +6176,9 @@ namespace BlueDental.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("DeletionTime");
 
+                    b.Property<Guid?>("DesignatedDentistId")
+                        .HasColumnType("uuid");
+
                     b.PrimitiveCollection<Guid[]>("DiseaseHistoryEntryIds")
                         .IsRequired()
                         .HasColumnType("uuid[]");

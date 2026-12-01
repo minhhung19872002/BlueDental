@@ -1,9 +1,12 @@
+import { useCallback, useEffect, useMemo } from "react";
+import { toast } from "sonner";
 import { Col, DatePicker, Form, Input, InputNumber, Row, Select } from "antd";
 import { TimePicker } from "@/components/TimePicker";
 import { CalendarOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 import { AppDialog } from "@/components/AppDialog";
 import { FloatingField } from "@/components/FloatingField";
+import { useDesignatedDoctorAutofill } from "@/hooks/useDesignatedDoctorAutofill";
 import { useDentistStaffOptions } from "@/hooks/useStaffOptions";
 import { t } from "@/lib/i18n";
 import { CLINIC_HOURS_PICKER_PROPS } from "@/utils/clinicHours";
@@ -39,10 +42,43 @@ function toSlot(values: FormValues): { slotStart: string; slotEnd: string } {
 export function BookAppointmentDialog({ ticket, pending, onSubmit, onClose }: Props) {
   const [form] = Form.useForm<FormValues>();
   const date = Form.useWatch("date", form);
-  const { data: dentists = [] } = useDentistStaffOptions(date?.format("YYYY-MM-DD"));
+  const day = date?.format("YYYY-MM-DD");
+  const { data: dayDentists } = useDentistStaffOptions(day);
   const needsDentist = Boolean(ticket?.patientId);
 
+  // A lead with a record books its Bác sĩ chỉ định unless another is chosen (F-99).
+  const dentistId = Form.useWatch("dentistId", form);
+  const setDoctor = useCallback(
+    (id: string) => form.setFields([{ name: "dentistId", value: id || undefined, errors: [] }]),
+    [form],
+  );
+  const designated = useDesignatedDoctorAutofill({
+    active: needsDentist,
+    patientId: ticket?.patientId ?? "",
+    doctorId: dentistId ?? "",
+    date: day ?? "",
+    setDoctor,
+  });
+  const keptDoctor = designated.kept;
+  const dentists = useMemo(() => {
+    const listed = dayDentists ?? [];
+    if (!keptDoctor || listed.some((o) => o.value === keptDoctor.id)) return listed;
+    return [...listed, { value: keptDoctor.id, label: keptDoctor.name }];
+  }, [dayDentists, keptDoctor]);
+
+  useEffect(() => {
+    if (!designated.offOnDate) return;
+    form.setFields([{ name: "dentistId", errors: [t("Appointment:Form:DesignatedDoctorOff")] }]);
+    return () => form.setFields([{ name: "dentistId", errors: [] }]);
+  }, [designated.offOnDate, form]);
+
   const handleFinish = (values: FormValues) => {
+    if (designated.offOnDate) {
+      const message = t("Appointment:Form:DesignatedDoctorOff");
+      form.setFields([{ name: "dentistId", errors: [message] }]);
+      toast.error(message);
+      return;
+    }
     onSubmit({ ...toSlot(values), dentistId: values.dentistId ?? null, notes: values.notes?.trim() || null });
   };
 

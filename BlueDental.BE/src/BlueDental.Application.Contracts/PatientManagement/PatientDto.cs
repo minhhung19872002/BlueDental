@@ -59,6 +59,9 @@ public class PatientDto : FullAuditedEntityDto<Guid>
 
     /// <summary>Người giám hộ, in the order the dialog lists them.</summary>
     public List<PatientGuardianDto> Guardians { get; set; } = new();
+
+    /// <summary>Bác sĩ chỉ định (F-99) — what a new Tạo lịch hẹn fills in.</summary>
+    public Guid? DesignatedDentistId { get; set; }
 }
 
 /// <summary>One dated line of "BE:Field:ReasonForVisit".</summary>
@@ -411,6 +414,14 @@ public class SetPatientTagsDto
 {
     [Required]
     public List<Guid> TagIds { get; set; } = new();
+}
+
+/// <summary>
+/// Bác sĩ chỉ định, picked on the record's card (F-99). Null clears it.
+/// </summary>
+public class SetPatientDesignatedDentistDto
+{
+    public Guid? DentistId { get; set; }
 }
 
 public class GetPatientListInput : PagedAndSortedResultRequestDto

@@ -16731,3 +16731,49 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Giới hạn đã biết (BA nhận, sửa sau): phiếu không răng chưa có Kiểm tra / Bảo hành theo răng.
 - Test: Domain Labo 88/88, EF mapping 9/9. E2E (build production `vite preview` :8091, BE host :5000 + PostgreSQL thật, 1 worker, đã `env -u E2E_PASSWORD`): `labo-request-slip-ui/api`, `labo-form-layout`, `labo-request-rich-text`, `labo-form-template-api`, `labo-slip-number-api` 54 passed, 2 skipped, 1 failed — "no branch lists the three fixed groups… (R-1340)" đỏ do dữ liệu local còn nhóm TOAN_SU tạo 2026-11-30 bởi build cũ (code không còn seed), không liên quan. Test mới: API "Gửi needs the Yêu cầu…", "a slip without teeth keeps…"; UI "Yêu cầu is what Tạo phiếu Labo waits on…". tsc + eslint sạch.
 - Mức retest: 2 (F-91/F-96 Labo Phiếu yêu cầu).
+
+## R-1356 — Bác sĩ chỉ định theo hồ sơ bệnh nhân, tự điền khi tạo lịch hẹn mới (2026-12-01, mức 3: Bệnh nhân + Lịch hẹn + Tiếp nhận + Ticket, F-99, CHỈ develop)
+- BA: thẻ hồ sơ, cột LỊCH HẸN GẦN NHẤT có thêm "Bác sĩ chỉ định" dưới ô Bác sĩ. Đây là **tự điền, không khoá**: chỉ áp dụng cho lịch hẹn MỚI, người dùng đổi được, lịch đã đặt giữ nguyên. Nếu bác sĩ chỉ định nghỉ ngày đó thì bấm Lưu báo lỗi; tên vẫn hiện, không bị mất.
+- Chủ dự án chốt:
+  - Ô Bác sĩ đã có người (cột lịch, bộ lọc một bác sĩ, người dùng chọn) thì giữ nguyên; chỉ điền khi đang trống.
+  - Tiếp nhận Hẹn tái khám / Đổi lịch hẹn: lấy bác sĩ chỉ định, không có thì lấy bác sĩ của lượt khám.
+  - Không tự đổi khi có bác sĩ thay; trường hợp này ghi vào unknowns.
+  - Hiện cả khi chưa có lịch hẹn.
+  - Muốn đặt cần quyền `Patient.Update`.
+  - Lịch tạm và sửa lịch hẹn cũ: không đổi.
+  - Server không khoá bác sĩ.
+- BE:
+  - `Patient.DesignatedDentistId`.
+  - `PUT /api/v1/app/patients/{id}/designated-dentist` `{dentistId}`; null là bỏ. Chỉ nhận nha sĩ đang hoạt động của chi nhánh, sai thì trả `Patient:0042`.
+  - `PatientDto` / `AppointmentDto.PatientDesignatedDentistId` (thẻ Tiếp nhận đọc từ đây).
+  - Migration `20261201051906_PatientDesignatedDentistR1356`.
+- FE:
+  - `DesignatedDoctorPicker` trên thẻ hồ sơ. Không có quyền thì chỉ xem. Bác sĩ đã xoá hoặc ngưng thì hiện "Bác sĩ không còn hoạt động".
+  - Hook chung `useDesignatedDoctorAutofill` dùng ở `AppointmentEditorModal` (Tạo lịch hẹn: tab Lịch hẹn của hồ sơ, Lịch hẹn danh sách/lịch, dashboard, CSKH/Zalo), `ReceptionNewDrawer` (Tạo tiếp nhận) và `BookAppointmentDialog` (Ticket → Đặt lịch hẹn).
+  - Hook chỉ ghi đè bác sĩ do chính nó điền. Đổi bệnh nhân thì đổi theo. Bác sĩ nghỉ thì giữ tên và chặn Lưu (`Appointment:Form:DesignatedDoctorOff` + toast, không gửi POST).
+  - `ReceptionPage` dùng `defaultDoctorId = patientDesignatedDentistId ?? doctorId`.
+- Không áp dụng, có chủ đích:
+  - Dialog Labo đặt lịch: giữ bác sĩ của đơn.
+  - `RecallDialog`: tạo tái khám, không phải lịch hẹn.
+  - Lịch tạm.
+  - Sửa lịch hẹn có sẵn.
+- Lỗi tìm ra khi retest và đã sửa: picker chỉ định dùng chung class `pd-appt-doctor-picker` với ô Bác sĩ của thẻ, làm `patient-appointment:541` vi phạm strict mode. Đã tách thành class riêng `pd-designated-doctor-picker`, CSS dùng chung một rule.
+- Test:
+  - BE: Domain `PatientDesignatedDentistTests` 4/4, EF `PatientDesignatedDentistPersistenceTests` 1/1, Application `PatientAppServiceContractTests` 8/8.
+  - E2E `patient-designated-dentist.spec.ts` 10/10. Chạy trên build production `vite preview` :8102, host :5000 + PostgreSQL thật, đăng nhập thật, không chặn request.
+  - Ca biên đã phủ:
+    - Trợ thủ, GUID lạ hoặc nha sĩ đã xoá thì trả `0042`; null thì bỏ chỉ định; chi nhánh 2 bị từ chối.
+    - Đặt / đổi / bỏ giữ nguyên sau khi tải lại trang.
+    - Vai trò chỉ có quyền xem: picker bị khoá, PUT trả 403.
+    - Đổi bác sĩ khi tạo lịch: lịch đã đặt giữ bác sĩ cũ.
+    - Đổi bệnh nhân P1→P2→P3 thì bác sĩ đổi theo; bác sĩ chọn tay được giữ.
+    - Bác sĩ nghỉ: báo lỗi, toast, 0 POST; đổi ngày hoặc chọn bác sĩ khác thì hết lỗi (cả Tạo lịch hẹn và Tạo tiếp nhận).
+    - Ticket.
+    - Đổi lịch hẹn: không có bác sĩ chỉ định thì lấy bác sĩ của lượt khám.
+    - Bác sĩ đã xoá thì không tự điền.
+  - Retest mức 3 (appointment-filter-doctor-prefill, doctor-day-off-pickers, patient-appointment, patient-pickers, reception-doctor-roles, reception-follow-up(-shifts), reception, marketing-ticket*): 56 xanh, 4 đỏ.
+    - `patient-appointment:541`: đã sửa ở trên, chạy lại thì xanh.
+    - `reception-follow-up:453` và `:770`: xanh khi chạy riêng (flake do tải).
+    - `reception-follow-up-shifts:130`: lỗi của spec theo ngày. `DAY_OFF = nextMonth(10)` = Chủ nhật 10/01/2027, còn `MORNING_OFF` 12/01 nằm ở tuần sau trên thanh tuần nên không có nút. Không liên quan F-99.
+  - tsc, eslint và build production đều sạch.
+- Mức retest: 3. Ảnh hưởng F-06/F-07 (thẻ hồ sơ), Lịch hẹn, Tiếp nhận (F-45 trở lại), F-55 Ticket.

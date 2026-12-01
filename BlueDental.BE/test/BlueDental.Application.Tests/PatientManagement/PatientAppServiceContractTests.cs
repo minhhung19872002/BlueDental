@@ -74,4 +74,18 @@ public class PatientAppServiceContractTests
         // The patient's own branch decides which tags count, never the request.
         typeof(SetPatientTagsDto).GetProperty("BranchId").ShouldBeNull();
     }
+
+    [Fact]
+    public void SetDesignatedDentistAsync_Should_Require_Patient_Update()
+    {
+        // F-99: the same right as the card's pencil; the record's branch comes
+        // from the record itself, never the body.
+        var method = _serviceType.GetMethod("SetDesignatedDentistAsync");
+        method.ShouldNotBeNull();
+        method.GetCustomAttribute<AuthorizeAttribute>()!.Policy
+            .ShouldBe(BlueDental.Permissions.BlueDentalAbilityPermissions.Patient.Update);
+        typeof(SetPatientDesignatedDentistDto).GetProperty("BranchId").ShouldBeNull();
+        typeof(SetPatientDesignatedDentistDto).GetProperty("DentistId")!.PropertyType
+            .ShouldBe(typeof(Guid?));
+    }
 }

@@ -147,6 +147,7 @@ interface ServerAppointmentDto {
   followUpAt: string | null;
   patientYearOfBirth: number | null;
   patientTagIds: string[] | null;
+  patientDesignatedDentistId?: string | null;
 }
 
 /** The statuses that hold a doctor's time: everything but cancelled and no-show. */
@@ -183,6 +184,7 @@ function mapAppointmentDto(dto: ServerAppointmentDto): ReceptionItem {
     patientPhone: dto.patientPhone ?? "",
     patientYearOfBirth: dto.patientYearOfBirth ?? undefined,
     patientTagIds: dto.patientTagIds ?? [],
+    patientDesignatedDentistId: dto.patientDesignatedDentistId ?? null,
     patientType: "New",
     doctorId: dto.dentistId ?? "",
     doctorName: dto.dentistName || t("Reception:Doctor"),

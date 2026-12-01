@@ -429,6 +429,31 @@ public class PatientAppService : BlueDentalAppService, IPatientAppService
         return MapToDto(patient);
     }
 
+    /// <summary>
+    /// Bác sĩ chỉ định (F-99), picked on the record's card. Only a default for
+    /// the next Tạo lịch hẹn — the editor may still book someone else, so no
+    /// booking is checked against it here.
+    /// </summary>
+    [Authorize(BlueDentalAbilityPermissions.Patient.Update)]
+    public async Task<PatientDto> SetDesignatedDentistAsync(Guid id, SetPatientDesignatedDentistDto input)
+    {
+        var patient = await _repository.GetAsync(id);
+        GuardBranchAccess(patient);
+
+        var dentistId = input.DentistId == Guid.Empty ? null : input.DentistId;
+        if (dentistId is Guid picked && picked != patient.DesignatedDentistId)
+        {
+            var user = await _userRepository.FindAsync(picked, includeDetails: false);
+            if (user is null || !user.IsActive || user.ExtraProperties.GetOrDefault("IsDentist") is not true)
+                throw new BusinessException(BlueDentalDomainErrorCodes.PatientManagement.DesignatedDentistInvalid);
+        }
+
+        patient.SetDesignatedDentist(dentistId);
+
+        await _repository.UpdateAsync(patient, autoSave: true);
+        return MapToDto(patient);
+    }
+
     [Authorize(BlueDentalAbilityPermissions.Patient.Update)]
     public async Task DeactivateAsync(Guid id)
     {
@@ -1055,6 +1080,7 @@ public class PatientAppService : BlueDentalAppService, IPatientAppService
         TagIds = patient.TagIds.ToList(),
         DiseaseHistoryEntryIds = patient.DiseaseHistoryEntryIds.ToList(),
         Guardians = patient.Guardians.Select(MapGuardian).ToList(),
+        DesignatedDentistId = patient.DesignatedDentistId,
         CreationTime = patient.CreationTime,
         CreatorId = patient.CreatorId,
         LastModificationTime = patient.LastModificationTime,

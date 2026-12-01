@@ -78,6 +78,11 @@ public sealed class PatientController(IPatientAppService service) : BlueDentalCo
     public Task<PatientDto> SetTagsAsync(Guid id, [FromBody] SetPatientTagsDto input) =>
         service.SetTagsAsync(id, input);
 
+    /// <summary>Bác sĩ chỉ định (F-99) — sets or clears the record's doctor alone.</summary>
+    [HttpPut("{id:guid}/designated-dentist")]
+    public Task<PatientDto> SetDesignatedDentistAsync(Guid id, [FromBody] SetPatientDesignatedDentistDto input) =>
+        service.SetDesignatedDentistAsync(id, input);
+
     [HttpPost("{id:guid}/deactivate")]
     public Task DeactivateAsync(Guid id) => service.DeactivateAsync(id);
 }

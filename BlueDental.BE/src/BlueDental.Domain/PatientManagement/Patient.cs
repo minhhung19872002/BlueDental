@@ -81,6 +81,13 @@ public class Patient : FullAuditedAggregateRoot<Guid>
     public string? LegacyId { get; private set; }
 
     /// <summary>
+    /// Bác sĩ chỉ định (F-99) — an IdentityUser flagged IsDentist. Only a
+    /// default for the next booking, never a lock: the editor fills it in and
+    /// the user may pick someone else.
+    /// </summary>
+    public Guid? DesignatedDentistId { get; private set; }
+
+    /// <summary>
     /// Lý do đến khám — a dated list, not one note. The profile card prints
     /// every line; the hồ sơ dialog only ever edits the root one.
     /// </summary>
@@ -320,6 +327,16 @@ public class Patient : FullAuditedAggregateRoot<Guid>
     {
         _tagIds.Clear();
         _tagIds.AddRange(tagIds.Distinct());
+        return this;
+    }
+
+    /// <summary>
+    /// Bác sĩ chỉ định — the doctor a new Tạo lịch hẹn fills in for this
+    /// patient (F-99). Null takes it off. Bookings already made keep theirs.
+    /// </summary>
+    public Patient SetDesignatedDentist(Guid? dentistId)
+    {
+        DesignatedDentistId = dentistId == Guid.Empty ? null : dentistId;
         return this;
     }
 
