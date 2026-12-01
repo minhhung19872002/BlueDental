@@ -237,7 +237,7 @@ export function treatmentConsentFieldValues(
  *
  * A day is one block (drawio, P1810): its time is printed once, on its first
  * row; each diagnosis worked that day is a row of its own, with what was done
- * for it beside it — "Dịch vụ: …", then a line per tooth.
+ * for it beside it — a line per tooth.
  */
 function treatmentTrackingValues(facts: SheetFactsDto, values: FieldValues, teeth: TeethLabel) {
   const days = new Map<string, SheetFactsVisitDto[]>();
@@ -272,10 +272,10 @@ function treatmentTrackingValues(facts: SheetFactsDto, values: FieldValues, teet
 }
 
 /**
- * "Dịch vụ: Chữa tủy" then "- Răng 16 - Lấy tủy", one line per công đoạn,
- * service by service. The công đoạn are listed under their service, each
- * opening with "-"; the service line heads them and takes none (owner,
- * 2026-10-19). A line that only runs on past the cell's width takes none either.
+ * "- Răng 16 - Lấy tủy", one line per công đoạn, service by service, each
+ * opening with "-" (owner, 2026-10-19). No "Dịch vụ: …" line heads them any
+ * more (clinic, 2026-12-01: "không cần fill cái dòng dịch vụ, giữ mấy cái -
+ * là được"). A line that only runs on past the cell's width takes no "-".
  */
 function treatmentDetail(visits: readonly SheetFactsVisitDto[], teeth: TeethLabel): string {
   const byService = new Map<string, SheetFactsVisitDto[]>();
@@ -284,8 +284,7 @@ function treatmentDetail(visits: readonly SheetFactsVisitDto[], teeth: TeethLabe
   }
 
   const lines: string[] = [];
-  for (const [service, worked] of byService) {
-    lines.push(`Dịch vụ: ${service}`);
+  for (const worked of byService.values()) {
     for (const visit of worked) {
       const label = visit.toothCodes.length ? teeth(visit.toothCodes) : "";
       const tooth = label && /^\d/.test(label) ? `Răng ${label}` : label;

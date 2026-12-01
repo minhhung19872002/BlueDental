@@ -311,15 +311,10 @@ test.describe("Bệnh án — sheets filled from the set's treatment slips (P181
     await expect(wholeCell(page, "treatment-tracking.page-1.row-1.diagnosis-progress")).toContainText(
       acrossLines(patient.diagnosisName),
     );
-    // One line a service and a tooth: the cell's blank flows onto dotted lines of its own.
+    // A line a tooth, opening with "-"; no "Dịch vụ: …" line over them (clinic, 2026-12-01).
     const detail = wholeCell(page, "treatment-tracking.page-1.row-1.treatment-detail");
-    await expect(
-      sheet(page).locator('[data-flow-of="treatment-tracking.page-1.row-1.treatment-detail"]').first(),
-    ).toBeAttached();
-    // The công đoạn are listed under their service with "-"; the service line takes none.
-    await expect(detail).toContainText("Dịch vụ: ");
-    await expect(detail).not.toContainText("- Dịch vụ: ");
     await expect(detail).toContainText(acrossLines("- Răng 12 - Lấy tủy E2E"));
+    await expect(detail).not.toContainText("Dịch vụ:");
 
     // The other two slips finished too: now the cover shows the end, after a reload.
     await treat(page, patient, second.id, "Trám bít E2E");

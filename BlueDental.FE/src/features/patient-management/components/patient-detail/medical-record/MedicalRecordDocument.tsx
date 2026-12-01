@@ -26,6 +26,7 @@ import { fitBlanksToLines } from "./fitBlanks";
 import { holdLines } from "./holdLines";
 import { whenSheetTypeReady } from "./sheetFont";
 import { flowLongBlanks, flowedText, isPartOf, writeFlowed } from "./flowLines";
+import { attachFixedLines, fitWrittenToLines, hasFixedLines } from "./fixedLines";
 import { attachMultiLineSelect } from "./multiLineSelect";
 import { attachSheetUndo, createSheetHistory } from "./sheetHistory";
 import { attachSheetPaste } from "./sheetPaste";
@@ -193,9 +194,11 @@ export function MedicalRecordDocument({
     // blank whose text runs past its line goes on to lines of its own, then a
     // line the larger letters still break takes its letters down until it holds.
     // Each blank may grow only to the end of its line, so writing never runs
-    // past the margin.
+    // past the margin. On mẫu 2, whose lines are fixed, a value too long for
+    // its line goes on to the dotted lines under it instead (fixedLines).
     fitBlanksToLines(doc);
     capBlanksToLines(doc);
+    fitWrittenToLines(doc);
     flowLongBlanks(doc);
     holdLines(doc);
 
@@ -244,6 +247,8 @@ export function MedicalRecordDocument({
 
     // Enter moves to the blank below, or adds one; see lineEditing.
     const detachLines = editable ? attachLineEditing(doc, changed, record) : () => undefined;
+    // Mẫu 2: nothing written runs on to a line of its own; see fixedLines.
+    const detachFixed = editable && hasFixedLines(doc) ? attachFixedLines(doc) : () => undefined;
 
     // A selection can run across the sheet's lines, for copying; see multiLineSelect.
     const detachSelect = editable ? attachMultiLineSelect(doc, history) : () => undefined;
@@ -262,6 +267,7 @@ export function MedicalRecordDocument({
         detachHandles();
         detachDrawing();
         detachLines();
+        detachFixed();
         detachSelect();
         detachPaste();
         detachUndo();
