@@ -532,7 +532,7 @@ public class AppointmentAppService : ApplicationService, IAppointmentAppService
         GuardBranchAccess(appointment);
         appointment.EnsureSeriesSessionEditable();
         var before = await SnapshotAsync(appointment);
-        var slot = new AppointmentSlot(input.SlotStart, input.SlotEnd);
+        var slot = appointment.SlotForEdit(input.SlotStart, input.SlotEnd);
         var dentistId = input.DentistId ?? appointment.DentistId;
 
         if (appointment.PatientId != Guid.Empty

@@ -259,6 +259,51 @@ public class AppointmentTests
         Assert.Equal(AppointmentStatus.CheckedIn, appointment.Status);
     }
 
+    /// <summary>R-1354: Khách đang chờ may keep or take a time that has passed.</summary>
+    [Fact]
+    public void SlotForEdit_Should_Let_A_Waiting_Patient_Take_A_Past_Time()
+    {
+        var appointment = NewAppointment();
+        appointment.Confirm();
+        appointment.CheckIn();
+        var past = DateTimeOffset.UtcNow.AddHours(-2);
+
+        var slot = appointment.SlotForEdit(past, past.AddMinutes(30));
+        appointment.Reschedule(slot);
+
+        Assert.Equal(past, appointment.Slot.Start);
+        Assert.Equal(AppointmentStatus.CheckedIn, appointment.Status);
+    }
+
+    [Fact]
+    public void SlotForEdit_Should_Refuse_A_Past_Time_To_A_Booking_Not_Waiting()
+    {
+        var booked = NewAppointment();
+        var inChair = NewAppointment();
+        inChair.Confirm();
+        inChair.CheckIn();
+        inChair.Start();
+        var past = DateTimeOffset.UtcNow.AddHours(-2);
+
+        foreach (var appointment in new[] { booked, inChair })
+        {
+            var error = Assert.Throws<BusinessException>(() => appointment.SlotForEdit(past, past.AddMinutes(30)));
+            Assert.Equal(BlueDentalDomainErrorCodes.Appointments.SlotInThePast, error.Code);
+        }
+    }
+
+    [Fact]
+    public void SlotForEdit_Should_Still_Refuse_An_End_Not_After_The_Start_For_A_Waiting_Patient()
+    {
+        var appointment = NewAppointment();
+        appointment.Confirm();
+        appointment.CheckIn();
+        var past = DateTimeOffset.UtcNow.AddHours(-2);
+
+        Assert.Throws<BusinessException>(() => appointment.SlotForEdit(past, past));
+        Assert.Throws<BusinessException>(() => appointment.SlotForEdit(past, past.AddMinutes(-15)));
+    }
+
     [Fact]
     public void Reschedule_Should_Move_A_Late_Appointment_And_Leave_It_Late()
     {

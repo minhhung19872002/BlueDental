@@ -55,6 +55,14 @@ public class AppointmentSlot : ValueObject
     public static AppointmentSlot Imported(DateTimeOffset start, DateTimeOffset end) =>
         new(start, end, allowPast: true);
 
+    /// <summary>
+    /// The slot of a Khách đang chờ — arrived, not yet in the chair (R-1354):
+    /// the patient is already in the clinic, so the booked time may lie in the
+    /// past or be moved to a past one; the other rules still hold.
+    /// </summary>
+    public static AppointmentSlot ForWaitingPatient(DateTimeOffset start, DateTimeOffset end) =>
+        new(start, end, allowPast: true);
+
     public bool OverlapsWith(AppointmentSlot other)
     {
         return Start < other.End && End > other.Start;
