@@ -15,9 +15,10 @@
  *   - a value longer than its line — the record's diagnoses, a paste, a
  *     picked suggestion, a sheet written before the lines were fixed — goes
  *     on to the empty dotted lines the form prints under it, word by word, as
- *     a pen would; with none left, the last line takes the rest in smaller
- *     letters, and what does not fit even then is cut (spillToLines). No line
- *     is ever added.
+ *     a pen would; what is left when they run out is not written (spillToLines).
+ *     The letters stay their size (clinic, 2026-12-01: "font chữ phải giữ
+ *     nguyên không được nhỏ size lại, nếu không đủ thì không cho nhập nữa").
+ *     No line is ever added.
  */
 
 const FIXED_SHEET_SELECTOR = '.nfc-tpl[data-form="2"]';
@@ -93,33 +94,6 @@ export function keepToLine(blank: HTMLElement) {
 
 const LINE_BREAK = String.fromCharCode(10);
 
-/** Letters are taken down no further than this to keep a value on its line. */
-const SMALLEST_LETTERS = 0.7;
-const LETTER_STEP = 0.05;
-
-/**
- * Sets the blank's letters smaller, a step at a time, until its text sits on
- * its line. The blank keeps the width it had, so what follows on its line
- * stays put. False, and the letters as they were, when even the smallest
- * does not do.
- */
-function shrinkToLine(blank: HTMLElement): boolean {
-  const view = blank.ownerDocument.defaultView;
-  const style = view?.getComputedStyle(blank);
-  const size = parseFloat(style?.fontSize ?? "") || 16;
-  const padding = (parseFloat(style?.paddingLeft ?? "") || 0) + (parseFloat(style?.paddingRight ?? "") || 0);
-  const width = (blank.getBoundingClientRect().width - padding).toFixed(2);
-  for (let scale = 1 - LETTER_STEP; scale >= SMALLEST_LETTERS - 1e-6; scale -= LETTER_STEP) {
-    // Important: mẫu 2 sets every span with a font size of its own back to the line's (sheetCss).
-    blank.style.setProperty("font-size", `${(size * scale).toFixed(2)}px`, "important");
-    blank.style.setProperty("min-width", `${width}px`, "important");
-    if (onOneLine(blank)) return true;
-  }
-  blank.style.removeProperty("font-size");
-  blank.style.removeProperty("min-width");
-  return false;
-}
-
 /** The empty dotted line the form prints right under `blank`'s line, if there is one. */
 function emptyLineBelow(blank: Element): HTMLElement | null {
   const next = blank.closest("p, h1, h2, h3, h4, li")?.nextElementSibling;
@@ -137,6 +111,8 @@ function emptyLineBelow(blank: Element): HTMLElement | null {
 function fillLine(blank: HTMLElement, text: string): string {
   blank.textContent = text;
   if (onOneLine(blank)) return "";
+  // Cut, it keeps the width it had written long — its cap (capBlanks) — so what follows on its line stays put.
+  if (blank.style.maxWidth) blank.style.setProperty("min-width", blank.style.maxWidth, "important");
   const words = text.split(" ");
   let fits = 0;
   let over = words.length;
@@ -158,8 +134,9 @@ function fillLine(blank: HTMLElement, text: string): string {
 /**
  * Keeps the blank's value on the lines the form prints for it: its own line,
  * then each empty dotted line under it, word by word — a line break in the
- * value starts the next line. With no empty line left, the last one written
- * takes the rest in smaller letters, and cuts what does not fit even then.
+ * value starts the next line. With no empty line left, the rest goes on at
+ * the end of the last line written, as much as it holds; what does not fit
+ * is not written — the letters keep their size.
  */
 export function spillToLines(field: HTMLElement) {
   let rest = field.textContent ?? "";
@@ -174,8 +151,8 @@ export function spillToLines(field: HTMLElement) {
     line = rest ? emptyLineBelow(line) : null;
   }
   if (!rest) return;
-  last.textContent = [last.textContent, rest.split(LINE_BREAK).join(" ")].filter(Boolean).join(" ");
-  if (!shrinkToLine(last)) fillLine(last, last.textContent ?? "");
+  const written = last.textContent ?? "";
+  if (onOneLine(last)) fillLine(last, [written, rest.split(LINE_BREAK).join(" ")].filter(Boolean).join(" "));
 }
 
 /**

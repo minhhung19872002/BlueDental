@@ -16670,3 +16670,9 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `sheetFacts.treatmentDetail`: không còn dòng "Dịch vụ: <tên>"; mỗi công đoạn vẫn một dòng "- Răng 14 - …", nhóm theo dịch vụ như trước.
 - E2E `medical-record-sheet-facts` "numbers, dates, doctors, costs and the treatment log reach the sheets…": kiểm "- Răng 12 - Lấy tủy E2E" và không có "Dịch vụ:" — xanh.
 - Mức retest: 2 (F-30 bệnh án — mẫu 8).
+
+## R-1353 — Mẫu 2: chữ giữ nguyên cỡ; hết dòng thì không nhận thêm (2026-12-01, mức 2: Bệnh án — mẫu 2 màn hình, bản in)
+- Yêu cầu (ảnh mục 5 chẩn đoán dài, dòng 2 chữ nhỏ lại): "font chữ phải giữ nguyên không được nhỏ size lại, nếu không đủ thì không cho nhập nữa thôi, ráng chịu vậy".
+- `fixedLines.ts`: bỏ thu nhỏ chữ (R-1351 thu tối đa 70%). Giá trị dài (chẩn đoán tự điền, phiếu cũ, dán, chọn gợi ý) vẫn điền tiếp xuống các dòng chấm trống có sẵn; hết dòng thì phần dư nối vào cuối dòng cuối tới đâu vừa tới đó, còn lại không ghi — cắt ở ranh giới từ, cỡ chữ không đổi. Ô bị cắt giữ nguyên độ rộng (min-width = cap) để chữ sau nó trên dòng không lệch.
+- Kiểm: bản in thử chẩn đoán 8 mục + địa chỉ "Nguyễn Huệ, Quận 1, TP.HCM": mọi chữ 11pt, mục 5 hai dòng, "Thôn, phố" còn "Nguyễn Huệ, Quận 1,", vẫn 3 trang. E2E (build production :8080, API + PostgreSQL thật) 8 test mẫu 2 + "address…", "every form shares…", "browser extension…" xanh.
+- Mức retest: 2 (F-30 bệnh án — mẫu 2).
