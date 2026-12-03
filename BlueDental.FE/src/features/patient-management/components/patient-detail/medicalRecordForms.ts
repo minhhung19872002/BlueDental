@@ -8,10 +8,9 @@ import {
  * order and wording, then the clinic's own (mẫu 10), each with the tint and
  * accent it draws the row in.
  *
- * The colours are the clinic's redrawn index (Main.dc.html, R-1345), six of
- * them cycling from purple: row 7 repeats row 1. Each is a [tint, accent, soft]
- * triple — the open row's background, the dot / "+" / open copy's colour, and
- * the rule down the left of the form's copies.
+ * The colours cycle through seven: rows 8 and 9 repeat rows 1 and 2, which is
+ * what the reference does, and row 10 carries the cycle on to row 3's. Measured
+ * off its own computed styles — see docs/clone/pages/patient-detail.md §Bệnh án.
  */
 export interface MedicalRecordFormSpec {
   form: MedicalRecordForm;
@@ -23,11 +22,11 @@ export interface MedicalRecordFormSpec {
    * title a new sheet is saved under.
    */
   label: string;
-  /** Background of the open row and of the open copy. */
+  /** Row background. */
   tint: string;
-  /** The dot, the "+" and the open copy's `Bản NN`. */
+  /** Button fill and icon colour. */
   accent: string;
-  /** The rule down the left of the form's copies. */
+  /** Icon chip background. */
   iconBg: string;
   /**
    * Whether the form has any blanks to type into. All of them do, now that each is
@@ -73,27 +72,27 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     fillable: true,
     index: 1,
     label: "Bìa hồ sơ bệnh án",
-    tint: "#f3f1ff",
-    accent: "#6d5df5",
-    iconBg: "#d6d0fd",
+    tint: "#f4f8ff",
+    accent: "#3075cc",
+    iconBg: "#e5f0ff",
   },
   {
     form: MEDICAL_RECORD_FORM.OutpatientDental,
     fillable: true,
     index: 2,
     label: "Bệnh án ngoại trú Răng Hàm Mặt",
-    tint: "#e9f7f4",
-    accent: "#13897a",
-    iconBg: "#b5e3da",
+    tint: "#f0fbf9",
+    accent: "#22b5a6",
+    iconBg: "#d8f6f2",
   },
   {
     form: MEDICAL_RECORD_FORM.Orthodontic,
     fillable: true,
     index: 3,
     label: "Bệnh án chỉnh nha",
-    tint: "#fdf1e7",
-    accent: "#b85a1c",
-    iconBg: "#f3c9a6",
+    tint: "#fff7f1",
+    accent: "#d97a40",
+    iconBg: "#ffe6d5",
   },
   {
     form: MEDICAL_RECORD_FORM.GeneralConsultation,
@@ -102,9 +101,9 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     dateFieldKeys: ["general-consultation.text.14", "consultation.text.4"],
     index: 4,
     label: "Phiếu Tư Vấn Tổng Quát",
-    tint: "#edf3fe",
-    accent: "#2f6fd6",
-    iconBg: "#c3d6f7",
+    tint: "#faf6ff",
+    accent: "#a174e0",
+    iconBg: "#eee1ff",
   },
   {
     form: MEDICAL_RECORD_FORM.TreatmentConsent,
@@ -114,9 +113,9 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     dateFieldKeys: ["consultation.text.4"],
     index: 5,
     label: "Phiếu tư vấn và xác nhận đồng ý điều trị",
-    tint: "#fceff5",
-    accent: "#b83a78",
-    iconBg: "#f0c3da",
+    tint: "#fff9ef",
+    accent: "#e2a32a",
+    iconBg: "#fff0d5",
   },
   {
     form: MEDICAL_RECORD_FORM.SurgeryConsent,
@@ -125,18 +124,18 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     doctorFieldKeys: { name: ["surgery-consent.text.1"], jobTitle: ["surgery-consent.text.2"] },
     index: 6,
     label: "Giấy đồng ý thực hiện phẫu thuật/thủ thuật",
-    tint: "#eef7ef",
-    accent: "#3b7f45",
-    iconBg: "#c4e2c8",
+    tint: "#f2fcf5",
+    accent: "#18aa65",
+    iconBg: "#ddf8e5",
   },
   {
     form: MEDICAL_RECORD_FORM.SurgeryRecord,
     fillable: true,
     index: 7,
     label: "Phiếu phẫu thuật/thủ thuật",
-    tint: "#f3f1ff",
-    accent: "#6d5df5",
-    iconBg: "#d6d0fd",
+    tint: "#fff5f7",
+    accent: "#f05d79",
+    iconBg: "#ffe1e7",
   },
   {
     form: MEDICAL_RECORD_FORM.TreatmentFollowUp,
@@ -146,9 +145,9 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     dateLabel: "Patient:MedRecord:PerformedDate",
     index: 8,
     label: "Phiếu theo dõi điều trị",
-    tint: "#e9f7f4",
-    accent: "#13897a",
-    iconBg: "#b5e3da",
+    tint: "#f4f8ff",
+    accent: "#3075cc",
+    iconBg: "#e5f0ff",
   },
   {
     form: MEDICAL_RECORD_FORM.CareSheet,
@@ -158,9 +157,9 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     dateLabel: "Patient:MedRecord:PerformedDate",
     index: 9,
     label: "Phiếu chăm sóc",
-    tint: "#fdf1e7",
-    accent: "#b85a1c",
-    iconBg: "#f3c9a6",
+    tint: "#f0fbf9",
+    accent: "#22b5a6",
+    iconBg: "#d8f6f2",
   },
   {
     // The clinic's own contract and the agreement attached to it (.docx,
@@ -169,9 +168,9 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     fillable: true,
     index: 10,
     label: "Hợp đồng thỏa thuận niềng răng",
-    tint: "#edf3fe",
-    accent: "#2f6fd6",
-    iconBg: "#c3d6f7",
+    tint: "#fff7f1",
+    accent: "#d97a40",
+    iconBg: "#ffe6d5",
   },
   {
     // The clinic's own paper forms (2026-11-16), named as they are printed;
@@ -186,18 +185,18 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     },
     index: 11,
     label: "Bảng kiểm an toàn phẫu thuật",
-    tint: "#fceff5",
-    accent: "#b83a78",
-    iconBg: "#f0c3da",
+    tint: "#faf6ff",
+    accent: "#a174e0",
+    iconBg: "#eee1ff",
   },
   {
     form: MEDICAL_RECORD_FORM.SurgicalCountSheet,
     fillable: true,
     index: 12,
     label: "Bảng kiểm đếm gạc, dụng cụ sắc nhọn, dụng cụ",
-    tint: "#eef7ef",
-    accent: "#3b7f45",
-    iconBg: "#c4e2c8",
+    tint: "#fff9ef",
+    accent: "#e2a32a",
+    iconBg: "#fff0d5",
   },
 ];
 

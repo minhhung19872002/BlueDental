@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { login, runId } from "./fixtures/auth";
 import { SETS_API, SHEETS_API, openBenhAn, seedPatientWithSlips } from "./fixtures/medicalRecordSet";
 import { call, firstBranchId } from "./fixtures/timekeepingStaff";
-import { expandForm } from "./fixtures/medicalRecordIndex";
 
 /**
  * Feature: "Gợi ý khi nhập" on Bệnh án mẫu 2 (R-1219, clinic 2026-11-12).
@@ -114,7 +113,7 @@ test.describe("Bệnh án mẫu 2 — gợi ý khi nhập", () => {
     expect(cover.body).toEqual([]);
 
     await openBenhAn(page, c.id);
-    await (await expandForm(page, FORM_ROW)).locator(".pd-sheet-card", { hasText: title })
+    await page.locator(".pd-medical-form", { hasText: FORM_ROW }).locator(".pd-sheet-card", { hasText: title })
       .locator(".pd-sheet-open").click();
     const sheet = page.frameLocator(".mr-doc-frame");
     const blank = (field: string) => sheet.locator(`[data-medical-record-field="${field}"]`);
@@ -180,7 +179,7 @@ test.describe("Bệnh án mẫu 2 — gợi ý khi nhập", () => {
     expect(values[SPECIALTY]).toBe(`${sharedSpecialty} (đã điều trị)`);
 
     await page.reload();
-    await (await expandForm(page, FORM_ROW)).locator(".pd-sheet-card", { hasText: title })
+    await page.locator(".pd-medical-form", { hasText: FORM_ROW }).locator(".pd-sheet-card", { hasText: title })
       .locator(".pd-sheet-open").click();
     await expect(blank(DIAGNOSIS)).toHaveText(sharedDiagnosis);
   });
@@ -221,7 +220,7 @@ test.describe("Bệnh án mẫu 2 — gợi ý khi nhập", () => {
     expect(diagnosis.values).toContain(diagnosisLine);
 
     await openBenhAn(page, c.id);
-    await (await expandForm(page, FORM_ROW)).locator(".pd-sheet-card", { hasText: title })
+    await page.locator(".pd-medical-form", { hasText: FORM_ROW }).locator(".pd-sheet-card", { hasText: title })
       .locator(".pd-sheet-open").click();
     const sheet = page.frameLocator(".mr-doc-frame");
     const blank = (field: string) => sheet.locator(`[data-medical-record-field="${field}"]`);
@@ -287,7 +286,7 @@ test.describe("Bệnh án mẫu 2 — gợi ý khi nhập", () => {
     await page.locator(".pd-medical-bar").getByRole("button", { name: "Lưu" }).click();
     await expect(page.getByText("Đã lưu phiếu bệnh án").first()).toBeVisible();
     await page.reload();
-    await (await expandForm(page, FORM_ROW)).locator(".pd-sheet-card", { hasText: title })
+    await page.locator(".pd-medical-form", { hasText: FORM_ROW }).locator(".pd-sheet-card", { hasText: title })
       .locator(".pd-sheet-open").click();
     await expect(blank("outpatient-dental.text.31")).toHaveText(line(12));
     await expect(blank("outpatient-dental.text.44")).toHaveText(`${diagnosisLine} hàm dưới`);

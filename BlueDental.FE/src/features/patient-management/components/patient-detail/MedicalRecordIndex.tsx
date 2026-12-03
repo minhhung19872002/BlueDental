@@ -1,26 +1,21 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { Button } from "antd";
+import { FileTextOutlined, PlusOutlined } from "@ant-design/icons";
+import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { t } from "@/lib/i18n";
 import type { PatientMedicalRecordDto } from "../../api/medicalRecordApi";
 import type { MedicalRecordFormSpec } from "./medicalRecordForms";
-import { MedicalRecordFormRow } from "./MedicalRecordFormRow";
-import { MEDICAL_INDEX_ID } from "./MedicalRecordIndexToggle";
-import { MedicalRecordIndexTools } from "./MedicalRecordIndexTools";
-import { useMedicalRecordIndex } from "./useMedicalRecordIndex";
+import { MedicalRecordSheetCard } from "./MedicalRecordSheetCard";
 
 /**
  * "Mục lục bệnh án" — the left panel of the Bệnh án view.
  *
- * Its head is the bộ hồ sơ being shown (`head`), kept as it was when the BA
- * redrew the rest (R-1345, Main.dc.html): below it a search and "Mở hết / Thu
- * gọn", then one folding row per form the set shows, its copies nested under
- * it while it is open.
- *
- * Folded, the panel is hidden whole and the sheet takes the width; the button
- * that brings it back is in the sheet's head (MedicalRecordIndexToggle). It
- * stays mounted meanwhile, so the search and the open rows survive the fold.
+ * Its head is the bộ hồ sơ being shown (`head`); below it, each form the set
+ * shows is a tinted row carrying its own `+ Thêm`, and every sheet made from
+ * that form in this set is nested underneath it as a card.
  */
 
-/** What a sheet row can be asked to do; an absent action is not offered. */
+/** What a sheet card can be asked to do; an absent action is not offered. */
 export interface SheetCardActions {
   onSelect: (sheet: PatientMedicalRecordDto) => void;
   onPrint: (sheet: PatientMedicalRecordDto) => void;
@@ -35,14 +30,23 @@ interface Props {
   forms: MedicalRecordFormSpec[];
   /** The set's sheets the index lists — without the cancelled ones when the set hides them. */
   sheets: PatientMedicalRecordDto[];
-  /** `Bản NN` of a sheet, counted over every sheet of its form, hidden ones too (R-1331). */
+  /** `Bản NN` of a sheet, counted over every sheet of its form, hidden ones too. */
   ordinalOf: (sheet: PatientMedicalRecordDto) => number;
   activeId: string | null;
   collapsed: boolean;
   adding: boolean;
-  onCollapse: () => void;
+  onToggleCollapse: () => void;
   onAdd?: (spec: MedicalRecordFormSpec) => void;
   actions: SheetCardActions;
+}
+
+/** "2 bản · 1 đã hủy" under a form's name; "Chưa có phiếu" when there is none. */
+function copiesLine(own: PatientMedicalRecordDto[]): string {
+  if (own.length === 0) return t("Patient:MedRecord:NoCopy");
+  const cancelled = own.filter((sheet) => sheet.cancelledAt).length;
+  return cancelled
+    ? t("Patient:MedRecord:CopyCountCancelled", own.length, cancelled)
+    : t("Patient:MedRecord:CopyCount", own.length);
 }
 
 export function MedicalRecordIndex({
@@ -53,50 +57,88 @@ export function MedicalRecordIndex({
   activeId,
   collapsed,
   adding,
-  onCollapse,
+  onToggleCollapse,
   onAdd,
   actions,
 }: Props) {
-  const index = useMedicalRecordIndex({ forms, sheets, ordinalOf, activeId });
-
   return (
-    <aside
-      id={MEDICAL_INDEX_ID}
-      className={["pd-medical-index", collapsed && "pd-medical-index--collapsed"]
-        .filter(Boolean)
-        .join(" ")}
-    >
+    <aside className={["pd-medical-index", collapsed && "pd-medical-index--collapsed"].filter(Boolean).join(" ")}>
+      {/*
+        * Folded on a wide window the panel is the reference's 64px rail: the
+        * header keeps only the button that opens it again (PanelLeftOpen). The
+        * set picker stays in the DOM for the narrow layout, where folding leaves
+        * the header row and only the list goes — see patient-detail.css.
+        */}
       <header className="pd-medical-index-head">
         <div className="pd-medical-index-title">{head}</div>
+        <Button
+          type="text"
+          className="pd-medical-collapse"
+          aria-label={
+            collapsed ? t("Patient:MedicalRecord:ExpandIndexAria") : t("Patient:MedicalRecord:CollapseIndexAria")
+          }
+          aria-expanded={!collapsed}
+          aria-controls="pd-medical-forms"
+          title={collapsed ? t("Patient:MedicalRecord:Expand") : t("Patient:MedRecord:CollapseIndex")}
+          icon={collapsed ? <PanelLeftOpenIcon size={16} strokeWidth={1.75} /> : <PanelLeftCloseIcon size={16} strokeWidth={1.75} />}
+          onClick={onToggleCollapse}
+        />
       </header>
 
-      <MedicalRecordIndexTools
-        query={index.query}
-        summary={index.summary}
-        onQueryChange={index.setQuery}
-        onExpandAll={index.expandAll}
-        onCollapseAll={index.collapseAll}
-        onCollapse={onCollapse}
-      />
-
       <ul id="pd-medical-forms" className="pd-medical-forms">
-        {index.entries.map((entry) => (
-          <MedicalRecordFormRow
-            key={entry.spec.form}
-            entry={entry}
-            ordinalOf={ordinalOf}
-            activeId={activeId}
-            adding={adding}
-            onToggle={() => index.toggle(entry.spec.form)}
-            onAdd={onAdd && (() => onAdd(entry.spec))}
-            actions={actions}
-          />
-        ))}
-        {index.entries.length === 0 && index.query && (
-          <li className="pd-medical-no-match">
-            {t("Patient:MedRecord:IndexNoMatch", index.query.trim())}
-          </li>
-        )}
+        {forms.map((spec) => {
+          // The ordinal a card shows is stable: the first one made is always
+          // Bản 01, and a cancelled copy keeps its number — hidden or not, the
+          // copies after it are not renumbered (R-1331).
+          const own = sheets.filter((sheet) => sheet.form === spec.form);
+
+          return (
+            <li
+              key={spec.form}
+              className="pd-medical-form"
+              style={
+                {
+                  "--form-tint": spec.tint,
+                  "--form-accent": spec.accent,
+                  "--form-icon-bg": spec.iconBg,
+                } as CSSProperties
+              }
+            >
+              <div className="pd-medical-form-head">
+                <span className="pd-medical-form-icon">
+                  <FileTextOutlined />
+                </span>
+                <p>
+                  <span>
+                    {spec.index}. {spec.label}
+                  </span>
+                  <small className="pd-medical-form-count">{copiesLine(own)}</small>
+                </p>
+                {onAdd && (
+                  <Button
+                    className="pd-medical-add"
+                    icon={<PlusOutlined />}
+                    loading={adding}
+                    onClick={() => onAdd(spec)}
+                  >
+                    {t("Patient:Misc:Add")}
+                  </Button>
+                )}
+              </div>
+
+              {own.map((sheet) => (
+                <MedicalRecordSheetCard
+                  key={sheet.id}
+                  sheet={sheet}
+                  spec={spec}
+                  ordinal={ordinalOf(sheet)}
+                  active={sheet.id === activeId}
+                  actions={actions}
+                />
+              ))}
+            </li>
+          );
+        })}
       </ul>
     </aside>
   );

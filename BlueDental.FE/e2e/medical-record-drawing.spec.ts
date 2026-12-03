@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BRANCH2_USER, login } from "./fixtures/auth";
 import { cancelSheet, openRecordWithSet } from "./fixtures/medicalRecordSet";
-import { expandForm } from "./fixtures/medicalRecordIndex";
 
 /**
  * Feature: "Lược đồ phẫu thuật/thủ thuật" on Phiếu phẫu thuật/thủ thuật — the
@@ -50,8 +49,7 @@ async function openNewSheet(page: Page): Promise<string> {
  */
 async function reopen(page: Page) {
   await page.reload();
-  const row = await expandForm(page, FORM);
-  await row.locator(".pd-sheet-card").last().locator(".pd-sheet-open").click();
+  await page.locator(".pd-medical-form", { hasText: FORM }).locator(".pd-sheet-card").last().locator(".pd-sheet-open").click();
   await expect(drawingCell(page)).toBeAttached();
 }
 

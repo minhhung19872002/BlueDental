@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BRANCH2_USER, login } from "./fixtures/auth";
 import { call } from "./fixtures/timekeepingStaff";
-import { expandForm } from "./fixtures/medicalRecordIndex";
 import {
   CONSENT_FORM,
   SETS_API,
@@ -57,7 +56,6 @@ function consentCards(page: Page) {
 }
 
 async function openCopy(page: Page, index: number) {
-  await expandForm(page, CONSENT_FORM);
   await consentCards(page).nth(index).locator(".pd-sheet-open").click();
   await expect(page.locator(".mr-doc-frame").first()).toBeVisible();
   await expect(blank(page, "consultation.text.21")).toBeAttached();
@@ -240,7 +238,6 @@ test.describe("Bệnh án — mẫu 5 prints the services picked for its copy (R
 
     // The legacy copy, Bản 03, prints all three.
     await openBenhAn(page, patient.id);
-    await expandForm(page, CONSENT_FORM);
     await expect(consentCards(page)).toHaveCount(3);
     await openCopy(page, 2);
     await expect(costRow(page, 3).number).toHaveText("3");

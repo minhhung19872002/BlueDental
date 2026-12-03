@@ -16901,3 +16901,27 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `sheetCss.ts`: `p.ba16-files-name` nowrap (ô không rơi khỏi dòng "Họ tên" khi đầy cap); ô `vertical-align:top; line-height:21px; text-align:left` — dòng đầu cùng baseline với "Họ tên", các dòng sau xuống dưới, canh trái, trong ô. Ô trống: bố cục không đổi.
 - Kiểm: E2E mới "mẫu 2: the Họ tên blanks beside Hồ sơ, phim, ảnh take a long name, wrapping on to the next line" (gõ đủ tên, ≥2 dòng, trong ô, bắt đầu cạnh "Họ tên", sau reload vẫn vậy; "1. Quá trình bệnh lý" vẫn dừng ở cuối dòng). E2E (build production :8080, API + PostgreSQL thật) 13 test — xanh: mọi test mẫu 2 (gồm "three printed pages"), "a long name under a signature…", "a blank written past its line…", dán trong ô bảng, Ctrl+Z/Y.
 - Mức retest: 2 (nhập liệu mẫu 2).
+
+## R-1365 — Mục lục Bệnh án trở lại giao diện cũ: gỡ R-1345 (vẽ lại theo Main.dc.html) và R-1350 (mở sẵn mọi hàng) (2026-12-03, mức 2: Bệnh án — mục lục bên trái)
+- Yêu cầu chủ dự án: "Mục lục bệnh án được vẽ lại theo Main.dc.html -> chỗ này revert lại UI cũ đi, bỏ commit 621d0b71".
+- Gỡ phần giao diện của 93d44ccc (R-1345) và toàn bộ 621d0b71 (R-1350). Mục lục về đúng như trước R-1345: mỗi mẫu một hàng luôn mở, liệt kê các bản bên dưới, nút "+ Thêm", dòng đếm "N bản · M đã hủy", không có ô tìm, không có Thu gọn / Mở hết.
+- GIỮ NGUYÊN phần nghiệp vụ trong cùng đợt:
+  - R-1344: một phiếu điều trị nằm được trong nhiều bộ hồ sơ còn hiệu lực (migration `MedicalRecordSetPlanManySetsR1344`). Không đụng BE.
+  - R-1346: mẫu 5 chọn dịch vụ từ mọi phiếu của bộ, endpoint `GET record-sets/{id}/service-choices`.
+- FE (`features/patient-management/components/patient-detail`):
+  - Lấy lại bản trước R-1345 của `MedicalRecordIndex.tsx`, `MedicalRecordSheetCard.tsx`, `PatientMedicalRecordTab.tsx`, `medical-record/MedicalRecordCanvasHead.tsx`, `medical-record/medical-record.css`, `medicalRecordForms.ts`, `patient-detail.css`. Riêng `patient-detail.css` giữ khối `.pd-designated-doctor-picker` của F-99 (cfdf4576).
+  - Xoá `MedicalRecordFormRow.tsx`, `MedicalRecordIndexToggle.tsx`, `MedicalRecordIndexTools.tsx`, `useMedicalRecordIndex.ts`.
+- i18n:
+  - Bỏ `Patient:MedRecord:IndexSearch*`, `IndexSummary`, `IndexMatches`, `IndexNoMatch`, `ExpandAll`, `CollapseAll`, `AddCopy`, `AddCopyLabel`.
+  - Thêm lại `Patient:MedRecord:CopyCountCancelled` ("{0} bản · {1} đã hủy") và `Patient:MedRecord:NoCopy` ("Chưa có phiếu").
+- E2E:
+  - Xoá `e2e/medical-record-index.spec.ts` và `e2e/fixtures/medicalRecordIndex.ts`.
+  - Các spec Bệnh án bỏ `expandForm` / `expandAllForms` và về lại selector của mục lục cũ (`.pd-medical-form`, `.pd-medical-form-count`).
+  - Test R-1344/R-1346 trong `medical-record-set` và `medical-record-consent-services` giữ nguyên.
+- Kiểm: build production `vite preview` → API + PostgreSQL thật, đăng nhập thật, không chặn request.
+  - Lượt đầy đủ 82 test Bệnh án / bộ hồ sơ / mẫu 10–12 / ẩn số điện thoại chạy với host :5000, host này còn i18n cũ: 74 xanh, 8 đỏ.
+  - Chạy lại 8 test đỏ từng test một (`--workers=1`) với host build từ cây này (:5047):
+    - 7 xanh, gồm "N bản · M đã hủy", R-1331 Ẩn hồ sơ đã hủy và mẫu 12 sau tải lại.
+    - Còn đỏ "picking the day prints it on the sheet…". Test này đỏ sẵn trên HEAD (R-1052, R-1331), không do thay đổi này.
+  - tsc (app + e2e) và eslint 15 file: sạch.
+- Mức retest: 2. Ảnh hưởng: chỉ tab Bệnh án. BE và migration không đổi.

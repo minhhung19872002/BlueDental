@@ -24,7 +24,6 @@ import {
 import type { RecordSetDto } from "../../api/medicalRecordSetApi";
 import type { PatientDto } from "../../types/patient";
 import { MedicalRecordIndex } from "./MedicalRecordIndex";
-import { MedicalRecordIndexToggle } from "./MedicalRecordIndexToggle";
 import { copyLabel, sheetTime } from "./MedicalRecordSheetCard";
 import { MedicalRecordSheetView } from "./MedicalRecordSheetView";
 import { CancelSheetDialog } from "./medical-record-set/CancelSheetDialog";
@@ -34,7 +33,7 @@ import { RecordSetPicker } from "./medical-record-set/RecordSetPicker";
 import { isCancelledSet } from "./medical-record-set/recordSetView";
 import { useRecordSetWorkflow } from "./medical-record-set/useRecordSetWorkflow";
 import "./medical-record-set/record-set.css";
-import { MedicalRecordCanvasHead, type CanvasHeadDate } from "./medical-record/MedicalRecordCanvasHead";
+import { MedicalRecordCanvasHead } from "./medical-record/MedicalRecordCanvasHead";
 import { ConsentServiceDialog } from "./medical-record/ConsentServiceDialog";
 import { useConsentServicePick } from "./medical-record/useConsentServicePick";
 import { PrintSheetPicker } from "./medical-record/PrintSheetPicker";
@@ -456,17 +455,6 @@ export function PatientMedicalRecordTab({ patientId, patient }: TabProps) {
     );
   }
 
-  /** The day picker over a sheet, on the five forms filled in for a day. */
-  const canvasDateOf = (sheet: PatientMedicalRecordDto): CanvasHeadDate | undefined => {
-    const label = formSpecOf(sheet.form).dateLabel;
-    if (!label) return undefined;
-    return {
-      label,
-      value: dateOf(sheet),
-      onChange: readOnly(sheet) ? undefined : (next) => handleDateChange(sheet, next),
-    };
-  };
-
   const indexHead = (
     <div className="rs-index-head">
       <RecordSetPicker
@@ -492,7 +480,7 @@ export function PatientMedicalRecordTab({ patientId, patient }: TabProps) {
           activeId={active?.id ?? null}
           collapsed={collapsed}
           adding={addSheet.isPending}
-          onCollapse={() => setCollapsed(true)}
+          onToggleCollapse={() => setCollapsed((value) => !value)}
           onAdd={ability.canCreate && !setLocked ? handleAdd : undefined}
           actions={{
             onSelect: (sheet) => openSheet(sheet.id),
@@ -519,19 +507,15 @@ export function PatientMedicalRecordTab({ patientId, patient }: TabProps) {
           ref={canvas}
         >
           <div className="pd-medical-canvas-scroll">
-            {/* Folded, the index is gone whole and the button that brings it back
-                leads this head (R-1345) — so the head stays even with no sheet open. */}
-            {(active || collapsed) && (
+            {active && (
               <MedicalRecordCanvasHead
-                lead={collapsed && <MedicalRecordIndexToggle collapsed onToggle={() => setCollapsed(false)} />}
-                copy={
-                  active
-                    ? { ordinal: ordinalOf(active), title: active.title, notice: readOnlyNotice(active) }
-                    : undefined
-                }
-                date={active ? canvasDateOf(active) : undefined}
+                ordinal={ordinalOf(active)}
+                title={active.title}
+                dateLabel={formSpecOf(active.form).dateLabel}
+                date={dateOf(active)}
+                onDateChange={readOnly(active) ? undefined : (next) => handleDateChange(active, next)}
+                notice={readOnlyNotice(active)}
                 tools={
-                  active &&
                   active.form === MEDICAL_RECORD_FORM.TreatmentConsent &&
                   ability.canUpdate &&
                   !readOnly(active) && (

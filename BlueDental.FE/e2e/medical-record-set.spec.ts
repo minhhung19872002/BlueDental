@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BRANCH2_USER, login } from "./fixtures/auth";
 import { call } from "./fixtures/timekeepingStaff";
-import { expandForm } from "./fixtures/medicalRecordIndex";
 import {
   SETS_API,
   SHEETS_API,
@@ -195,16 +194,18 @@ test.describe("Bộ hồ sơ bệnh án", () => {
 
     // Kept, after a reload, as Đã hủy with its number — and only printable.
     await page.reload();
-    const kept = (await expandForm(page, "Bìa hồ sơ bệnh án")).locator(".pd-sheet-card").first();
+    const kept = page
+      .locator(".pd-medical-form", { hasText: "Bìa hồ sơ bệnh án" })
+      .locator(".pd-sheet-card")
+      .first();
     await expect(kept).toHaveClass(/pd-sheet-card--cancelled/);
     await expect(kept).toContainText("Bản 01");
     await expect(kept).toContainText("Đã hủy");
     await expect(kept.getByRole("button", { name: /^Hủy / })).toHaveCount(0);
     await expect(kept.getByRole("button", { name: /^In nhanh/ })).toHaveCount(1);
-    // The row counts every copy it lists, the cancelled one too (R-1345).
-    await expect(
-      page.locator(".pd-medical-form", { hasText: "Bìa hồ sơ bệnh án" }).locator(".pd-medical-form-count"),
-    ).toHaveText("2");
+    await expect(page.locator(".pd-medical-form", { hasText: "Bìa hồ sơ bệnh án" })).toContainText(
+      "2 bản · 1 đã hủy",
+    );
 
     await kept.locator(".pd-sheet-open").click();
     await expect(page.locator(".pd-medical-canvas-head")).toContainText("Phiếu đã hủy");
@@ -270,15 +271,11 @@ test.describe("Bộ hồ sơ bệnh án", () => {
     // Gone from the index at once and after a reload; Bản 02 keeps its number,
     // and the count reads only what is shown.
     for (const reload of [false, true]) {
-      if (reload) {
-        await page.reload();
-        await expandForm(page, "Bìa hồ sơ bệnh án");
-      }
+      if (reload) await page.reload();
       await expect(cover().locator(".pd-sheet-card")).toHaveCount(1);
       await expect(cover().locator(".pd-sheet-card")).toContainText("Bản 02");
       await expect(cover().locator(".pd-sheet-card--cancelled")).toHaveCount(0);
-      await expect(cover().locator(".pd-medical-form-count")).toHaveText("1");
-      await expect(cover().locator(".pd-medical-form-count")).toHaveAttribute("title", "1 bản");
+      await expect(cover().locator(".pd-medical-form-count")).toHaveText("1 bản");
     }
     // Toàn bộ shows only the live copy too.
     await page.locator(".pd-medical-bar").getByRole("button", { name: "Toàn bộ" }).click();
@@ -292,10 +289,9 @@ test.describe("Bộ hồ sơ bệnh án", () => {
     await edit.getByRole("button", { name: "Lưu" }).click();
     await expect.poll(async () => (await setsOf(page, patient.id))[0].hideCancelledSheets).toBe(false);
     await page.reload();
-    await expandForm(page, "Bìa hồ sơ bệnh án");
     await expect(cover().locator(".pd-sheet-card")).toHaveCount(2);
     await expect(cover().locator(".pd-sheet-card--cancelled")).toContainText("Bản 01");
-    await expect(cover().locator(".pd-medical-form-count")).toHaveText("2");
+    await expect(cover().locator(".pd-medical-form-count")).toHaveText("2 bản · 1 đã hủy");
 
     // The edit dialog reads what was saved; a set made without the flag keeps false.
     edit = await openFromPicker(page, `Sửa bộ hồ sơ ${set.code}`);

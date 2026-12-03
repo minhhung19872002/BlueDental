@@ -2,7 +2,6 @@ import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { BRANCH2_USER, login } from "./fixtures/auth";
 import { APPOINTMENTS, bookVisitToday } from "./fixtures/receptionBoard";
 import { call } from "./fixtures/timekeepingStaff";
-import { expandForm } from "./fixtures/medicalRecordIndex";
 import {
   SETS_API,
   clickAddSheet,
@@ -88,7 +87,7 @@ function acrossLines(text: string): RegExp {
 
 /** Opens a form's first sheet in the set, adding one when the set has none. */
 async function openSheet(page: Page, form: string) {
-  const row = await expandForm(page, form);
+  const row = page.locator(".pd-medical-form", { hasText: form });
   const cards = row.locator(LIVE_CARD);
   if ((await cards.count()) === 0) {
     await clickAddSheet(page, form);
