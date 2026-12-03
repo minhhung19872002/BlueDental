@@ -2,7 +2,6 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { assertRealApiTraffic, BRANCH2_USER, login } from "./fixtures/auth";
 import { addExtraService } from "./fixtures/extraService";
 import {
-  confirmOnRow,
   createSlipViaApi,
   expectReceiptPage,
   issueReceipt,
@@ -379,13 +378,11 @@ test.describe("Chi tiết kế hoạch điều trị", () => {
     await expect(row.locator(".tp-pill")).toHaveText("Chưa thanh toán");
     await expect.poll(() => statValue(page, "Đã thanh toán")).toBe(0);
 
-    // Exported, then ✓ on the row: "Đã thanh toán", the head figures move, and
-    // it can never be edited, cancelled here or confirmed again.
+    // Exported: "Đã thanh toán" at once (R-1367), the head figures move, and
+    // it can never be edited, cancelled here or confirmed (no ✓).
     await issueReceipt(page, written);
     await page.reload();
     await tab(page, "Thanh toán").click();
-    await expect(row.locator(".tp-pill")).toHaveText("Đã xuất phiếu thu");
-    await confirmOnRow(page, row, written);
     await expect(row.locator(".tp-pill")).toHaveText("Đã thanh toán");
     await expect.poll(() => statValue(page, "Đã thanh toán")).toBe(paidAmount);
     await expect(row.getByRole("button", { name: `Chỉnh sửa phiếu ${paymentCode}` })).toHaveCount(0);

@@ -1,5 +1,21 @@
 # F-81 phase 5 — Kế toán kiểm tra & xuất phiếu thu (R-1049)
 
+> **Changed by R-1367 (BA 2026-12-03): export pays the receipt.**
+>
+> - "Xuất phiếu thu" now makes the receipt "Đã thanh toán" (Completed) at once.
+>   Before, it went to "Đã xuất phiếu thu" (Issued) and waited for ✓.
+> - The person who exports becomes Người thu (`StaffId`) and the one who
+>   confirmed (`confirmedByName` = `issuedByName`).
+> - The money counts straight away: ledger, the slip's Đã thanh toán, and reports.
+> - ✓ "Xác nhận thanh toán" is kept only for receipts exported before R-1367
+>   that still read "Đã xuất phiếu thu". There is no migration. On a paid
+>   receipt, ✓ is refused with `Billing:0096`.
+> - Before the PDF is rendered, the export checks that the receipt's lines
+>   are still owed.
+> - "Xác nhận in" (paper) and the iPad flow are unchanged.
+>
+> Where the text below says "Đã xuất phiếu thu", read "Đã thanh toán".
+
 > **Superseded in part by P2910_02 (F-84, R-1081, see `receipt-paper-sign.md`).**
 >
 > Hình thức ký số is now a radio with three choices:

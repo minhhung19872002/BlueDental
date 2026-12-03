@@ -78,12 +78,12 @@ test.describe.serial("Xuất phiếu thu", () => {
       // ── Ký tay trực tiếp: exported, kept, locked ──────────────────────────
       const issued = await exportAs(page, written, SIGN_MODE.Unsigned);
       expect(issued.status, JSON.stringify(issued.body)).toBe(200);
-      expect(issued.body.status).toBe(RECEIPT_STATUS.Issued);
+      expect(issued.body.status).toBe(RECEIPT_STATUS.Completed);
     });
 
     // A separate read: exported Ký tay trực tiếp with its file, and the session it was signed in is closed.
     const exported = await receiptRead(page, written);
-    expect(exported.status).toBe(RECEIPT_STATUS.Issued);
+    expect(exported.status).toBe(RECEIPT_STATUS.Completed);
     expect(exported.signMode).toBe(SIGN_MODE.Unsigned);
     expect(exported.hasFile).toBe(true);
     const signing = await call(page, `/api/v1/app/receipt-signing/${written.id}`);

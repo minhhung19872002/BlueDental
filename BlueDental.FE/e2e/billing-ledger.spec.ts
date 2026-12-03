@@ -6,7 +6,8 @@ import { BRANCH2_USER, login } from "./fixtures/auth";
 import {
   PAYMENTS_API,
   call,
-  confirmOnRow,
+  expectReceiptPage,
+  exportOnPaperInUi,
   issueReceipt,
   openNewSlip,
   RECEIPT_STATUS,
@@ -18,10 +19,11 @@ import {
  * Feature: Tài chính → Thanh toán lists the receipts written with "Tạo Phiếu
  * Thanh Toán" on a treatment plan (BA note, 2026-10-06).
  *
- * The spec walks the BA's own path: a fresh slip, a receipt written, exported and
- * ✓ paid on its Thanh toán tab, then the list. The list is opened while the receipt is unpaid
- * and returned to through browser history — same document, same five-minute
- * cache — so the row only shows if ✓ "Xác nhận thanh toán" invalidated it.
+ * The spec walks the BA's own path: a fresh slip, a receipt written on its
+ * Thanh toán tab, then the list. The list is opened while the receipt is unpaid,
+ * the receipt is exported — "Đã thanh toán" at once (R-1367) — and the list is
+ * opened again from the menu — same document, same five-minute cache — so the
+ * row only shows if "Xuất phiếu thu" invalidated it.
  *
  * Real stack only: real login, real ASP.NET Core API, real PostgreSQL.
  */
@@ -80,19 +82,17 @@ let receipt: Receipt | undefined;
 test.describe.configure({ mode: "serial", timeout: 150_000 });
 
 test.describe("Tài chính → Thanh toán", () => {
-  test("a receipt paid with ✓ on the plan's Thanh toán tab is listed without a reload", async ({ page }) => {
+  test("a receipt paid by Xuất phiếu thu is listed without a reload", async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await login(page);
     await openNewSlip(page);
     await page.getByRole("tab", { name: "Thanh toán", exact: true }).click();
     await expect(page).toHaveURL(/planTab=payment-v2/);
 
-    // A receipt written and exported (P2610) — not paid yet, so not listed.
+    // A receipt written (P2610) — not paid yet, so not listed.
     const written = await writeOnFirstLine(page);
-    await issueReceipt(page, written);
-    await page.reload();
     const paymentRow = page.locator(".pdt-table tbody tr.ant-table-row", { hasText: written.code });
-    await expect(paymentRow.locator(".tp-pill")).toHaveText("Đã xuất phiếu thu");
+    await expect(paymentRow.locator(".tp-pill")).toHaveText("Chưa thanh toán");
     await markDocument(page);
 
     // Fill the list's cache while the receipt is unpaid. It opens on today.
@@ -105,16 +105,17 @@ test.describe("Tài chính → Thanh toán", () => {
     await expect(picker.locator("input")).toHaveValue(shownDay(new Date()));
     await expect(page.locator(".billing-kpi-label")).toHaveText(["Tổng tiền đã thu", "Số phiếu thanh toán"]);
 
-    // Back on the plan, ✓ "Xác nhận thanh toán" on the receipt's row.
+    // Back on the plan, open the receipt and export it: "Đã thanh toán" at once (R-1367).
     await page.goBack();
     await expect(page).toHaveURL(/planTab=payment-v2/);
-    receipt = await confirmOnRow(page, paymentRow, written);
+    await paymentRow.getByRole("button", { name: written.code, exact: true }).click();
+    await expectReceiptPage(page, written);
+    const paid = await exportOnPaperInUi(page, written);
+    receipt = { ...written, status: paid.status };
     expect(receipt.code).toMatch(/^THANHTOAN/);
-    await expect(paymentRow.locator(".tp-pill")).toHaveText("Đã thanh toán");
 
-    // Forward to the list: same document, and the receipt is there.
-    await page.goForward();
-    await expect(page).toHaveURL(/\/billing/);
+    // To the list through the menu: same document, and the receipt is there.
+    await openLedgerFromMenu(page);
     await expectSameDocument(page);
     await page.getByPlaceholder(SEARCH).fill(receipt.code);
     const row = ledgerRow(page, receipt.code);
@@ -314,7 +315,7 @@ test.describe("Tài chính → Thanh toán", () => {
   });
 
   // P2610: a receipt is written "Chưa thanh toán" and counts only once it is
-  // exported and ✓ "Đã thanh toán". The ledger lists money that is in, so a
+  // exported, which makes it "Đã thanh toán" (R-1367). The ledger lists money that is in, so a
   // new receipt is not listed until then; a paid one is not taken back by a
   // cancel that names no fixed reason.
   test("a paid receipt stays listed; a new one is listed only once it is paid", async ({ page }) => {
@@ -347,9 +348,10 @@ test.describe("Tài chính → Thanh toán", () => {
     const listedCount = async () => (await call(page, `${LEDGER_API}?filter=${code}`)).body.totalCount;
     expect(await listedCount()).toBe(0);
     await issueReceipt(page, { id: String(written.body.id), clinicBranchId: String(written.body.clinicBranchId) });
-    expect(await listedCount(), "exported is not yet paid").toBe(0);
-    const paid = await call(page, `${PAYMENTS_API}/${String(written.body.id)}/confirm`, { method: "PUT" });
-    expect(paid.status, JSON.stringify(paid.body)).toBe(200);
+    expect(await listedCount(), "exported is paid").toBe(1);
+    // ✓ is only for receipts exported before R-1367: this one is paid already.
+    const confirmed = await call(page, `${PAYMENTS_API}/${String(written.body.id)}/confirm`, { method: "PUT" });
+    expect((confirmed.body.error as { code: string }).code).toBe("BlueDental:Billing:0096");
     expect(await listedCount()).toBe(1);
     await page.goto("/billing");
     await page.getByPlaceholder(SEARCH).fill(code);

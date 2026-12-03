@@ -31,8 +31,10 @@ const SIGN_MODE_KEYS: Record<ReceiptSignMode, string> = {
  * The column once the accountant has exported the receipt (P2610 mock, step
  * "Xuất phiếu thu"): ✓ Đã xuất phiếu thu with when it was recorded, who
  * exported it, how the accountant and the customer signed, and how it is
- * kept, then In phiếu · Tải PDF · Tạo phiếu mới. Paid (✓ on the slip) it
- * reads the same under "Đã thanh toán", plus who confirmed. Nothing on the
+ * kept, then In phiếu · Tải PDF · Tạo phiếu mới. Since R-1367 export makes
+ * it paid at once, so it reads "Đã thanh toán" with the exporter as the one
+ * who confirmed; only a receipt exported before then can still read "Đã xuất
+ * phiếu thu" until ✓ on the slip. Nothing on the
  * receipt changes from here; only Hủy phiếu thu in the head is left.
  */
 export function ReceiptExportedPanel({ receipt, customer, print, download, onCreateNew }: Props) {

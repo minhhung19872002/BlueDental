@@ -569,8 +569,11 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
     /// <summary>
     /// "Xuất phiếu thu": the customer has signed and the accountant has
     /// checked it. The PDF written from it is stored with its SHA-256. From
-    /// here nothing on the receipt changes; the money is still not counted
-    /// until ✓ <see cref="Confirm"/>.
+    /// here nothing on the receipt changes, and it is "Đã thanh toán" at once
+    /// (BA 2026-12-03, R-1367: "xuất phiếu là xác nhận luôn") — it counts in
+    /// debt, revenue and the ledger, credited to the one who exported it
+    /// (owner: Người thu = người bấm xuất phiếu). ✓ <see cref="Confirm"/> is
+    /// left only for receipts exported before that.
     /// </summary>
     public PatientPayment Issue(
         DateTimeOffset issuedAt,
@@ -599,7 +602,8 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
         ReceiptFileSha256 = receiptFileSha256;
         AccountantSignerId = signMode == ReceiptSignMode.Electronic ? signer!.UserId : null;
         AccountantSignatureSavedAt = signMode == ReceiptSignMode.Electronic ? signer!.SavedAt : null;
-        Status = PatientPaymentStatus.Issued;
+        StaffId = accountantId ?? StaffId;
+        Status = PatientPaymentStatus.Completed;
         return this;
     }
 
@@ -668,7 +672,9 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
     }
 
     /// <summary>
-    /// ✓ "Xác nhận thanh toán" on an exported receipt: the money is in. From
+    /// ✓ "Xác nhận thanh toán" on a receipt exported before R-1367, still
+    /// "Đã xuất phiếu thu" (owner 2026-12-03: finish those by hand, no
+    /// migration); one exported since is paid already. The money is in. From
     /// here the receipt counts everywhere. It keeps the "Ngày thanh toán" picked
     /// when it was written (R-934) — revenue is reported by that day, not by
     /// when ✓ was pressed. The one who confirms is credited as the cashier.

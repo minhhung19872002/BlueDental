@@ -142,19 +142,21 @@ export function useReceiptPdf() {
 
 /**
  * "Xuất phiếu thu" (P2610 phase 5): the server writes the signed PHIẾU THU
- * to PDF/A once and keeps it sealed; the receipt becomes Đã xuất phiếu thu
- * and the iPad session closes. Refused until the customer has signed.
- * The status change reaches every receipt reader — the slip's Thanh toán tab
- * waits on it for ✓ — so the whole "payment" entity re-reads, not only this
- * page. The iPad state is refreshed by useReceiptExport, which owns both.
+ * to PDF/A once and keeps it sealed; the receipt becomes Đã thanh toán at
+ * once, credited to whoever exports it (R-1367), and the iPad session closes.
+ * Refused until the customer has signed. The money now counts — the slip's
+ * Còn lại, the ledger, the reports and the e-invoice all read it — so every
+ * query re-reads, as on cancel. The iPad state is refreshed by
+ * useReceiptExport, which owns both.
  */
 export function useExportReceipt(paymentId: string) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (signMode: ReceiptSignMode) =>
       api
         .post<PaymentReceiptDto>(`/v1/app/patient-payments/${paymentId}/export`, { signMode })
         .then((response) => response.data),
-    meta: { invalidates: ["payment"] },
+    onSuccess: () => queryClient.invalidateQueries(),
   });
 }
 

@@ -91,7 +91,7 @@ public class ReceiptPaperSignTests
 
         payment.Issue(T0, accountant, ReceiptSignMode.Electronic, FileName, Sha256, signer);
 
-        payment.Status.ShouldBe(PatientPaymentStatus.Issued);
+        payment.Status.ShouldBe(PatientPaymentStatus.Completed);
         payment.SignMode.ShouldBe(ReceiptSignMode.Electronic);
         payment.AccountantSignerId.ShouldBe(accountant);
         payment.AccountantSignatureSavedAt.ShouldBe(T0.AddDays(-2));

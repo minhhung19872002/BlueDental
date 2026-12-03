@@ -133,8 +133,8 @@ test.describe("VAT của dịch vụ vào kế hoạch, phiếu thu và hóa đ�
     });
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
 
-    // Written "Chưa thanh toán" (P2610): nothing counts until it is exported
-    // and ✓. Once paid it settles the line and can be billed; a second ✓ is
+    // Written "Chưa thanh toán" (P2610): nothing counts until it is exported,
+    // which pays it (R-1367). Once paid it settles the line and can be billed; a ✓ is
     // refused as already paid, and a cancel needs one of the fixed reasons.
     expect(receipt.body.status).toBe(RECEIPT_STATUS.Pending);
     await settleReceipt(page, { id: String(receipt.body.id), clinicBranchId: String(receipt.body.clinicBranchId) });

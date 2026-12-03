@@ -16933,3 +16933,34 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Sửa: thêm lại khối đó trước `.pd-medical-readonly`. `record-set.css` giờ trùng với origin/main.
 - Kiểm: localhost:5173, tab Bệnh án ở khổ 1280px. Tên mẫu và dòng đếm nằm hai dòng, nút "+ Thêm" bên phải, khớp ảnh prod.
 - Mức retest: 1 (chỉ CSS). Ảnh hưởng: chỉ tab Bệnh án.
+
+## R-1367 — Xuất phiếu thu là Đã thanh toán luôn (2026-12-03, mức 3: F-81 phiếu thu, F-84 in giấy, F-70 tạo phiếu từ phiếu điều trị, F-39 chi tiết kế hoạch)
+
+- Yêu cầu (BA Định, 2026-12-03): "chỗ Button Xuất phiếu thu chỗ này là e cho trạng thái nó = Đã thanh toán luôn e".
+- Chủ dự án chốt:
+  1. Người thu (`StaffId`) là người bấm Xuất phiếu thu.
+  2. Phương án (a): nút ✓ "Xác nhận thanh toán" chỉ còn cho phiếu cũ đang ở "Đã xuất phiếu thu" (Issued). Không migration.
+- BE:
+  - `PatientPayment.Issue`: phiếu chuyển thẳng sang Completed, `StaffId = accountantId ?? StaffId`. Người xuất cũng là người xác nhận (`confirmedByName` = `issuedByName`).
+  - `ExportAsync` gọi `GuardLinesStillOwedAsync` trước khi dựng PDF. Nếu dòng dịch vụ không còn nợ, export bị từ chối và không có file nào được niêm phong.
+  - Gọi ✓ trên phiếu đã thanh toán → 403 `Billing:0096`.
+  - Sửa i18n `Receipt:Export:Text` / `Receipt:Export:Done` (vi/en): "Đã xuất phiếu thu — phiếu đã thanh toán".
+- Không đổi: "Xác nhận in" (giấy), luồng iPad, Hủy phiếu thu (phiếu đã thanh toán vẫn bị từ chối `Billing:0099`).
+- FE:
+  - `useExportReceipt` invalidate mọi query, nên ledger, tab Thanh toán và báo cáo cộng tiền ngay, không cần F5.
+  - `ReceiptExportedPanel`: chỉ sửa chú thích.
+- E2E:
+  - `fixtures/ledgerReceipt.ts`: `issueReceipt` chờ Completed; `settleReceipt` = export + reload.
+  - Bỏ `confirmOnRow` và `confirmQuestion`. Thêm `exportOnPaperInUi`.
+  - Sửa theo: billing-ledger, payment-status, receipt-cancel, receipt-export, receipt-exported, receipt-page, receipt-paper-sign, treatment-plan-detail, vat-payment-einvoice-api.
+  - E2E không dựng được phiếu Issued, nên spec kiểm ✓ bị từ chối `0096`. Domain test `LegacyIssued` giữ đường ✓ cũ.
+- Kiểm (build production `vite preview` :8105 → host :5000 → PostgreSQL thật, đăng nhập thật, không chặn request, `--workers=1`):
+  - BE: Domain Billing 91/91, Application Billing 27/27.
+  - Spec phiếu thu: 23 xanh.
+  - Spec phụ thuộc xanh: payment-rounds, einvoice-receipt-quantity-api, payment-from-slip, report-service-paid, service-restore, plan-treating-scope, patient-roster-api, treatment-plan-detail (13/13).
+  - invoice-request-api: xanh khi chạy lại. Lần đầu bị 502 vì một phiên khác khởi động lại host giữa chừng.
+  - tsc (app + e2e): sạch.
+- Đỏ sẵn, không do thay đổi này:
+  - `receipt-page` test 1: DB local còn iPad đã ghép chưa thu hồi ("4234", "Ipad 3", "4324"), nên phiếu mới tự gửi đi. Test đỏ trước đoạn đã sửa.
+  - `receipt-ipad` "the customer asks for an invoice on the iPad": form Cá nhân bắt buộc Địa chỉ (`InvoiceRequest:0018`, P1811 ab7d8891 / R-1248), nhưng spec không nhập. Test này không xuất phiếu. Hai test sau nó trong chuỗi serial không chạy.
+- Mức retest: 3. Ảnh hưởng: F-81, F-84, F-70, F-39.
