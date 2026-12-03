@@ -16925,3 +16925,11 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - Còn đỏ "picking the day prints it on the sheet…". Test này đỏ sẵn trên HEAD (R-1052, R-1331), không do thay đổi này.
   - tsc (app + e2e) và eslint 15 file: sạch.
 - Mức retest: 2. Ảnh hưởng: chỉ tab Bệnh án. BE và migration không đổi.
+
+## R-1366 — Mục lục bệnh án: "Chưa có phiếu" dính liền tên mẫu sau R-1365
+
+- Lỗi: R-1365 trả mục lục về UI cũ nhưng sót khối CSS trong `medical-record-set/record-set.css`. R-1345 đã xoá khối này: `.pd-medical-form-count` (display:block, 11.5px, màu `--bd-muted`), gạch ngang bản đã hủy (`.pd-sheet-card--cancelled`) và nhãn `.pd-sheet-status`.
+  - Hậu quả: dòng đếm "Chưa có phiếu" / "N bản" chạy liền sau tên mẫu, không xuống dòng riêng như prod (main).
+- Sửa: thêm lại khối đó trước `.pd-medical-readonly`. `record-set.css` giờ trùng với origin/main.
+- Kiểm: localhost:5173, tab Bệnh án ở khổ 1280px. Tên mẫu và dòng đếm nằm hai dòng, nút "+ Thêm" bên phải, khớp ảnh prod.
+- Mức retest: 1 (chỉ CSS). Ảnh hưởng: chỉ tab Bệnh án.
