@@ -199,15 +199,20 @@ export function useMedicalRecordFieldSuggestions(form: number | undefined, enabl
   });
 }
 
-/** Every write refreshes the patient's own stack of sheets. */
+/**
+ * Every write refreshes the patient's own stack of sheets. A write picking mẫu 5
+ * services may also put a slip into the set (R-1346), so it re-reads the sets.
+ */
 function useRecordMutation<TVariables, TData>(
   patientId: string,
   fn: (variables: TVariables) => Promise<TData>,
+  movesSlips = false,
 ) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: fn,
+    meta: movesSlips ? { invalidates: ["recordSet"] } : undefined,
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: medicalRecordKeys.list(patientId) }),
   });
@@ -218,12 +223,16 @@ export function useAddMedicalRecord(patientId: string) {
     patientId,
     (input: { recordSetId: string; form: MedicalRecordForm; title: string; serviceIds?: string[] }) =>
       medicalRecordApi.create({ patientId, ...input }),
+    true,
   );
 }
 
 export function useSetMedicalRecordServices(patientId: string) {
-  return useRecordMutation(patientId, (input: { id: string; serviceIds: string[] }) =>
-    medicalRecordApi.setServices(input.id, input.serviceIds),
+  return useRecordMutation(
+    patientId,
+    (input: { id: string; serviceIds: string[] }) =>
+      medicalRecordApi.setServices(input.id, input.serviceIds),
+    true,
   );
 }
 

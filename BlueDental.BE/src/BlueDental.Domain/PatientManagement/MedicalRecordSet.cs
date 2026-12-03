@@ -13,11 +13,12 @@ namespace BlueDental.PatientManagement;
 /// The clinic's own design (save/P1710.drawio, 2026-10-17), not the reference's:
 /// a patient may hold several sets, each numbered
 /// <c>HS{patient code}-{DDMMYYYY}-{nn}</c>, each showing a chosen subset of the
-/// forms in its index. A treatment slip sits in at most one live set.
+/// forms in its index. A treatment slip may sit in several live sets (R-1344);
+/// each set has its own link to it and its own sheets.
 ///
 /// A set is never removed — the sheets in it are part of the medical record.
 /// Cancelling it keeps it, read-only, at the bottom of the list and lets its
-/// slips go, so they can be put into another set.
+/// slips go.
 /// </summary>
 public class MedicalRecordSet : FullAuditedAggregateRoot<Guid>
 {
@@ -126,10 +127,9 @@ public class MedicalRecordSet : FullAuditedAggregateRoot<Guid>
     public bool Holds(Guid treatmentPlanId) => HeldPlans.Any(plan => plan.TreatmentPlanId == treatmentPlanId);
 
     /// <summary>
-    /// Puts a slip into the set. Whether the slip may come — it is not cancelled,
-    /// and has not started if it is leaving another set — is
-    /// <see cref="MedicalRecordSetPlanRules"/>'s to say; the set only refuses
-    /// once it is cancelled itself.
+    /// Puts a slip into the set. Whether the slip may come — it is the patient's
+    /// and not cancelled — is <see cref="MedicalRecordSetPlanRules"/>'s to say;
+    /// the set only refuses once it is cancelled itself.
     /// </summary>
     public MedicalRecordSet Attach(Guid treatmentPlanId, Guid dentistId, DateTime attachedAt)
     {
@@ -149,7 +149,7 @@ public class MedicalRecordSet : FullAuditedAggregateRoot<Guid>
 
     /// <summary>
     /// "Hủy bộ hồ sơ". The set stays, marked Đã hủy, and its slips are let go —
-    /// they read "Chưa thêm vào bệnh án" again. The links are kept, released,
+    /// a slip no other live set holds reads "Chưa thêm vào bệnh án" again. The links are kept, released,
     /// so the cancelled set still says which slips it was opened for.
     /// </summary>
     public MedicalRecordSet Cancel(DateTime cancelledAt, Guid? cancelledById)

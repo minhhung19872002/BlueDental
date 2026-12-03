@@ -180,6 +180,43 @@ public class MedicalRecordSheetFactsBuilder : ITransientDependency
     }
 
     /// <summary>
+    /// What mẫu 5's "Dịch vụ của phiếu" offers (R-1346): the lines still counted
+    /// on every live slip of the patient — those of the set's own slips first,
+    /// then the rest, each slip oldest first and in its own order. The lines
+    /// left out are the ones <see cref="BuildAsync"/> leaves out.
+    /// </summary>
+    public async Task<List<MedicalRecordServiceChoiceDto>> ServiceChoicesAsync(MedicalRecordSet set)
+    {
+        var planQuery = await _planRepository.WithDetailsAsync(plan => plan.Services);
+        var plans = (await _executer.ToListAsync(planQuery.Where(plan => plan.PatientId == set.PatientId)))
+            .Where(MedicalRecordTreatmentDates.Counts)
+            .OrderBy(plan => !set.Holds(plan.Id))
+            .ThenBy(plan => plan.CreationTime)
+            .ToList();
+
+        var lines = plans
+            .SelectMany(plan => plan.Services
+                .Where(MedicalRecordTreatmentDates.Counts)
+                .OrderBy(line => line.SortOrder)
+                .ThenBy(line => line.Code)
+                .Select(line => (Line: line, Plan: plan)))
+            .ToList();
+        var catalog = await CatalogAsync(lines.Select(pick => pick.Line.ServiceId));
+
+        return lines.Select(pick => new MedicalRecordServiceChoiceDto
+            {
+                Id = pick.Line.Id,
+                TreatmentPlanId = pick.Plan.Id,
+                PlanCode = pick.Plan.Code,
+                ServiceName = CatalogOf(catalog, pick.Line.ServiceId)?.Name ?? string.Empty,
+                ToothCodes = pick.Line.Teeth.Select(tooth => tooth.ToothCode).ToList(),
+                Amount = pick.Line.EffectiveAmount,
+                InSet = set.Holds(pick.Plan.Id),
+            })
+            .ToList();
+    }
+
+    /// <summary>
     /// "12. Đến khám bệnh lúc …" (clinic, 2026-11-09): the first "Mời lên" for the
     /// patient at the set's branch since the clinic day the set was opened. A set
     /// spans visits and may be opened long before the doctor calls the patient

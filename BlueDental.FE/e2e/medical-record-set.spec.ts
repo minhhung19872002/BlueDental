@@ -118,9 +118,11 @@ test.describe("Bộ hồ sơ bệnh án", () => {
     await expect(page.locator(".pd-medical-form", { hasText: "Phiếu chăm sóc" })).toHaveCount(0);
 
     // Both slips are now held: none is left free.
-    expect((await slipsOf(page, patient.id)).every((slip) => slip.recordSetId === set.id)).toBe(
-      true,
-    );
+    expect(
+      (await slipsOf(page, patient.id)).every(
+        (slip) => slip.recordSets.length === 1 && slip.recordSets[0].id === set.id,
+      ),
+    ).toBe(true);
 
     // The doctor picker above the sheet is gone (the clinic's ask).
     await page
@@ -303,7 +305,7 @@ test.describe("Bộ hồ sơ bệnh án", () => {
     expect(plain.body.hideCancelledSheets).toBe(false);
   });
 
-  test("a slip in another set is locked in both dialogs and moves in two steps; a started one stays; cancelling frees", async ({
+  test("a slip another set holds joins a second set too (R-1344); each set keeps its own sheets; a started one stays; cancelling one set leaves the other", async ({
     page,
     browser,
   }) => {
@@ -315,49 +317,37 @@ test.describe("Bộ hồ sơ bệnh án", () => {
     expect(first.status).toBe(200);
     await openBenhAn(page, patient.id);
 
-    // A new set takes free slips only: the two the first set holds are locked
-    // — and the server refuses them too.
+    // A new set may take a slip the first set holds: nothing is locked, and
+    // each row names the set already holding it.
     let dialog = await openFromPicker(page, "Tạo bộ hồ sơ mới");
-    await expect(dialog.getByRole("checkbox", { name: a.code })).toBeDisabled();
-    await expect(dialog.getByRole("checkbox", { name: b.code })).toBeDisabled();
+    await expect(dialog.getByRole("checkbox", { name: a.code })).toBeEnabled();
+    await expect(dialog.getByRole("checkbox", { name: b.code })).toBeEnabled();
+    const rowOf = (code: string) =>
+      dialog.locator(".rs-slip-row", { has: page.getByRole("checkbox", { name: code }) });
+    await expect(rowOf(a.code)).toContainText("Đã thêm vào hồ sơ");
+    await expect(rowOf(a.code)).toContainText(first.body.code);
+    await expect(rowOf(c.code)).toContainText("Chưa thêm vào bệnh án");
+    await dialog.getByRole("checkbox", { name: a.code }).check();
     await dialog.getByRole("checkbox", { name: c.code }).check();
     await dialog.getByRole("button", { name: "Tạo bộ hồ sơ" }).click();
     await expect(page.getByText("Đã tạo bộ hồ sơ").first()).toBeVisible();
-    const taken = await call<{ error?: { code?: string } }>(page, SETS_API, {
-      method: "POST",
-      json: { patientId: patient.id, treatmentPlanIds: [a.id], visibleForms: [] },
-    });
-    expect(taken.status).toBe(403);
-    expect(taken.body.error?.code).toBe("BlueDental:Patient:0032");
 
     let sets = await setsOf(page, patient.id);
     const second = sets.find((set) => set.id !== first.body.id)!;
     expect(second.code).toMatch(/-02$/);
+    expect(second.plans.map((plan) => plan.treatmentPlanId).sort()).toEqual([a.id, c.id].sort());
+    // The first set still holds both of its slips.
+    expect(
+      sets
+        .find((set) => set.id === first.body.id)!
+        .plans.map((plan) => plan.treatmentPlanId)
+        .sort(),
+    ).toEqual([a.id, b.id].sort());
+    // a now reads both sets, oldest first.
+    const held = (await slipsOf(page, patient.id)).find((slip) => slip.treatmentPlanId === a.id)!;
+    expect(held.recordSets.map((set) => set.id)).toEqual([first.body.id, second.id]);
 
-    // The edit view locks them as well: no set takes a slip another set holds.
-    dialog = await openFromPicker(page, `Sửa bộ hồ sơ ${second.code}`);
-    await expect(dialog.getByRole("checkbox", { name: b.code })).toBeDisabled();
-    await expect(dialog.getByRole("checkbox", { name: a.code })).toBeDisabled();
-    await dialog.getByRole("button", { name: "Huỷ" }).click();
-    const pulled = await call<{ error?: { code?: string } }>(page, `${SETS_API}/${second.id}`, {
-      method: "PUT",
-      json: { treatmentPlanIds: [b.id, c.id], visibleForms: [] },
-    });
-    expect(pulled.status).toBe(403);
-    expect(pulled.body.error?.code).toBe("BlueDental:Patient:0032");
-
-    // Moving is two steps. 1: unticked in its own set — not started, so it may leave.
-    dialog = await openFromPicker(page, `Sửa bộ hồ sơ ${first.body.code}`);
-    await dialog.getByRole("checkbox", { name: b.code }).uncheck();
-    await dialog.getByRole("button", { name: "Lưu" }).click();
-    await expect
-      .poll(
-        async () =>
-          (await slipsOf(page, patient.id)).find((slip) => slip.treatmentPlanId === b.id)!
-            .recordSetId,
-      )
-      .toBeNull();
-    // 2: free now, it is ticked into the second set.
+    // The edit view of the second set takes b as well — straight from the first, no step out.
     dialog = await openFromPicker(page, `Sửa bộ hồ sơ ${second.code}`);
     await expect(dialog.getByRole("checkbox", { name: b.code })).toBeEnabled();
     await dialog.getByRole("checkbox", { name: b.code }).check();
@@ -367,17 +357,34 @@ test.describe("Bộ hồ sơ bệnh án", () => {
         async () =>
           (await setsOf(page, patient.id)).find((set) => set.id === second.id)!.plans.length,
       )
-      .toBe(2);
-    sets = await setsOf(page, patient.id);
-    expect(
-      sets
-        .find((set) => set.id === second.id)!
-        .plans.map((plan) => plan.treatmentPlanId)
-        .sort(),
-    ).toEqual([b.id, c.id].sort());
-    expect(
-      sets.find((set) => set.id === first.body.id)!.plans.map((plan) => plan.treatmentPlanId),
-    ).toEqual([a.id]);
+      .toBe(3);
+
+    // Each set keeps its own sheets: a Bìa written in the second set leaves the
+    // first set's Bìa as it was.
+    const bia = async (setId: string) => {
+      const made = await call<{ id: string }>(page, SHEETS_API, {
+        method: "POST",
+        json: { patientId: patient.id, recordSetId: setId, form: 1, title: "Bìa hồ sơ bệnh án" },
+      });
+      expect(made.status, JSON.stringify(made.body)).toBe(200);
+      return made.body.id;
+    };
+    const firstBia = await bia(first.body.id);
+    const secondBia = await bia(second.id);
+    const written = JSON.stringify({ fieldValues: { "R-1344": "chỉ bộ 02" } });
+    const save = await call(page, `${SHEETS_API}/${secondBia}`, {
+      method: "PUT",
+      json: { content: written },
+    });
+    expect(save.status, JSON.stringify(save.body)).toBe(200);
+    const sheetsNow = await call<{
+      items: { id: string; recordSetId: string; content: string | null }[];
+    }>(page, `${SHEETS_API}?patientId=${patient.id}&maxResultCount=50`);
+    const byId = new Map(sheetsNow.body.items.map((sheet) => [sheet.id, sheet]));
+    expect(byId.get(secondBia)!.content).toBe(written);
+    expect(byId.get(secondBia)!.recordSetId).toBe(second.id);
+    expect(byId.get(firstBia)!.content ?? "").not.toContain("chỉ bộ 02");
+    expect(byId.get(firstBia)!.recordSetId).toBe(first.body.id);
 
     // Treatment starts on c: from now on it stays in its set.
     const done = await call(
@@ -406,7 +413,22 @@ test.describe("Bộ hồ sơ bệnh án", () => {
     await expect(dialog.getByRole("checkbox", { name: c.code })).toBeDisabled();
     await expect(dialog.getByRole("checkbox", { name: c.code })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: b.code })).toBeEnabled();
-    await expect(dialog.getByRole("checkbox", { name: a.code })).toBeDisabled();
+    await expect(dialog.getByRole("checkbox", { name: a.code })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Huỷ" }).click();
+
+    // Started, c may still join the first set; there it is locked in at once.
+    dialog = await openFromPicker(page, `Sửa bộ hồ sơ ${first.body.code}`);
+    await expect(dialog.getByRole("checkbox", { name: c.code })).toBeEnabled();
+    await dialog.getByRole("checkbox", { name: c.code }).check();
+    await dialog.getByRole("button", { name: "Lưu" }).click();
+    await expect
+      .poll(
+        async () =>
+          (await setsOf(page, patient.id)).find((set) => set.id === first.body.id)!.plans.length,
+      )
+      .toBe(3);
+    dialog = await openFromPicker(page, `Sửa bộ hồ sơ ${first.body.code}`);
+    await expect(dialog.getByRole("checkbox", { name: c.code })).toBeDisabled();
     await dialog.getByRole("button", { name: "Huỷ" }).click();
 
     // Another branch cannot see the patient's sets at all.
@@ -420,11 +442,12 @@ test.describe("Bộ hồ sơ bệnh án", () => {
       await other.close();
     }
 
-    // Cancelling the second set: kept, marked Đã hủy, last in the list; its slips are free again.
+    // Cancelling the second set: kept, marked Đã hủy, last in the list; its
+    // slips are let go, and stay in the first set.
     await picker(page).click();
     await page.getByRole("button", { name: `Hủy bộ hồ sơ ${second.code}` }).click();
     const confirm = page.getByRole("dialog", { name: /Hủy bộ hồ sơ/ });
-    await expect(confirm).toContainText(`${second.code} · 2 phiếu điều trị`);
+    await expect(confirm).toContainText(`${second.code} · 3 phiếu điều trị`);
     await confirm.getByRole("button", { name: "Hủy bộ hồ sơ" }).click();
     await expect(page.getByText("Đã hủy bộ hồ sơ").first()).toBeVisible();
 
@@ -432,12 +455,9 @@ test.describe("Bộ hồ sơ bệnh án", () => {
     expect(sets.at(-1)!.id).toBe(second.id);
     expect(sets.at(-1)!.status).toBe(2);
     const after = await slipsOf(page, patient.id);
-    expect(
-      after
-        .filter((slip) => slip.recordSetId === null)
-        .map((slip) => slip.treatmentPlanId)
-        .sort(),
-    ).toEqual([b.id, c.id].sort());
+    for (const slip of after.filter((item) => [a.id, b.id, c.id].includes(item.treatmentPlanId))) {
+      expect(slip.recordSets.map((set) => set.id)).toEqual([first.body.id]);
+    }
 
     await page.reload();
     await picker(page).click();

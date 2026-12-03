@@ -6160,9 +6160,7 @@ namespace BlueDental.Migrations
 
                     b.HasKey("MedicalRecordSetId", "TreatmentPlanId");
 
-                    b.HasIndex("TreatmentPlanId")
-                        .IsUnique()
-                        .HasFilter("\"Released\" = false");
+                    b.HasIndex("TreatmentPlanId");
 
                     b.ToTable("bd_medical_record_set_plans", (string)null);
                 });

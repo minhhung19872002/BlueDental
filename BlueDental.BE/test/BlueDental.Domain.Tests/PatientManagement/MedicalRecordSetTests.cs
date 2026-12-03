@@ -120,22 +120,28 @@ public class MedicalRecordSetTests
     {
         var plan = APlan();
 
-        Should.NotThrow(() => MedicalRecordSetPlanRules.EnsureCanJoin(plan, ASet(), holder: null));
+        Should.NotThrow(() => MedicalRecordSetPlanRules.EnsureCanJoin(plan, ASet()));
         Should.NotThrow(() => MedicalRecordSetPlanRules.EnsureCanLeave(plan));
     }
 
     [Fact]
-    public void No_set_new_or_edited_takes_a_slip_another_set_holds()
+    public void A_slip_another_set_holds_joins_a_second_set_too()
     {
-        // Not yet started, and still refused: it leaves its own set first.
+        // R-1344: started or not, a slip in one live set may go into another;
+        // each set keeps its own link.
         var plan = APlan();
+        ALine(plan).Start();
         var first = ASet().Attach(plan.Id, plan.DentistId, DateTime.UtcNow);
         var second = ASet("HSBD260001-17102026-02");
 
-        Should.Throw<BusinessException>(() => MedicalRecordSetPlanRules.EnsureCanJoin(plan, second, first))
-            .Code.ShouldBe(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordSetPlanTaken);
-        // Its own set holding it is no obstacle.
-        Should.NotThrow(() => MedicalRecordSetPlanRules.EnsureCanJoin(plan, first, first));
+        Should.NotThrow(() => MedicalRecordSetPlanRules.EnsureCanJoin(plan, second));
+        second.Attach(plan.Id, plan.DentistId, DateTime.UtcNow);
+
+        first.Holds(plan.Id).ShouldBeTrue();
+        second.Holds(plan.Id).ShouldBeTrue();
+        // Started, it stays in both.
+        Should.Throw<BusinessException>(() => MedicalRecordSetPlanRules.EnsureCanLeave(plan))
+            .Code.ShouldBe(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordSetPlanLocked);
     }
 
     [Fact]
@@ -154,18 +160,18 @@ public class MedicalRecordSetTests
         var plan = APlan();
         ALine(plan).Start();
 
-        Should.NotThrow(() => MedicalRecordSetPlanRules.EnsureCanJoin(plan, ASet(), holder: null));
+        Should.NotThrow(() => MedicalRecordSetPlanRules.EnsureCanJoin(plan, ASet()));
     }
 
     [Fact]
     public void A_cancelled_slip_or_another_patients_slip_joins_nothing()
     {
         var cancelled = APlan().Cancel();
-        Should.Throw<BusinessException>(() => MedicalRecordSetPlanRules.EnsureCanJoin(cancelled, ASet(), null))
+        Should.Throw<BusinessException>(() => MedicalRecordSetPlanRules.EnsureCanJoin(cancelled, ASet()))
             .Code.ShouldBe(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordSetPlanUnavailable);
 
         var someoneElses = APlan(patientId: Guid.NewGuid());
-        Should.Throw<BusinessException>(() => MedicalRecordSetPlanRules.EnsureCanJoin(someoneElses, ASet(), null))
+        Should.Throw<BusinessException>(() => MedicalRecordSetPlanRules.EnsureCanJoin(someoneElses, ASet()))
             .Code.ShouldBe(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordSetPlanUnavailable);
     }
 

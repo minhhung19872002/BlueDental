@@ -10,9 +10,10 @@ namespace BlueDental.PatientManagement;
 /// The clinic's rule (save/P1710.drawio, owner 2026-10-17):
 /// - a free slip may be added to a set;
 /// - a slip still "chưa điều trị" may be taken out of its set again;
-/// - a slip another live set holds joins no other set — it is taken out of
-///   that set first, so moving is always the clinic's two explicit steps;
-/// - once treatment has started on a slip in a set, it stays where it is;
+/// - a slip may sit in several live sets at once — another set holding it is
+///   no obstacle (BA, 2026-11-30, R-1344; was one live set per slip). Each set
+///   keeps its own link and its own sheets, so editing one never touches another;
+/// - once treatment has started on a slip in a set, it stays in that set;
 /// - a cancelled slip joins nothing.
 /// </summary>
 public static class MedicalRecordSetPlanRules
@@ -31,22 +32,15 @@ public static class MedicalRecordSetPlanRules
         };
 
     /// <summary>
-    /// A slip joining a set: it must be the patient's, not cancelled, and held by
-    /// no other live set — in the create and the edit view alike.
+    /// A slip joining a set: it must be the patient's and not cancelled. Another
+    /// live set holding it does not matter (R-1344).
     /// </summary>
-    public static void EnsureCanJoin(TreatmentPlan plan, MedicalRecordSet target, MedicalRecordSet? holder)
+    public static void EnsureCanJoin(TreatmentPlan plan, MedicalRecordSet target)
     {
         if (plan.PatientId != target.PatientId || plan.Status == TreatmentPlanStatus.Cancelled)
         {
             throw new BusinessException(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordSetPlanUnavailable)
                 .WithData("code", plan.Code);
-        }
-
-        if (holder is not null && holder.Id != target.Id)
-        {
-            throw new BusinessException(BlueDentalDomainErrorCodes.PatientManagement.MedicalRecordSetPlanTaken)
-                .WithData("code", plan.Code)
-                .WithData("set", holder.Code);
         }
     }
 

@@ -39,4 +39,9 @@ public sealed class MedicalRecordSetController(IMedicalRecordSetAppService servi
     /// <summary>What the set's sheets print about its treatment slips (save/P1810.drawio).</summary>
     [HttpGet("{id:guid}/sheet-facts")]
     public Task<MedicalRecordSheetFactsDto> GetSheetFactsAsync(Guid id) => service.GetSheetFactsAsync(id);
+
+    /// <summary>What mẫu 5's "Dịch vụ của phiếu" may pick — every live slip's lines (R-1346).</summary>
+    [HttpGet("{id:guid}/service-choices")]
+    public Task<ListResultDto<MedicalRecordServiceChoiceDto>> GetServiceChoicesAsync(Guid id) =>
+        service.GetServiceChoicesAsync(id);
 }

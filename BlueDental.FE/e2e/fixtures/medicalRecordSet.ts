@@ -26,7 +26,8 @@ export interface RecordSetPlan {
   planCode: string;
   planStatus: number;
   notStarted: boolean;
-  recordSetId: string | null;
+  /** The live sets holding the slip, oldest first (R-1344). */
+  recordSets: { id: string; code: string }[];
 }
 
 /**
@@ -156,10 +157,12 @@ export async function clickAddSheet(page: Page, form: string): Promise<void> {
   // The services land after the dialog opens; until then nothing is ticked.
   await expect(picker.locator(".mr-consent-list, .mr-consent-empty").first()).toBeVisible();
   const add = picker.getByRole("button", { name: "Thêm phiếu" });
-  // Every service already on another copy: tick them all, so the spec still
-  // gets a new copy as it did before the picker.
+  // Every service already on another copy: tick the set's own, so the spec still
+  // gets a new copy as it did before the picker — but not a service of a slip
+  // outside the set, which would pull that slip in (R-1346).
   if (await add.isDisabled()) {
-    await picker.getByRole("checkbox", { name: "Tất cả dịch vụ" }).check();
+    const own = picker.locator(".mr-consent-row").filter({ hasNot: page.locator(".mr-consent-joins") });
+    for (const box of await own.getByRole("checkbox").all()) await box.check();
   }
   await add.click();
   await expect(picker).toBeHidden();

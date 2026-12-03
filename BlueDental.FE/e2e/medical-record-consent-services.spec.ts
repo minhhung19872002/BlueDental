@@ -6,6 +6,7 @@ import {
   SETS_API,
   SHEETS_API,
   consentPicker,
+  setsOf,
   openBenhAn,
   seedPatientWithSlips,
   type SeededPatient,
@@ -183,7 +184,7 @@ test.describe("Bệnh án — mẫu 5 prints the services picked for its copy (R
     await expect(blank(page, "consultation.text.46")).toHaveText(money(b.amount + c.amount));
   });
 
-  test("a copy saved before R-1326 prints every service; the server keeps picks to mẫu 5 and the set's own lines", async ({
+  test("a copy saved before R-1326 prints every service; the server keeps picks to mẫu 5 and the patient's own lines", async ({
     page,
     browser,
   }) => {
@@ -197,7 +198,7 @@ test.describe("Bệnh án — mẫu 5 prints the services picked for its copy (R
     expect(legacy.status, JSON.stringify(legacy.body)).toBe(200);
     expect(legacy.body.serviceIds).toBeNull();
 
-    // A line of another patient's slip is not this set's to pick.
+    // A line of another patient's slip is not this patient's to pick.
     const stranger = await seedPatientWithSlips(page, 1);
     const foreign = await call(page, `${SHEETS_API}/${legacy.body.id}/services`, {
       method: "PUT",
@@ -256,5 +257,152 @@ test.describe("Bệnh án — mẫu 5 prints the services picked for its copy (R
     await picker.getByRole("button", { name: "Huỷ" }).click();
     await expect(picker).toBeHidden();
     await expect(consentCards(page)).toHaveCount(3);
+  });
+});
+
+interface ServiceChoice {
+  id: string;
+  treatmentPlanId: string;
+  planCode: string;
+  serviceName: string;
+  amount: number;
+  inSet: boolean;
+}
+
+async function choicesOf(page: Page, setId: string): Promise<ServiceChoice[]> {
+  const res = await call<{ items: ServiceChoice[] }>(page, `${SETS_API}/${setId}/service-choices`);
+  expect(res.status).toBe(200);
+  return res.body.items;
+}
+
+async function slipIdsOf(page: Page, patientId: string, setId: string): Promise<string[]> {
+  const set = (await setsOf(page, patientId)).find((item) => item.id === setId);
+  expect(set, "the set is still listed").toBeTruthy();
+  return set!.plans.map((plan) => plan.treatmentPlanId).sort();
+}
+
+test.describe("Bệnh án — mẫu 5 picks from every slip, and a pick pulls its slip into the set (R-1346)", () => {
+  test.describe.configure({ mode: "serial", timeout: 180_000 });
+
+  let patient: SeededPatient;
+  let setId: string;
+
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    await login(page);
+    patient = await seedPatientWithSlips(page, 2);
+    // The set holds the first slip only; the second is the patient's but outside it.
+    const made = await call<{ id: string }>(page, SETS_API, {
+      method: "POST",
+      json: { patientId: patient.id, treatmentPlanIds: [patient.slips[0].id], visibleForms: [] },
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    setId = made.body.id;
+    await page.close();
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
+
+  test("a service of a slip outside the set is offered unticked, and saving it puts the slip in", async ({ page }) => {
+    const [first, second] = patient.slips;
+    await page.goto("/patient");
+
+    // Both slips' lines are offered, the set's own first.
+    const choices = await choicesOf(page, setId);
+    expect(choices.map((choice) => [choice.id, choice.inSet])).toEqual([
+      [first.lineId, true],
+      [second.lineId, false],
+    ]);
+    const [own, outside] = choices;
+    expect(outside.planCode).toBe(second.code);
+
+    await openBenhAn(page, patient.id);
+    await page.locator(".pd-medical-form", { hasText: CONSENT_FORM }).getByRole("button", { name: "Thêm" }).click();
+    const picker = consentPicker(page);
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole("checkbox", { name: own.serviceName, exact: true })).toBeChecked();
+    await expect(picker.getByRole("checkbox", { name: outside.serviceName, exact: true })).not.toBeChecked();
+    await expect(picker.locator(".mr-consent-row", { hasText: outside.serviceName })).toContainText(
+      `Sẽ thêm phiếu ${second.code} vào bộ khi lưu`,
+    );
+    await expect(picker.locator(".mr-consent-joins")).toHaveCount(1);
+    await expect(picker.getByText("Đã chọn 1/2 dịch vụ")).toBeVisible();
+
+    // Tick it: the copy prints both, and the set now holds the second slip.
+    await picker.getByRole("checkbox", { name: outside.serviceName, exact: true }).check();
+    await picker.getByRole("button", { name: "Thêm phiếu" }).click();
+    await expect(picker).toBeHidden();
+    await expect(consentCards(page)).toHaveCount(1);
+    await expect(costRow(page, 1).service).toContainText(`Răng 12 - ${own.serviceName}`);
+    await expect(costRow(page, 2).number).toHaveText("2");
+    await expect(costRow(page, 2).service).toContainText(`Răng 11 - ${outside.serviceName}`);
+    await expect(blank(page, "consultation.text.46")).toHaveText(money(own.amount + outside.amount));
+
+    expect(await slipIdsOf(page, patient.id, setId)).toEqual([first.id, second.id].sort());
+    const [copy] = await sheetsOf(page, patient.id, setId);
+    expect([...(copy.serviceIds ?? [])].sort()).toEqual([own.id, outside.id].sort());
+    expect((await choicesOf(page, setId)).every((choice) => choice.inSet)).toBe(true);
+
+    // After a reload the picker says nothing about joining any more.
+    await page.reload();
+    await openBenhAn(page, patient.id);
+    await openCopy(page, 0);
+    await page.locator(".pd-medical-canvas-tools").getByRole("button", { name: "Dịch vụ của phiếu" }).click();
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole("checkbox", { name: outside.serviceName, exact: true })).toBeChecked();
+    await expect(picker.locator(".mr-consent-joins")).toHaveCount(0);
+
+    // Unticking the service leaves the slip in the set (BA: "ko e").
+    await picker.getByRole("checkbox", { name: outside.serviceName, exact: true }).uncheck();
+    await picker.getByRole("button", { name: "Lưu" }).click();
+    await expect(picker).toBeHidden();
+    await expect(page.getByText("Đã cập nhật dịch vụ của phiếu").first()).toBeVisible();
+    await expect(costRow(page, 2).number).toHaveText("");
+    await expect(blank(page, "consultation.text.46")).toHaveText(money(own.amount));
+    expect(await slipIdsOf(page, patient.id, setId)).toEqual([first.id, second.id].sort());
+  });
+
+  test("re-picking a copy pulls a slip in too, another set keeps what it holds, and a stranger's line still refuses", async ({
+    page,
+  }) => {
+    const [first, second] = patient.slips;
+    await page.goto("/patient");
+
+    // A second set opened for the first slip alone (a slip may sit in several, R-1344).
+    const other = await call<{ id: string }>(page, SETS_API, {
+      method: "POST",
+      json: { patientId: patient.id, treatmentPlanIds: [first.id], visibleForms: [] },
+    });
+    expect(other.status, JSON.stringify(other.body)).toBe(200);
+    const copy = await call<Sheet>(page, SHEETS_API, {
+      method: "POST",
+      json: { patientId: patient.id, recordSetId: other.body.id, form: CONSENT, title: CONSENT_FORM, serviceIds: [first.lineId] },
+    });
+    expect(copy.status, JSON.stringify(copy.body)).toBe(200);
+    expect(await slipIdsOf(page, patient.id, other.body.id)).toEqual([first.id]);
+
+    // Re-picking the copy with the second slip's line puts that slip into this set…
+    const repick = await call(page, `${SHEETS_API}/${copy.body.id}/services`, {
+      method: "PUT",
+      json: { serviceIds: [first.lineId, second.lineId] },
+    });
+    expect(repick.status, JSON.stringify(repick.body)).toBe(200);
+    expect(await slipIdsOf(page, patient.id, other.body.id)).toEqual([first.id, second.id].sort());
+    // …and the first set is as it was.
+    expect(await slipIdsOf(page, patient.id, setId)).toEqual([first.id, second.id].sort());
+
+    // A line of another patient's slip is still refused, and pulls nothing in.
+    const stranger = await seedPatientWithSlips(page, 1);
+    const foreign = await call(page, `${SHEETS_API}/${copy.body.id}/services`, {
+      method: "PUT",
+      json: { serviceIds: [first.lineId, stranger.slips[0].lineId] },
+    });
+    expect(foreign.status).toBe(403);
+    expect(JSON.stringify(foreign.body)).toContain("BlueDental:Patient:0041");
+    expect(await slipIdsOf(page, patient.id, other.body.id)).toEqual([first.id, second.id].sort());
+    const kept = (await sheetsOf(page, patient.id, other.body.id)).find((sheet) => sheet.id === copy.body.id);
+    expect([...(kept?.serviceIds ?? [])].sort()).toEqual([first.lineId, second.lineId].sort());
   });
 });
