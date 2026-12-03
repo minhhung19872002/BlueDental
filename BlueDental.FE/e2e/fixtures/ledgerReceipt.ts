@@ -19,7 +19,7 @@ export interface Receipt {
   treatmentPlanId: string;
   treatmentPlanCode: string;
   staffId: string;
-  /** RECEIPT_STATUS: a new receipt is 1 "Chưa thanh toán"; 3 "Đã xuất phiếu thu", 2 "Đã thanh toán", 4 "Phiếu bị hủy" (P2610). */
+  /** RECEIPT_STATUS: a new receipt is 1 "Chưa thanh toán", exported 2 "Đã thanh toán" (3 "Đã xuất phiếu thu" only on receipts exported before R-1367), 4 "Phiếu bị hủy" (P2610). */
   status: number;
   lines: { treatmentServiceId: string; amount?: number }[];
 }
@@ -328,9 +328,10 @@ export async function withPairedIpad<T>(
 }
 
 /**
- * "Đã xuất phiếu thu" the real way (P2610 phases 4–5): signed by the
- * customer on a paired iPad, then exported Không ký số by the accountant —
- * the PDF/A written, sealed and kept. Specs about the money, not the export.
+ * "Xuất phiếu thu" the real way (P2610 phases 4–5): signed by the customer
+ * on a paired iPad, then exported Không ký số by the accountant — the PDF/A
+ * written, sealed and kept, and the receipt "Đã thanh toán" at once
+ * (R-1367). Specs about the money, not the export.
  */
 export async function issueReceipt(page: Page, receipt: Pick<Receipt, "id" | "clinicBranchId">): Promise<Receipt> {
   return withPairedIpad(page, receipt, async (token) => {
@@ -343,47 +344,51 @@ export async function issueReceipt(page: Page, receipt: Pick<Receipt, "id" | "cl
       const takenOver = (issued.body.error as { code?: string } | undefined)?.code === "BlueDental:Billing:0112";
       if (takenOver && attempt < EXPORT_ATTEMPTS) continue;
       expect(issued.status, JSON.stringify(issued.body)).toBe(200);
-      expect(issued.body.status).toBe(RECEIPT_STATUS.Issued);
+      expect(issued.body.status).toBe(RECEIPT_STATUS.Completed);
       return issued.body as unknown as Receipt;
     }
   });
 }
 
 /**
- * Exported, then ✓ "Xác nhận thanh toán" on the API: "Đã thanh toán", and the
- * money counts. Reloads, so the page on screen reads the new figures.
+ * Exported, so "Đã thanh toán" and the money counts (R-1367: no ✓ after
+ * export). Reloads, so the page on screen reads the new figures.
  */
 export async function settleReceipt(page: Page, receipt: Pick<Receipt, "id" | "clinicBranchId">): Promise<Receipt> {
-  await issueReceipt(page, receipt);
-  const confirmed = await call(page, `${PAYMENTS_API}/${receipt.id}/confirm`, { method: "PUT" });
-  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-  expect(confirmed.body.status).toBe(RECEIPT_STATUS.Completed);
+  const paid = await issueReceipt(page, receipt);
   await page.reload();
-  return confirmed.body as unknown as Receipt;
-}
-
-/** The question ✓ raises on an exported receipt's row. */
-export function confirmQuestion(page: Page): Locator {
-  return page.getByRole("dialog", { name: "Xác nhận thanh toán", exact: true });
+  return paid;
 }
 
 /**
- * ✓ on the receipt's row in the slip's Thanh toán tab, then "Có": the one PUT
- * …/confirm, and the receipt is "Đã thanh toán". The row must already be
- * "Đã xuất phiếu thu" on screen.
+ * On the receipt page, the cashier way with no iPad: In phiếu thu → Xác nhận
+ * in, then the accountant picks Ký tay trực tiếp and presses Xuất phiếu thu —
+ * the PDF tab it opens is closed. The receipt comes back "Đã thanh toán"
+ * (R-1367), all six steps done, and the app has refreshed every money query.
  */
-export async function confirmOnRow(page: Page, scope: Locator, receipt: Pick<Receipt, "id" | "code">): Promise<Receipt> {
-  await scope.getByRole("button", { name: `Xác nhận thanh toán phiếu ${receipt.code}` }).click();
-  const question = confirmQuestion(page);
-  await expect(question).toBeVisible();
-  await expect(question).toContainText(`cho phiếu ${receipt.code}`);
-  const confirmed = page.waitForResponse(
-    (res) => res.url().endsWith(`${PAYMENTS_API}/${receipt.id}/confirm`) && res.request().method() === "PUT",
+export async function exportOnPaperInUi(page: Page, receipt: Pick<Receipt, "id">): Promise<Receipt> {
+  const panel = page.getByRole("complementary", { name: "Trạng thái" });
+  await panel.getByRole("button", { name: "In phiếu thu" }).click();
+  const question = page.getByRole("dialog");
+  await expect(question.getByRole("heading", { name: "In phiếu thu để ký tay?" })).toBeVisible();
+  const printed = page.waitForResponse(
+    (res) => res.url().endsWith(`/api/v1/app/receipt-signing/${receipt.id}/print-for-paper`) && res.request().method() === "POST",
   );
-  await question.getByRole("button", { name: "Có" }).click();
-  const response = await confirmed;
-  expect(response.ok(), await response.text()).toBeTruthy();
+  await question.getByRole("button", { name: "Xác nhận in" }).click();
+  const printedRes = await printed;
+  expect(printedRes.ok(), await printedRes.text()).toBe(true);
   await expect(question).toBeHidden();
+  await panel.getByRole("radiogroup").getByRole("radio", { name: "Ký tay trực tiếp" }).check();
+  const exported = page.waitForResponse(
+    (res) => res.url().endsWith(`${PAYMENTS_API}/${receipt.id}/export`) && res.request().method() === "POST",
+  );
+  const exportTab = page.waitForEvent("popup");
+  await panel.locator(".rcpt-panel-actions").getByRole("button", { name: "Xuất phiếu thu" }).click();
+  const response = await exported;
+  expect(response.ok(), await response.text()).toBe(true);
+  await (await exportTab).close();
+  await expect(page.locator(".rcpt-track-card .step-track-item--done")).toHaveCount(6);
+  await expect(page.locator(".rcpt-head .rcpt-pill")).toHaveText("Đã thanh toán");
   const paid = (await response.json()) as Receipt;
   expect(paid.status).toBe(RECEIPT_STATUS.Completed);
   return paid;

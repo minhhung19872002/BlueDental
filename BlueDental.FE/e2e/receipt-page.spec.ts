@@ -115,27 +115,10 @@ test.describe.serial("Tài chính → Phiếu thu", () => {
     await expect(sheet.locator(".rcpt-lines tbody tr")).toHaveText([new RegExp(slip.serviceName)]);
     await expect(sheet.locator(".rcpt-sign-role")).toHaveText(["Người nộp tiền", "Kế toán / Người lập phiếu"]);
 
-    // ── Exported: all six steps done, none waiting ──────────────────────────
-    await issueReceipt(page, written);
-    await page.reload();
-    await expect(page.locator(".rcpt-pill")).toHaveText("Đã xuất phiếu thu");
-    await expectStepsDone(page, 6, null);
-    await expect(panel.locator(".rcpt-panel-title")).toHaveText("Đã xuất phiếu thu");
-    // The mock's column: how it was signed and kept (receipt-exported.spec covers the buttons).
-    await expect(panel.locator(".rcpt-done-fact dd")).toHaveText([
-      / · /,
-      /^Ký tay trực tiếp – /,
-      "Ký tay trực tiếp trên phiếu in",
-      /^Trên iPad lúc /,
-      "Chưa ký số",
-      /^PDF\/A/,
-    ]);
-
-    // ── Paid: still six; the same column under "Đã thanh toán", plus who confirmed ──
-    // Already exported, so ✓ only.
-    const confirmed = await call(page, `${PAYMENTS_API}/${written.id}/confirm`, { method: "PUT" });
-    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-    expect(confirmed.body.status).toBe(RECEIPT_STATUS.Completed);
+    // ── Exported = paid (R-1367): all six steps done, the mock's column under
+    // "Đã thanh toán", the exporter as who confirmed; no ✓ step left ──────────
+    const exported = await issueReceipt(page, written);
+    expect(exported.status).toBe(RECEIPT_STATUS.Completed);
     await page.reload();
     await expect(page.locator(".rcpt-pill")).toHaveText("Đã thanh toán");
     await expectStepsDone(page, 6, null);

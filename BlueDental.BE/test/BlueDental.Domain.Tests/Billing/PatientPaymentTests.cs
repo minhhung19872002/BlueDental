@@ -255,8 +255,21 @@ public class PatientPaymentTests
             .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation);
     }
 
-    private static PatientPayment Issued(decimal amount, IEnumerable<PaymentLineDraft> lines) =>
+    private static PatientPayment Exported(decimal amount, IEnumerable<PaymentLineDraft> lines) =>
         Export(Pending(amount, lines), DateTimeOffset.UtcNow, Guid.NewGuid());
+
+    /// <summary>
+    /// A receipt exported before R-1367, left at "Đã xuất phiếu thu" waiting on
+    /// ✓. No export makes one any more, so the stored status is set as the
+    /// database hands it back.
+    /// </summary>
+    private static PatientPayment LegacyIssued(decimal amount, IEnumerable<PaymentLineDraft> lines)
+    {
+        var payment = Exported(amount, lines);
+        typeof(PatientPayment).GetProperty(nameof(PatientPayment.Status))!
+            .SetValue(payment, PatientPaymentStatus.Issued);
+        return payment;
+    }
 
     private const string FileName = "receipts/branch/payment.pdf.enc";
     private static readonly string Sha256 = new('a', 64);
@@ -275,16 +288,21 @@ public class PatientPaymentTests
             Guid.NewGuid);
 
     [Fact]
-    public void Exporting_Locks_The_Receipt_But_Moves_No_Money()
+    public void Exporting_Locks_The_Receipt_And_Makes_It_Paid()
     {
         var payment = Pending(2_000_000m, [(ServiceA, 2_000_000m)]);
+        var pickedDay = payment.PaidAt;
         var issuedAt = DateTimeOffset.UtcNow;
         var accountant = Guid.NewGuid();
 
         Export(payment, issuedAt, accountant);
 
-        payment.Status.ShouldBe(PatientPaymentStatus.Issued);
-        payment.IsCompleted.ShouldBeFalse();
+        // BA 2026-12-03 (R-1367): "xuất phiếu là xác nhận luôn".
+        payment.Status.ShouldBe(PatientPaymentStatus.Completed);
+        payment.IsCompleted.ShouldBeTrue();
+        // Người thu = the one who exported it (owner); revenue keeps the picked day (R-934).
+        payment.StaffId.ShouldBe(accountant);
+        payment.PaidAt.ShouldBe(pickedDay);
         payment.IssuedAt.ShouldBe(issuedAt);
         payment.IssuedById.ShouldBe(accountant);
         payment.SignMode.ShouldBe(ReceiptSignMode.Unsigned);
@@ -295,6 +313,20 @@ public class PatientPaymentTests
             .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.PaymentAlreadyCompleted);
         Should.Throw<BusinessException>(() => Export(payment, DateTimeOffset.UtcNow, accountant))
             .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.PaymentAlreadyCompleted);
+        Should.Throw<BusinessException>(() => payment.Confirm(Guid.NewGuid()))
+            .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.PaymentAlreadyCompleted);
+    }
+
+    [Fact]
+    public void An_Export_With_No_Known_User_Keeps_The_Cashier()
+    {
+        var payment = Pending(2_000_000m, [(ServiceA, 2_000_000m)]);
+        var cashier = payment.StaffId;
+
+        Export(payment, DateTimeOffset.UtcNow, null);
+
+        payment.IsCompleted.ShouldBeTrue();
+        payment.StaffId.ShouldBe(cashier);
     }
 
     [Fact]
@@ -332,9 +364,9 @@ public class PatientPaymentTests
     }
 
     [Fact]
-    public void Confirming_Keeps_The_Picked_Payment_Day_And_Credits_The_Cashier()
+    public void Confirming_A_Receipt_Left_Exported_Keeps_The_Picked_Payment_Day_And_Credits_The_Cashier()
     {
-        var payment = Issued(2_000_000m, [(ServiceA, 2_000_000m)]);
+        var payment = LegacyIssued(2_000_000m, [(ServiceA, 2_000_000m)]);
         var pickedDay = payment.PaidAt;
         var cashier = Guid.NewGuid();
 
@@ -348,8 +380,7 @@ public class PatientPaymentTests
     [Fact]
     public void A_Paid_Receipt_Is_Final_But_Can_Be_Cancelled()
     {
-        var payment = Issued(2_000_000m, [(ServiceA, 2_000_000m)]);
-        payment.Confirm(Guid.NewGuid());
+        var payment = Exported(2_000_000m, [(ServiceA, 2_000_000m)]);
 
         Should.Throw<BusinessException>(() => payment.Confirm(Guid.NewGuid()))
             .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.PaymentAlreadyCompleted);
@@ -364,10 +395,11 @@ public class PatientPaymentTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void An_Exported_Or_Paid_Receipt_Is_Cancelled_With_A_Fixed_Reason(bool paid)
+    public void An_Exported_Or_Paid_Receipt_Is_Cancelled_With_A_Fixed_Reason(bool legacy)
     {
-        var payment = Issued(2_000_000m, [(ServiceA, 2_000_000m)]);
-        if (paid) payment.Confirm(Guid.NewGuid());
+        var payment = legacy
+            ? LegacyIssued(2_000_000m, [(ServiceA, 2_000_000m)])
+            : Exported(2_000_000m, [(ServiceA, 2_000_000m)]);
 
         Should.Throw<BusinessException>(() => payment.Cancel(null, "nhầm", DateTimeOffset.UtcNow, null))
             .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.PaymentCancelReasonCodeRequired);
@@ -380,7 +412,7 @@ public class PatientPaymentTests
     [Fact]
     public void Cancelling_Keeps_Why_Who_And_When_Apart_From_The_Export()
     {
-        var payment = Issued(2_000_000m, [(ServiceA, 2_000_000m)]);
+        var payment = Exported(2_000_000m, [(ServiceA, 2_000_000m)]);
         var issuedAt = payment.IssuedAt;
         var cancelledAt = DateTimeOffset.UtcNow.AddMinutes(5);
         var canceller = Guid.NewGuid();
@@ -398,7 +430,7 @@ public class PatientPaymentTests
     [Fact]
     public void A_Cancelled_Receipt_Is_Final()
     {
-        var payment = Issued(2_000_000m, [(ServiceA, 2_000_000m)]);
+        var payment = Exported(2_000_000m, [(ServiceA, 2_000_000m)]);
         payment.Cancel(PaymentCancelReason.Other, "khác", DateTimeOffset.UtcNow, null);
 
         Should.Throw<BusinessException>(() => payment.Cancel(PaymentCancelReason.Other, "lại", DateTimeOffset.UtcNow, null))

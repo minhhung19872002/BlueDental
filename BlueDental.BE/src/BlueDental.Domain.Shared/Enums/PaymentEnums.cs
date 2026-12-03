@@ -39,8 +39,10 @@ public enum PaymentSplitMode
 /// owner 2026-10-27). A receipt only counts — against the slip's debt, in
 /// revenue, the cash book, Dư nợ and e-invoices — once it is "Đã thanh toán";
 /// see <c>ISettleable</c>. A new receipt starts "Chưa thanh toán", the customer
-/// checks and signs it on the iPad, the accountant exports it ("Đã xuất phiếu
-/// thu") and later ticks ✓ on the slip's Thanh toán tab once the money is in.
+/// checks and signs it on the iPad (or on paper), and the accountant's
+/// "Xuất phiếu thu" makes it "Đã thanh toán" at once (BA 2026-12-03, R-1367).
+/// Until then exporting stopped at "Đã xuất phiếu thu" and ✓ on the slip's
+/// Thanh toán tab confirmed it; receipts left there are still finished that way.
 /// The numbers 1 and 2 predate that flow and keep their meaning.
 /// </summary>
 public enum PatientPaymentStatus
@@ -51,7 +53,7 @@ public enum PatientPaymentStatus
     /// <summary>Đã thanh toán — money collected; the receipt counts everywhere.</summary>
     Completed = 2,
 
-    /// <summary>Đã xuất phiếu thu — signed and exported; locked, money not yet confirmed.</summary>
+    /// <summary>Đã xuất phiếu thu — exported before R-1367, money not yet confirmed; no new receipt stops here.</summary>
     Issued = 3,
 
     /// <summary>Phiếu bị hủy — kept for the record, counted nowhere.</summary>

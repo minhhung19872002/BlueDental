@@ -653,9 +653,12 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     /// "Xuất phiếu thu": once the customer has signed — on the iPad or on the
     /// printed draft (P2910_02) — the PHIẾU THU is written to PDF/A with their
     /// signature when there is one, and with the accountant's saved one under
-    /// Ký điện tử; sealed, stored, and the receipt is locked as "Đã xuất phiếu
-    /// thu". It still moves no money — that waits for ✓
-    /// <see cref="ConfirmAsync"/>. Token điện tử is refused until phase 7.
+    /// Ký điện tử; sealed, stored, and the receipt is locked and "Đã thanh
+    /// toán" at once, credited to the one who exported it (R-1367, BA
+    /// 2026-12-03 — no ✓ any more). Its figures date from when it was written
+    /// and other receipts may have been paid since, so each line is checked
+    /// against what the slip still owes first, before a file is rendered or
+    /// stored. Token điện tử is refused until phase 7.
     /// </summary>
     [Authorize(BlueDentalAbilityPermissions.Payment.Update)]
     public async Task<PatientPaymentDto> ExportAsync(Guid id, ExportPatientPaymentDto input)
@@ -666,6 +669,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
 
         var signMode = input.SignMode!.Value;
         payment.EnsureIssuable(signMode);
+        await GuardLinesStillOwedAsync(payment);
 
         // Ký điện tử: the accountant's own saved signature, as it stands now.
         var vault = LazyServiceProvider.LazyGetRequiredService<AccountantSignatureVault>();
@@ -689,7 +693,8 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     }
 
     /// <summary>
-    /// ✓ "Xác nhận thanh toán" on an exported receipt: it becomes "Đã thanh
+    /// ✓ "Xác nhận thanh toán" on a receipt exported before R-1367 and still
+    /// "Đã xuất phiếu thu" (one exported since is paid already): it becomes "Đã thanh
     /// toán", keeps the "Ngày thanh toán" picked when it was written, and is
     /// credited to the cashier confirming it. From here it counts in debt,
     /// revenue and the cash book. Its figures are frozen since the export, but

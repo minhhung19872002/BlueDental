@@ -2,8 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { BRANCH2_USER, login } from "./fixtures/auth";
 import {
   call,
-  confirmOnRow,
-  confirmQuestion,
   issueReceipt,
   money,
   openNewSlip,
@@ -19,13 +17,14 @@ import {
  *
  * "Lưu" in "Tạo phiếu thanh toán" writes the receipt "Chưa thanh toán" at once
  * — no question — and no money moves: it can still be corrected or cancelled.
- * Once exported it is "Đã xuất phiếu thu" and locked, waiting on ✓; ✓ → "Có"
- * makes it "Đã thanh toán", and only then do Đã thanh toán and Công nợ move.
+ * "Xuất phiếu thu" makes it "Đã thanh toán" at once and locks it (BA
+ * 2026-12-03, R-1367), and only then do Đã thanh toán and Công nợ move; ✓ is
+ * left only for receipts exported before then, still "Đã xuất phiếu thu".
  * An exported or paid receipt is cancelled with one of four fixed reasons, and
  * cancelling a paid one raises the debt again.
  *
- * The iPad signature and the accountant's export are not built yet (phases
- * 4–5): "Đã xuất phiếu thu" is set through the API's interim issue endpoint.
+ * The export here is the real one through the API (iPad signature, then
+ * export); the receipt page's own button is walked in receipt-paper-sign.
  *
  * Real stack only: real login, real ASP.NET Core API, real PostgreSQL; every
  * follow-up is a separate request or a reload.
@@ -105,7 +104,7 @@ let owedAtStart = 0;
 
 test.describe.configure({ mode: "serial", timeout: 180_000 });
 
-test.describe("Phiếu thu: Chưa thanh toán → Đã xuất phiếu thu → ✓ Đã thanh toán", () => {
+test.describe("Phiếu thu: Chưa thanh toán → Xuất phiếu thu → Đã thanh toán", () => {
   test("Lưu writes a Chưa thanh toán receipt at once, and no money moves", async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await login(page);
@@ -139,7 +138,7 @@ test.describe("Phiếu thu: Chưa thanh toán → Đã xuất phiếu thu → �
     receipt = saved;
     expect(posts).toHaveLength(1);
     expect(saved.amount).toBe(amount);
-    await expect(confirmQuestion(page)).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Xác nhận thanh toán", exact: true })).toHaveCount(0);
 
     const row = receiptRow(page, saved.code);
     await expect(row.locator(".tp-pill")).toHaveText("Chưa thanh toán");
@@ -155,53 +154,30 @@ test.describe("Phiếu thu: Chưa thanh toán → Đã xuất phiếu thu → �
     expect(posts).toHaveLength(1);
   });
 
-  test("an exported receipt is locked and waits on ✓; ✓ → Có makes it Đã thanh toán", async ({ page }) => {
+  test("an exported receipt is Đã thanh toán at once: locked, no ✓, and the money counts", async ({ page }) => {
     expect(receipt, "the first scenario writes the receipt").toBeDefined();
     const pending = receipt!;
     await page.setViewportSize({ width: 1600, height: 900 });
     await login(page);
     await page.goto(planUrl);
-    await issueReceipt(page, pending);
+    const paid = await issueReceipt(page, pending);
+    receipt = { ...pending, status: paid.status };
+    expect(paid.status).toBe(RECEIPT_STATUS.Completed);
     await page.reload();
 
-    // ── Đã xuất phiếu thu: locked, only ✓ left, still no money in ─────────
+    // ── Đã thanh toán straight from the export: no ✓, nothing left to press ─
     const row = receiptRow(page, pending.code);
-    await expect(row.locator(".tp-pill")).toHaveText("Đã xuất phiếu thu");
-    await expectActions(page, pending.code, { confirm: true, edit: false, cancel: false });
-    await expect.poll(() => statValue(page, "Công nợ")).toBe(owedAtStart);
-    expect(await statValue(page, "Đã thanh toán")).toBe(0);
-
-    // ── ✓ → "Không" sends nothing ────────────────────────────────────────
-    const puts: string[] = [];
-    page.on("request", (req) => {
-      if (req.method() === "PUT" && req.url().includes(PAYMENTS_API)) puts.push(req.url());
-    });
-    await row.getByRole("button", { name: `Xác nhận thanh toán phiếu ${pending.code}` }).click();
-    const question = confirmQuestion(page);
-    await expect(question).toBeVisible();
-    // "Xác nhận đã thu {amount} cho phiếu {code}?" — the figure before "cho".
-    const asked = await question.locator(".bd-confirm-message").innerText();
-    expect(money(asked.split(" cho ")[0])).toBe(pending.amount);
-    expect(asked).toContain(`cho phiếu ${pending.code}`);
-    await question.getByRole("button", { name: "Không" }).click();
-    await expect(question).toBeHidden();
-    expect(puts, "Không must not write anything").toHaveLength(0);
-    await expect(row.locator(".tp-pill")).toHaveText("Đã xuất phiếu thu");
-
-    // ── ✓ → "Có": Đã thanh toán, and the money counts ────────────────────
-    const paid = await confirmOnRow(page, row, pending);
-    receipt = paid;
-    expect(puts).toHaveLength(1);
     await expect(row.locator(".tp-pill")).toHaveText("Đã thanh toán");
-    await expect.poll(() => statValue(page, "Đã thanh toán")).toBe(pending.amount);
-    await expect.poll(() => statValue(page, "Công nợ")).toBe(owedAtStart - pending.amount);
     await expectActions(page, pending.code, { confirm: false, edit: false, cancel: false });
-
-    // ── Persisted ────────────────────────────────────────────────────────
-    await page.reload();
-    await expect(receiptRow(page, pending.code).locator(".tp-pill")).toHaveText("Đã thanh toán");
     await expect.poll(() => statValue(page, "Đã thanh toán")).toBe(pending.amount);
     await expect.poll(() => statValue(page, "Công nợ")).toBe(owedAtStart - pending.amount);
+
+    // ── Persisted, Người thu is whoever exported it (the admin here) ───────
+    expect(await listedStatus(page, pending, pending.id)).toBe(RECEIPT_STATUS.Completed);
+    const shown = await call(page, `${PAYMENTS_API}/${pending.id}/receipt`);
+    expect(shown.status, JSON.stringify(shown.body)).toBe(200);
+    expect(shown.body.confirmedByName).toBeTruthy();
+    expect(shown.body.confirmedByName).toBe(shown.body.issuedByName);
   });
 
   test("the API holds the same rules, and cancelling a paid receipt raises the debt again", async ({ page }) => {
@@ -261,17 +237,13 @@ test.describe("Phiếu thu: Chưa thanh toán → Đã xuất phiếu thu → �
     expect(revised.status, JSON.stringify(revised.body)).toBe(200);
     expect(revised.body.amount).toBe(2);
 
-    // Exported: locked, still not counted, still no e-invoice.
-    await issueReceipt(page, fresh);
+    // Exported: Đã thanh toán, locked, counted, and an e-invoice can be drafted — no ✓ (R-1367).
+    const exported = await issueReceipt(page, fresh);
+    expect(exported.status).toBe(RECEIPT_STATUS.Completed);
     const lockedEdit = await call(page, `${PAYMENTS_API}/${fresh.id}`, { method: "PUT", json: revisionOf(fresh, 1) });
     expect(errorCode(lockedEdit.body)).toBe(LOCKED);
-    expect((await linePaid(page, done)).paid).toBe(done.amount);
-    expect(await draftOf()).toBe(NOT_COMPLETED);
-
-    // ✓: counted from here.
-    const confirmed = await call(page, `${PAYMENTS_API}/${fresh.id}/confirm`, { method: "PUT" });
-    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-    expect(confirmed.body.status).toBe(RECEIPT_STATUS.Completed);
+    const lateConfirm = await call(page, `${PAYMENTS_API}/${fresh.id}/confirm`, { method: "PUT" });
+    expect(errorCode(lateConfirm.body)).toBe(LOCKED);
     const after = await linePaid(page, done);
     expect(after.counted).toContain(fresh.id);
     expect(after.paid).toBe(done.amount + 2);

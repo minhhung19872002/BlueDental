@@ -3,6 +3,8 @@ import { BRANCH2_USER, login } from "./fixtures/auth";
 import {
   call,
   expectReceiptPage,
+  exportOnPaperInUi,
+  money,
   openNewSlip,
   PAYMENTS_API,
   RECEIPT_STATUS,
@@ -161,7 +163,7 @@ test.describe.serial("In phiếu thu để ký tay & chữ ký kế toán", () =
     // ── Ký tay trực tiếp: exported with no drawing from the iPad ────────────
     const exported = await exportAs(page, receipt, SIGN_MODE.Unsigned);
     expect(exported.status, JSON.stringify(exported.body)).toBe(200);
-    expect(exported.body.status).toBe(RECEIPT_STATUS.Issued);
+    expect(exported.body.status).toBe(RECEIPT_STATUS.Completed);
     const read = await receiptRead(page, receipt);
     expect(read.signMode).toBe(SIGN_MODE.Unsigned);
     expect(read.hasFile).toBe(true);
@@ -262,7 +264,7 @@ test.describe.serial("In phiếu thu để ký tay & chữ ký kế toán", () =
 
     const exported = await exportAs(page, receipt, SIGN_MODE.Electronic);
     expect(exported.status, JSON.stringify(exported.body)).toBe(200);
-    expect(exported.body.status).toBe(RECEIPT_STATUS.Issued);
+    expect(exported.body.status).toBe(RECEIPT_STATUS.Completed);
     const read = await receiptRead(page, receipt);
     expect(read.signMode).toBe(SIGN_MODE.Electronic);
     expect(read.accountantSignerName).toBe(saved.body.userName);
@@ -389,34 +391,24 @@ test.describe.serial("In phiếu thu để ký tay & chữ ký kế toán", () =
     expect(exportLine?.customerSignedOnPaper).toBe(true);
   });
 
-  test("Back from an export: the slip's Thanh toán tab reads Đã xuất phiếu thu and offers ✓ without F5", async ({ page }) => {
+  test("Back from an export: the slip's Thanh toán tab reads Đã thanh toán, no ✓, and the money counts without F5", async ({ page }) => {
     await login(page);
     // The tab has listed the receipt as Chưa thanh toán, so that list is cached.
     const receipt = await freshReceipt(page);
     const row = page.getByRole("row").filter({ hasText: receipt.code });
     await expect(row.getByText("Chưa thanh toán")).toBeVisible();
+    const paidStat = page.locator(".pdt-stat", { has: page.locator("dt", { hasText: "Đã thanh toán" }) }).locator("dd");
+    const paidBefore = money(await paidStat.innerText());
 
-    // In the same tab, no reload: open it, sign on paper, export Ký tay trực tiếp.
+    // In the same tab, no reload: open it, sign on paper, export Ký tay trực tiếp —
+    // "Đã thanh toán" at once (BA 2026-12-03, R-1367).
     await row.getByRole("button", { name: receipt.code, exact: true }).click();
     await expectReceiptPage(page, receipt);
-    await panel(page).getByRole("button", { name: "In phiếu thu" }).click();
-    const question = page.getByRole("dialog");
-    await expect(question.getByRole("heading", { name: "In phiếu thu để ký tay?" })).toBeVisible();
-    const printed = page.waitForResponse(
-      (res) => res.url().endsWith(`${SIGNING_API}/${receipt.id}/print-for-paper`) && res.request().method() === "POST",
-    );
-    await question.getByRole("button", { name: "Xác nhận in" }).click();
-    const printedRes = await printed;
-    expect(printedRes.ok(), await printedRes.text()).toBe(true);
-    await expect(question).toBeHidden();
-    await panel(page).getByRole("radiogroup").getByRole("radio", { name: "Ký tay trực tiếp" }).check();
-    const exportTab = page.waitForEvent("popup");
-    await panel(page).locator(".rcpt-panel-actions").getByRole("button", { name: "Xuất phiếu thu" }).click();
-    await (await exportTab).close();
-    await expect(page.locator(".rcpt-track-card .step-track-item--done")).toHaveCount(6);
+    await exportOnPaperInUi(page, receipt);
 
     await page.goBack();
-    await expect(row.getByText("Đã xuất phiếu thu")).toBeVisible();
-    await expect(row.getByRole("button", { name: `Xác nhận thanh toán phiếu ${receipt.code}` })).toBeVisible();
+    await expect(row.getByText("Đã thanh toán")).toBeVisible();
+    await expect(row.getByRole("button", { name: `Xác nhận thanh toán phiếu ${receipt.code}` })).toHaveCount(0);
+    await expect.poll(async () => money(await paidStat.innerText())).toBe(paidBefore + receipt.amount);
   });
 });

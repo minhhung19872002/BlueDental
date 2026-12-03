@@ -85,18 +85,18 @@ async function expectCancelled(page: Page, receipt: Receipt, reason: string, det
 }
 
 test.describe.serial("Tài chính → Phiếu thu → Hủy phiếu thu", () => {
-  test("an exported receipt is cancelled with a reason; it is kept and reads Phiếu bị hủy", async ({ page }) => {
+  test("an exported (so paid) receipt is cancelled with a reason; it is kept and reads Phiếu bị hủy", async ({ page }) => {
     const written = await writeReceipt(page);
     await issueReceipt(page, written);
     await openReceiptPage(page, written);
-    await expect(page.locator(".rcpt-head .rcpt-pill")).toHaveText("Đã xuất phiếu thu");
+    await expect(page.locator(".rcpt-head .rcpt-pill")).toHaveText("Đã thanh toán");
 
     // Quay lại leaves it as it was.
     await page.locator(".rcpt-head").getByRole("button", { name: CANCEL }).click();
     await expect(page).toHaveURL(/\/cancel/);
     await expect(page.getByRole("region", { name: "Phiếu thu gốc" })).toContainText("Khách đã ký · Kế toán ký tay trực tiếp");
     await page.getByRole("button", { name: "Quay lại" }).click();
-    await expect(page.locator(".rcpt-head .rcpt-pill")).toHaveText("Đã xuất phiếu thu");
+    await expect(page.locator(".rcpt-head .rcpt-pill")).toHaveText("Đã thanh toán");
 
     const detail = `Ghi nhầm dịch vụ e2e ${written.code}`;
     await cancelFromPage(page, written, "Sai số tiền / dịch vụ", detail);

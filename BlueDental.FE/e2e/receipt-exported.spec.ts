@@ -11,8 +11,9 @@ import {
 
 /**
  * P2610 · Tài chính → Phiếu thu, step "Xuất phiếu thu" as the BA mock draws
- * it: the column says ✓ Đã xuất phiếu thu with when the payment was recorded,
- * how the receipt was signed and kept, then In phiếu · Tải PDF · Tạo phiếu mới.
+ * it: the column says ✓ Đã thanh toán — export pays it at once (R-1367) — with
+ * when the payment was recorded, how the receipt was signed and kept, who
+ * confirmed it (the exporter), then In phiếu · Tải PDF · Tạo phiếu mới.
  * Both files are the one kept at export; Tạo phiếu mới opens the slip's
  * "Tạo phiếu thanh toán" once.
  *
@@ -38,10 +39,10 @@ test("an exported receipt reads as the mock: facts, In phiếu, Tải PDF and T�
   expect(await captions.nth(4).textContent()).toBe(await captions.nth(5).textContent());
 
   // ── The column: ✓ heading, when, three facts ────────────────────────────
-  await expect(page.locator(".rcpt-head .rcpt-pill")).toHaveText("Đã xuất phiếu thu");
+  await expect(page.locator(".rcpt-head .rcpt-pill")).toHaveText("Đã thanh toán");
   const column = panel(page);
   await expect(column.locator(".rcpt-done-icon")).toBeVisible();
-  await expect(column.locator(".rcpt-panel-title")).toHaveText("Đã xuất phiếu thu");
+  await expect(column.locator(".rcpt-panel-title")).toHaveText("Đã thanh toán");
   await expect(column.locator(".rcpt-done-sub")).toHaveText(
     /^Ghi nhận thanh toán lúc \d{2}:\d{2}:\d{2} ngày \d{2}\/\d{2}\/\d{4}$/,
   );
@@ -53,6 +54,7 @@ test("an exported receipt reads as the mock: facts, In phiếu, Tải PDF and T�
     "Khách ký",
     "Ký số đơn vị",
     "Lưu trữ",
+    "Xác nhận thanh toán",
   ]);
   await expect(column.locator(".rcpt-done-fact dd")).toHaveText([
     /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}(:\d{2})? · .+$/,
@@ -61,6 +63,7 @@ test("an exported receipt reads as the mock: facts, In phiếu, Tải PDF and T�
     /^Trên iPad lúc \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/,
     "Chưa ký số",
     "PDF/A · tối thiểu 10 năm",
+    /^(?!—$).+/,
   ]);
   // The ✓ hint and the slip link of the old column are gone (mock).
   await expect(column).not.toContainText("Bấm ✓");
