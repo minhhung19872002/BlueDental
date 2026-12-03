@@ -376,6 +376,9 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] th[rowspan="4"] .ba16-files-name{margin-top:43px}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] td[rowspan="4"] .ba16-files-name{margin-top:43px}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] th[rowspan="8"] .ba16-files-name{margin-top:110.5px}
+/* A long name wraps under its first line, beside "Họ tên", not off it (fixedLines, 2026-12-03): the blank hangs from the top of the line at the line's own height. */
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] p.ba16-files-name{white-space:nowrap}
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] p.ba16-files-name .nfc-medical-record-text-field{vertical-align:top;line-height:21px;text-align:left}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] tr:first-child>*{border-top:0}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] tr>:first-child{border-left:0}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="summary-files"] th[rowspan="8"]{border-right:0}

@@ -10,7 +10,7 @@
  * because only then is a blank's width known.
  */
 
-import { hasFixedLines, spillToLines } from "./fixedLines";
+import { hasFixedLines, isFixedBlank, spillToLines } from "./fixedLines";
 import { isEditableBlank } from "./heldBlanks";
 import { drawnLetterSize } from "./lineFit";
 
@@ -214,7 +214,8 @@ export function renameFlowed(renames: ReadonlyArray<{ field: Element; id: string
 export function writeFlowed(field: Element, text: string) {
   unflow(field, text);
   if (hasFixedLines(field.ownerDocument)) {
-    spillToLines(field as HTMLElement);
+    // A free blank of a fixed sheet keeps it whole, wrapping in its own box.
+    if (isFixedBlank(field)) spillToLines(field as HTMLElement);
     return;
   }
   const context = contextFor(field.ownerDocument);

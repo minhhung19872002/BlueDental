@@ -1953,6 +1953,71 @@ test.describe("Bệnh án", () => {
   });
 
   /**
+   * Clinic, 2026-12-03: "ở bệnh án số 2, riêng chỗ Họ tên ký tên này thì vẫn
+   * cho nhập dài xuống dòng như bình thường" — the Họ tên of Người giao hồ sơ,
+   * Bác sỹ điều trị and Người nhận hồ sơ beside "Hồ sơ, phim, ảnh" take a long
+   * name whole, wrapping in their cell, typed and after a reload; the rest of
+   * the sheet keeps its fixed lines.
+   */
+  test("mẫu 2: the Họ tên blanks beside Hồ sơ, phim, ảnh take a long name, wrapping on to the next line", async ({
+    page,
+  }) => {
+    const form = "Bệnh án ngoại trú Răng Hàm Mặt";
+    const SIGNERS = ["outpatient-dental.text.98", "outpatient-dental.text.102", "outpatient-dental.text.107"];
+    const NAME = "BS. PHẠM THỊ THANH HƯƠNG — Trưởng khoa Răng Hàm Mặt";
+    await openMedicalRecord(page);
+    await openFreshSheet(page, form);
+    const document = sheet(page);
+
+    /** Each blank's lines of writing, and how far it runs past its cell. */
+    const laidOut = () =>
+      document.locator("body").evaluate((body, ids) => {
+        const doc = body.ownerDocument;
+        return ids.map((id) => {
+          const field = doc.querySelector<HTMLElement>(`[data-medical-record-field="${id}"]`)!;
+          const cell = field.closest("td, th")!.getBoundingClientRect();
+          const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
+          const box = field.getBoundingClientRect();
+          const range = doc.createRange();
+          range.selectNodeContents(field.closest("p")!.firstChild!);
+          const label = range.getBoundingClientRect();
+          return {
+            text: field.textContent,
+            lines: Math.round(box.height / lineHeight),
+            over: box.right - cell.right,
+            besideLabel: Math.abs(box.top - label.top) < 4 && box.left >= label.right - 1,
+          };
+        });
+      }, SIGNERS);
+
+    for (const id of SIGNERS) {
+      await blank(page, id).click();
+      await page.keyboard.type(NAME);
+    }
+    for (const [at, line] of (await laidOut()).entries()) {
+      expect(line.text, `${SIGNERS[at]}: typed whole`).toBe(NAME);
+      expect(line.lines, `${SIGNERS[at]}: on to the next line`).toBeGreaterThanOrEqual(2);
+      expect(line.over, `${SIGNERS[at]}: inside its cell`).toBeLessThanOrEqual(1);
+      expect(line.besideLabel, `${SIGNERS[at]}: starts beside "Họ tên"`).toBe(true);
+    }
+
+    // Elsewhere the lines stay fixed: "1. Quá trình bệnh lý" still stops at its end.
+    const course = "outpatient-dental.text.20";
+    const oneLine = await blank(page, course).evaluate((node) => node.getBoundingClientRect().height);
+    await blank(page, course).click();
+    await page.keyboard.type("Đau nhức răng hàm dưới bên trái kéo dài ".repeat(5));
+    expect(await blank(page, course).evaluate((node) => node.getBoundingClientRect().height)).toBe(oneLine);
+    await save(page);
+
+    await page.reload();
+    await openLastSheet(page, form);
+    for (const [at, line] of (await laidOut()).entries()) {
+      expect(line.text, `${SIGNERS[at]}: after a reload`).toBe(NAME);
+      expect(line.lines, `${SIGNERS[at]}: still on two lines`).toBeGreaterThanOrEqual(2);
+      expect(line.besideLabel, `${SIGNERS[at]}: still beside "Họ tên"`).toBe(true);
+    }  });
+
+  /**
    * The layout holds whatever is written (clinic, 2026-12-01: "ở mục 5 này khi
    * gõ và enter thì con trỏ không xuống dòng dưới… ở trang 2 chỗ ký tên lại bị
    * nhảy xuống dòng, cái layout phải cố định bất kể"): a long diagnosis and a
