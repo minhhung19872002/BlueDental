@@ -19,9 +19,19 @@
  *     The letters stay their size (clinic, 2026-12-01: "font chữ phải giữ
  *     nguyên không được nhỏ size lại, nếu không đủ thì không cho nhập nữa").
  *     No line is ever added.
+ *
+ * Except the Họ tên blanks of the signers beside "Hồ sơ, phim, ảnh" (clinic,
+ * 2026-12-03: "riêng chỗ Họ tên ký tên này thì vẫn cho nhập dài xuống dòng như
+ * bình thường"): written long, a name wraps on to the next line in its cell.
  */
 
 const FIXED_SHEET_SELECTOR = '.nfc-tpl[data-form="2"]';
+/** Người giao hồ sơ, Bác sỹ điều trị, Người nhận hồ sơ — free of the fixed lines. */
+const FREE_BLANK_IDS: ReadonlySet<string> = new Set([
+  "outpatient-dental.text.98",
+  "outpatient-dental.text.102",
+  "outpatient-dental.text.107",
+]);
 /** A blank, or a line one flowed onto before the lines were fixed. */
 const TEXT_BLANK = '[data-field-type="text"]';
 const BLOCK_SELECTOR = "p, h1, h2, h3, h4, li, td, th";
@@ -43,6 +53,12 @@ function slackFor(blank: Element): string {
 /** Whether the sheet in `doc` is one whose lines are fixed. */
 export function hasFixedLines(doc: Document): boolean {
   return doc.querySelector(FIXED_SHEET_SELECTOR) !== null;
+}
+
+/** Whether `blank` is held to its line: on a fixed sheet, and not one of its free blanks. */
+export function isFixedBlank(blank: Element): boolean {
+  const id = blank.getAttribute("data-medical-record-field") ?? blank.getAttribute("data-flow-of") ?? "";
+  return blank.closest(FIXED_SHEET_SELECTOR) !== null && !FREE_BLANK_IDS.has(id);
 }
 
 interface Size {
@@ -164,7 +180,7 @@ export function spillToLines(field: HTMLElement) {
 export function fitWrittenToLines(doc: Document) {
   if (!hasFixedLines(doc)) return;
   doc.querySelectorAll<HTMLElement>(`[data-medical-record-field]${TEXT_BLANK}`).forEach((blank) => {
-    if (blank.hasAttribute("data-boxes") || !(blank.textContent ?? "").trim() || onOneLine(blank)) return;
+    if (!isFixedBlank(blank) || blank.hasAttribute("data-boxes") || !(blank.textContent ?? "").trim() || onOneLine(blank)) return;
     spillToLines(blank);
   });
 }
@@ -275,6 +291,8 @@ export function attachFixedLines(doc: Document): () => void {
       event.preventDefault();
       return;
     }
+    // A free blank wraps on to the next line as on any other sheet; Enter still adds no line.
+    if (!isFixedBlank(blank)) return;
     if (!event.inputType.startsWith("insert")) {
       if (event.inputType.startsWith("delete")) full = null;
       return;
@@ -303,7 +321,7 @@ export function attachFixedLines(doc: Document): () => void {
 
   const onCompositionStart = (event: CompositionEvent) => {
     const blank = blankAt(event.target);
-    composing = blank ? writtenIn(blank) : null;
+    composing = blank && isFixedBlank(blank) ? writtenIn(blank) : null;
   };
 
   // A word typed through an input method is in before anything can be refused.

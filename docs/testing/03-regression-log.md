@@ -16863,3 +16863,12 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `sheetCss.ts`: cột phải chỉ 272px nên dòng "Họ và tên" dưới Bác sỹ khám bệnh bỏ thụt 21px, lùi trái 50px (`margin-left:-50px`) — ô 250px vẫn kết thúc trước lề phải ≥3px; hai dòng tên cách nhau >20px. Tiêu đề, dòng Ngày tháng năm không đổi.
 - Kiểm: E2E mới "mẫu 2: the signers' Họ và tên blanks hold BS. PHẠM THỊ THANH HƯƠNG" (ô không giãn, còn ≥3px trong ô, cùng dòng "Họ và tên", cách lề phải ≥3px). E2E (build production :8080, API + PostgreSQL thật) 6 test mẫu 2 — xanh, gồm "three printed pages".
 - Mức retest: 1 (bố cục mẫu 2).
+
+## R-1364 — Mẫu 2: ô "Họ tên" ký tên cạnh "Hồ sơ, phim, ảnh" được nhập dài, tự xuống dòng (2026-12-03, mức 2: Bệnh án — mẫu 2 nhập liệu, màn hình, bản in)
+- Yêu cầu (ảnh màn hình mẫu 2, bảng Hồ sơ, phim, ảnh): "riêng chỗ Họ tên ký tên này thì vẫn cho nhập dài xuống dòng như bình thường".
+- Nguyên nhân: mẫu 2 cố định dòng (`fixedLines.ts`, 2026-12-01) — mọi ô từ chối ký tự vượt dòng, giá trị dài bị cắt khi mở lại.
+- `fixedLines.ts`: `isFixedBlank` — `outpatient-dental.text.98` (Người giao hồ sơ), `text.102` (Bác sỹ điều trị), `text.107` (Người nhận hồ sơ) được miễn: gõ, dán, IME không bị chặn; `fitWrittenToLines` không cắt giá trị khi mở lại. Enter vẫn không thêm dòng.
+- `flowLines.ts`: `writeFlowed` (gợi ý, dán) giữ nguyên giá trị cho ô được miễn, không `spillToLines`.
+- `sheetCss.ts`: `p.ba16-files-name` nowrap (ô không rơi khỏi dòng "Họ tên" khi đầy cap); ô `vertical-align:top; line-height:21px; text-align:left` — dòng đầu cùng baseline với "Họ tên", các dòng sau xuống dưới, canh trái, trong ô. Ô trống: bố cục không đổi.
+- Kiểm: E2E mới "mẫu 2: the Họ tên blanks beside Hồ sơ, phim, ảnh take a long name, wrapping on to the next line" (gõ đủ tên, ≥2 dòng, trong ô, bắt đầu cạnh "Họ tên", sau reload vẫn vậy; "1. Quá trình bệnh lý" vẫn dừng ở cuối dòng). E2E (build production :8080, API + PostgreSQL thật) 13 test — xanh: mọi test mẫu 2 (gồm "three printed pages"), "a long name under a signature…", "a blank written past its line…", dán trong ô bảng, Ctrl+Z/Y.
+- Mức retest: 2 (nhập liệu mẫu 2).
