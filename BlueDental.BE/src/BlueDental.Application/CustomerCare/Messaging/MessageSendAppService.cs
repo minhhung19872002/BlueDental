@@ -178,8 +178,7 @@ public class MessageSendAppService : BlueDentalAppService, IMessageSendAppServic
     public async Task<List<MessageSendCustomerDto>> FindCustomersAsync(FindMessageSendCustomersInput input)
     {
         var branchId = await GetBranchIdAsync();
-        var terms = (input.Filter ?? string.Empty).Trim().ToLower()
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var terms = SearchTerms.From(input.Filter);
         var wholePhone = await _phoneMasker.ShouldMaskAsync();
 
         var query = (await _patients.GetQueryableAsync()).Where(p => p.BranchId == branchId);

@@ -15,29 +15,37 @@ function foldChar(c: string): string {
 }
 
 /**
- * `text` cut into plain and matched pieces, each searched word marked wherever
- * it appears without regard to case or accents: "hen" marks "Hẹn". The match
- * runs on a folded copy and maps back to the original characters, so what is
- * shown keeps its marks.
+ * `text` cut into plain and matched pieces, what was searched marked wherever
+ * it appears whole, without regard to case or accents: "hen" marks "Hẹn". The
+ * typed words are one phrase, as the server matches them (R-1368): "hen lai"
+ * marks "Hẹn lại", not a lone "hẹn". The match runs on a folded copy, where a
+ * run of whitespace is one space, and maps back to the original characters,
+ * so what is shown keeps its marks and line breaks.
  */
 export function highlightMatches(text: string, query: string): TextSegment[] {
-  const terms = [...new Set(foldForSearch(query).split(" ").filter(Boolean))];
-  if (terms.length === 0 || !text) return [{ text, hit: false }];
+  const term = foldForSearch(query);
+  if (!term || !text) return [{ text, hit: false }];
 
   const chars = Array.from(text);
   let folded = "";
-  const owner: number[] = [];
+  // The original characters each folded one stands for: one, or a whole run of whitespace.
+  const owners: { first: number; last: number }[] = [];
   chars.forEach((c, index) => {
-    for (const f of foldChar(c)) {
+    const isSpace = /\s/.test(c);
+    if (isSpace && folded.endsWith(" ")) {
+      owners[owners.length - 1].last = index;
+      return;
+    }
+    for (const f of isSpace ? " " : foldChar(c)) {
       folded += f;
-      owner.push(index);
+      owners.push({ first: index, last: index });
     }
   });
 
-  const marked = new Array<boolean>(chars.length).fill(false);
-  for (const term of terms) {
-    for (let at = folded.indexOf(term); at >= 0; at = folded.indexOf(term, at + 1)) {
-      for (let k = at; k < at + term.length; k++) marked[owner[k]] = true;
+  const marked = chars.map(() => false);
+  for (let at = folded.indexOf(term); at >= 0; at = folded.indexOf(term, at + 1)) {
+    for (let k = at; k < at + term.length; k++) {
+      for (let i = owners[k].first; i <= owners[k].last; i++) marked[i] = true;
     }
   }
 

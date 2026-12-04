@@ -175,15 +175,17 @@ test.describe("Ẩn số điện thoại", () => {
       expect(list.body.items.map((p) => p.phoneNumber)).toEqual([mask(fixture.phone)]);
 
       // …but only by the whole number: part of it cannot spell out the hidden digits.
+      // (One digit short; since R-1368 a name and a number typed together are one
+      // phrase and find nothing, so the number is searched alone.)
       const partial = await call<{ items: Patient[] }>(
         masked.page,
-        `${PATIENTS}?Filter=${encodeURIComponent(`${fixture.patient.lastName} ${fixture.phone.slice(0, 6)}`)}`,
+        `${PATIENTS}?Filter=${fixture.phone.slice(0, -1)}`,
         asBranchOne,
       );
       expect(partial.body.items).toHaveLength(0);
       const partialAsAdmin = await call<{ items: Patient[] }>(
         page,
-        `${PATIENTS}?Filter=${encodeURIComponent(`${fixture.patient.lastName} ${fixture.phone.slice(0, 6)}`)}`,
+        `${PATIENTS}?Filter=${fixture.phone.slice(0, -1)}`,
         asBranchOne,
       );
       expect(partialAsAdmin.body.items.map((p) => p.id)).toEqual([fixture.patient.id]);
