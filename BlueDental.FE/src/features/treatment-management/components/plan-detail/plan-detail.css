@@ -16,6 +16,7 @@
 /* ── Back arrow + breadcrumb (30px strip) ── */
 .pdt-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   min-height: 30px;
@@ -64,12 +65,27 @@ a.pdt-crumb:hover {
 .pdt-crumb-sep {
   color: var(--tp-label);
 }
-/* "Hôm nay: dd/mm/yyyy" at the right of the breadcrumb on tab Bảo hành (m366). */
+/* The slip's tabs at the right end of the breadcrumb row (R-1369), with
+   "Hôm nay: dd/mm/yyyy" before them on tab Bảo hành (m366). */
 .pdt-header-aside {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
   margin-left: auto;
+}
+.pdt-header-today {
   color: var(--tp-label);
   font-size: 13.5px;
   white-space: nowrap;
+}
+.pdt-tabs {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+}
+.pdt-tabs .pill-tab {
+  flex: 0 0 auto;
 }
 
 /* "Bảo hành 6 · 2 chờ" on the tab pill (P3110 REQ-B1, m366). */
@@ -111,40 +127,20 @@ a.pdt-crumb:hover {
   box-shadow: 0 2px 6px rgba(27, 42, 65, 0.06);
 }
 
-/* ── Tab strip + money summary ──
-   The same white strip and pills as the patient record's tab row
-   (.pd-tabrow, BA 2026-10-15): shared .bd-tabbar / .pill-tab, the summary
-   where the record keeps "Chi tiết hồ sơ / Bệnh án". The pills set the strip's
-   height, so it does not jump when "Chi tiết điều trị" drops the figures. */
-.pdt-tabrow {
+/* ── Money summary ──
+   A white strip under the breadcrumb row on the money tabs, once the tabs
+   moved up into that row (R-1369). */
+.pdt-stats {
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 24px;
-  border-radius: var(--bd-radius);
-  background: #fff;
-  padding-right: 20px;
-  box-shadow: var(--bd-shadow-card);
-}
-.pdt-tabrow > .bd-tabbar {
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-.pdt-tabrow .pill-tabs {
-  flex-wrap: nowrap;
-}
-.pdt-tabrow .pill-tab {
-  flex: 0 0 auto;
-}
-.pdt-stats {
-  display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px 28px;
   margin: 0;
+  padding: 12px 20px;
+  border-radius: var(--bd-radius);
+  background: #fff;
+  box-shadow: var(--bd-shadow-card);
 }
 .pdt-stat {
   display: flex;
@@ -908,18 +904,13 @@ a.pdt-crumb:hover {
   }
 }
 @media (max-width: 640px) {
-  .pdt-tabrow {
-    flex-direction: column;
-    align-items: stretch;
-    padding-right: 0;
-  }
-  /* One line per column: wrapping let the pills (~450px) set the line, and
-     the strip ran off the card instead of scrolling sideways. */
-  .pdt-tabrow {
-    flex-wrap: nowrap;
+  /* The tabs take their own line under the breadcrumb and scroll sideways. */
+  .pdt-header-aside {
+    width: 100%;
+    margin-left: 0;
   }
   .pdt-stats {
-    padding: 0 20px 12px;
+    padding: 12px 16px;
     justify-content: space-between;
     gap: 8px 12px;
   }

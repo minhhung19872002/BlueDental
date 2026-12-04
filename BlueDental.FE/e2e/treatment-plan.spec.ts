@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { assertRealApiTraffic, BRANCH2_USER, login } from "./fixtures/auth";
 import { addExtraService, openExtraServiceDialog } from "./fixtures/extraService";
 import { createSlipViaApi } from "./fixtures/ledgerReceipt";
+import { unfoldStagePanel } from "./fixtures/stageDialog";
 
 /**
  * Feature: Kế hoạch điều trị (F-21), the patient's treatment-plan tab.
@@ -421,6 +422,7 @@ test.describe("Kế hoạch điều trị", () => {
     const form = stage.locator(".pd-stage-form");
 
     const openForm = async () => {
+      await unfoldStagePanel(stage);
       await stage.locator(".pd-stage-picks button").first().click();
       await expect(form).toBeVisible();
     };

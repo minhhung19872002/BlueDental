@@ -1,6 +1,6 @@
 import { useState, type Ref } from "react";
 import { Button } from "antd";
-import { HistoryOutlined, LockOutlined } from "@ant-design/icons";
+import { HistoryOutlined, LockOutlined, PrinterOutlined } from "@ant-design/icons";
 import { t } from "@/lib/i18n";
 import { formatShortDate } from "@/utils/format";
 import type { TreatmentStageDto } from "@/features/treatment-management/api/stageApi";
@@ -54,6 +54,8 @@ interface Props extends StageRowHandlers {
   laboListHref: string;
   /** "Lịch sử chỉnh sửa" of the whole slip; shown with can.delete. */
   onOpenChangeLog: () => void;
+  /** "In lịch sử điều trị", left of Lịch sử chỉnh sửa (R-1369); left out without the print leaf. */
+  onPrint?: () => void;
   /** The slip page watches the block to show its "back to top" button. */
   ref?: Ref<HTMLDivElement>;
 }
@@ -186,6 +188,7 @@ export function StageHistory({
   onWarranty,
   onDelete,
   onOpenChangeLog,
+  onPrint,
   warrantyOf,
   historyTeethOf,
   statusOf,
@@ -204,10 +207,19 @@ export function StageHistory({
     <div className="pd-stage-history" ref={ref}>
       <header>
         <h4>{t("Patient:Tab:TreatmentHistory")}</h4>
-        {can.delete && (
-          <Button className="stage-log-open" icon={<HistoryOutlined />} onClick={onOpenChangeLog}>
-            {t("Patient:StageLog:Title")}
-          </Button>
+        {(onPrint || can.delete) && (
+          <div className="pd-stage-history-tools">
+            {onPrint && (
+              <Button icon={<PrinterOutlined />} onClick={onPrint}>
+                {t("Patient:MedRecord:PrintHistory")}
+              </Button>
+            )}
+            {can.delete && (
+              <Button className="stage-log-open" icon={<HistoryOutlined />} onClick={onOpenChangeLog}>
+                {t("Patient:StageLog:Title")}
+              </Button>
+            )}
+          </div>
         )}
         <span>{t("Patient:Stage:StageCount", total)}</span>
       </header>
