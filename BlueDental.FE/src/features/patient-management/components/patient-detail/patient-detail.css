@@ -4186,6 +4186,10 @@
   gap: 16px;
   margin-bottom: 16px;
 }
+/* The slip page's block before a tab is clicked: only the tab strip (R-1369). */
+.pd-stage-card--folded .pd-stage-toolbar {
+  margin-bottom: 0;
+}
 .pd-stage-tabs {
   display: inline-flex;
   align-items: center;

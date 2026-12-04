@@ -210,12 +210,15 @@ test.describe("Chi tiết kế hoạch điều trị", () => {
     await expect(crumbs.nth(1)).toHaveText("Kế hoạch điều trị");
     await expect(crumbs.last()).toHaveText(planCode);
 
-    // The tabs (and stats) are their own white strip, the patient record's
-    // .bd-tabbar pills (BA 2026-10-15); toolbar and table sit on the page
-    // ground below it, the table in its own card, no wrapping card.
-    const tabrow = page.locator(".pdt-tabrow");
-    await expect(tabrow.locator(".bd-tabbar").getByRole("tablist")).toBeVisible();
-    await expect(tabrow.locator(".pdt-toolbar")).toHaveCount(0);
+    // The tabs sit at the right end of the breadcrumb row (R-1369), no white
+    // strip of their own; toolbar and table sit on the page ground below,
+    // the table in its own card, no wrapping card.
+    const tabrow = page.locator(".pdt-header .pdt-header-aside");
+    await expect(tabrow.getByRole("tablist")).toBeVisible();
+    await expect(page.locator(".pdt-tabrow")).toHaveCount(0);
+    const crumbBox = await page.locator(".pdt-crumbs").boundingBox();
+    const tabBox = await tabrow.getByRole("tablist").boundingBox();
+    expect(crumbBox && tabBox && tabBox.x > crumbBox.x + crumbBox.width).toBe(true);
     const body = page.locator(".pdt-body");
     // The only tablist in the body is Chi tiết phiếu's own (R-957).
     await expect(body.locator(".bd-tabbar")).toHaveCount(0);
@@ -594,13 +597,26 @@ test.describe("Chi tiết kế hoạch điều trị", () => {
     // No drag grip any more (BA 2026-10-15): the order is the slip's.
     await expect(page.locator(".pdt-table .pdt-grip")).toHaveCount(0);
 
-    // Chi tiết phiếu sits under the table, always open, every line's card on
-    // show and no form until one is picked (R-957).
+    // Chi tiết phiếu sits under the table (R-957), folded: its tabs and the
+    // history, no tab picked and no cards (R-1369).
     const panel = page.getByRole("region", { name: "Chi tiết phiếu" });
     const cards = panel.locator(".pd-stage-picks button");
+    const tabs = panel.getByRole("tab");
     await expect(panel).toBeVisible();
+    await expect(panel.locator(".pd-stage-card--folded")).toHaveCount(1);
+    await expect(tabs.first()).toBeVisible();
+    await expect(panel.locator('[role="tab"][aria-selected="true"]')).toHaveCount(0);
+    await expect(cards).toHaveCount(0);
+
+    // A tab lays it out on that tab, every line's card on show and no form
+    // until one is picked; the same tab again folds it back.
+    await tabs.first().click();
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
     await expect(cards).toHaveCount(2);
     await expect(panel.locator(".pd-stage-form")).toHaveCount(0);
+    await tabs.first().click();
+    await expect(panel.locator(".pd-stage-card--folded")).toHaveCount(1);
+    await expect(cards).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Chi tiết phiếu" })).toHaveCount(0);
 
     // Picking a row narrows the cards to that line and opens its form.

@@ -92,7 +92,7 @@ test.describe("Plan warranty tab (F-86 phase B, UI)", () => {
     const tab = warrantyTab(page);
     await expect(tab.locator(".pdt-tab-count")).toHaveText("2");
     await expect(tab.locator(".pdt-tab-pending")).toHaveText("1 chờ");
-    await expect(page.locator(".pdt-header-aside")).toContainText(/Hôm nay: \d{2}\/\d{2}\/\d{4}/);
+    await expect(page.locator(".pdt-header-today")).toContainText(/Hôm nay: \d{2}\/\d{2}\/\d{4}/);
 
     // m366: the chips count each group and narrow the table to it.
     const chips = status.getByRole("group");

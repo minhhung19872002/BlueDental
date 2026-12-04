@@ -10,15 +10,18 @@ interface Props {
   patient: PatientDto;
   plan: TreatmentPlanSlipDto;
   branchId: string;
-  /** Right end of the strip — "Hôm nay: dd/mm/yyyy" on Bảo hành (m366). */
-  aside?: ReactNode;
+  /** "Hôm nay: dd/mm/yyyy" on Bảo hành (m366), just before the tabs. */
+  today?: ReactNode;
+  /** The slip's tabs, at the right end of the row (R-1369). */
+  children: ReactNode;
 }
 
 /**
  * The round back arrow and the three-step breadcrumb the reference draws
- * above the slip: [code] - name › Kế hoạch điều trị › slip code.
+ * above the slip: [code] - name › Kế hoạch điều trị › slip code, with the
+ * slip's tabs at the right end of the same row (owner 2026-12-04, R-1369).
  */
-export function PlanDetailHeader({ patient, plan, branchId, aside }: Props) {
+export function PlanDetailHeader({ patient, plan, branchId, today, children }: Props) {
   const navigate = useNavigate();
   const patientPath = withBranch(`/patient/${patient.id}?tab=profile`, branchId);
   const plansPath = withBranch(`/patient/${patient.id}?tab=treatment-plan`, branchId);
@@ -50,7 +53,10 @@ export function PlanDetailHeader({ patient, plan, branchId, aside }: Props) {
           {plan.code}
         </span>
       </nav>
-      {aside && <div className="pdt-header-aside">{aside}</div>}
+      <div className="pdt-header-aside">
+        {today && <span className="pdt-header-today">{today}</span>}
+        {children}
+      </div>
     </div>
   );
 }

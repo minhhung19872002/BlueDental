@@ -158,8 +158,12 @@
   color: var(--bd-muted);
 }
 
-/* The history header: title left, then the button just before the count. */
-.pd-stage-history > header .stage-log-open {
+/* The history header: title left, then In lịch sử điều trị and Lịch sử chỉnh
+   sửa just before the count (R-1369). */
+.pd-stage-history-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-right: 12px;
   margin-left: auto;
 }

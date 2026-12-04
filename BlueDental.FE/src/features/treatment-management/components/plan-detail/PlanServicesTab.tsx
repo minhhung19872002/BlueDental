@@ -39,7 +39,7 @@ import { ServiceCardList } from "./ServiceCardList";
 import { ServiceDetailDialog } from "./ServiceDetailDialog";
 import type { ServiceAction } from "./ServiceStatusMenu";
 import { buildServiceColumns, type ServiceRowActions } from "./serviceColumns";
-import { planDetailRows, type PlanDetailRow } from "./planDetailTypes";
+import { planDetailRows, sortRowsByLineStatus, type PlanDetailRow } from "./planDetailTypes";
 
 const NARROW_SCREEN = "(max-width: 640px)";
 
@@ -90,7 +90,8 @@ interface Props {
  * it "Chi tiết phiếu" with Lịch sử điều trị, laid open on the page instead of
  * the patient record's dialog (BA 2026-10-15). Picking a row narrows that panel
  * to the line; picking it again shows every line. Line rows come from the
- * slip; Chẩn đoán falls back to the advise each line was written from.
+ * slip, open lines first (R-1369); Chẩn đoán falls back to the advise each
+ * line was written from.
  * "Thêm dịch vụ phát sinh" opens "Tạo phiếu dịch vụ", which adds its line to
  * this slip (owner 2026-10-15; it replaced the inline new row), and the pencil
  * opens the same dialog on the line. On a slip seen only through the viewer's
@@ -128,7 +129,10 @@ export function PlanServicesTab({ patient, plan, branchId }: Props) {
   // The LABO code under "Phiếu Labo" opens this order in the shared Labo dialog.
   const [laboOrderId, setLaboOrderId] = useState<string | null>(null);
 
-  const rows = useMemo(() => planDetailRows(plan, advises.data?.items ?? []), [plan, advises.data]);
+  const rows = useMemo(
+    () => sortRowsByLineStatus(planDetailRows(plan, advises.data?.items ?? [])),
+    [plan, advises.data],
+  );
   const pageRows = rows.slice(pagination.skipCount, pagination.skipCount + pagination.pageSize);
 
   // A line taken off the slip can no longer be the one picked.

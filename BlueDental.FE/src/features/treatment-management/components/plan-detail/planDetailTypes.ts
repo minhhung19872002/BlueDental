@@ -68,6 +68,31 @@ export function planDetailRows(
 }
 
 /**
+ * Where a line's status puts it in Chi tiết điều trị (owner 2026-12-04,
+ * R-1369): the open lines — Đã tạo and Đang điều trị as one group — first,
+ * then Hoàn thành, Bảo hành, Chuyển đổi, Đã chuyển, Đã hủy.
+ */
+const LINE_STATUS_RANK: Record<TreatmentServiceDto["status"], number> = {
+  [SERVICE_LINE_STATUS.Created]: 0,
+  [SERVICE_LINE_STATUS.InProgress]: 0,
+  [SERVICE_LINE_STATUS.Done]: 1,
+  [SERVICE_LINE_STATUS.Warranty]: 2,
+  [SERVICE_LINE_STATUS.Replaced]: 3,
+  [SERVICE_LINE_STATUS.Transferred]: 4,
+  [SERVICE_LINE_STATUS.Cancelled]: 5,
+};
+
+/**
+ * The rows grouped by {@link LINE_STATUS_RANK}, each group keeping the slip's
+ * own order (by date, as the server sends it), renumbered from 1.
+ */
+export function sortRowsByLineStatus(rows: readonly PlanDetailRow[]): PlanDetailRow[] {
+  return [...rows]
+    .sort((a, b) => LINE_STATUS_RANK[a.service.status] - LINE_STATUS_RANK[b.service.status])
+    .map((row, position) => ({ ...row, index: position + 1 }));
+}
+
+/**
  * "Tạm ứng" of one service line: what was collected on it beyond the work it
  * has actually delivered. A line only delivers value once it is finished, so
  * everything paid on an open line is still an advance.

@@ -541,7 +541,7 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
         const answered = page.waitForResponse((res) => res.url().includes(`${PLANS}/${slip.id}/treating`));
         await page.goto(`/patient/${farPatientId}/treatment-plan/${slip.id}?branch=BD-001&planTab=payment-v2`);
         expect((await answered).status()).toBe(200);
-        const tabs = page.locator(".pdt-tabrow").getByRole("tab");
+        const tabs = page.locator(".pdt-header-aside").getByRole("tab");
         if (through) {
           // Bảo hành carries its card count after the name.
           await expect(tabs).toHaveText(["Chi tiết điều trị", /^Bảo hành\d*$/]);

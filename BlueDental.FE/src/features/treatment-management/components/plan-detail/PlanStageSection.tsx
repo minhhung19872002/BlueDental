@@ -3,6 +3,7 @@ import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { ScrollTopButton } from "@/components/ScrollTopButton";
 import { TreatmentStagePanel } from "@/features/patient-management/components/patient-detail/TreatmentStagePanel";
 import { useStageComposer } from "@/features/patient-management/components/patient-detail/stage/useStageComposer";
+import { useStageFold } from "@/features/patient-management/components/patient-detail/stage/useStageFold";
 import { useStageTabs } from "@/features/patient-management/components/patient-detail/stage/useStageTabs";
 import type { PatientDto } from "@/features/patient-management/types/patient";
 import { t } from "@/lib/i18n";
@@ -18,8 +19,10 @@ interface Props {
 
 /**
  * "Chi tiết phiếu" laid straight into the slip page under its service table,
- * always open, instead of the patient record's dialog (BA 2026-10-15). Picking
- * a row above narrows the cards and the history to that line.
+ * instead of the patient record's dialog (BA 2026-10-15). It starts folded —
+ * only the tab strip and Lịch sử điều trị — until a tab is clicked; clicking
+ * the open tab folds it again (owner 2026-12-04, R-1369). Picking a row above
+ * narrows the cards and the history to that line and opens the form.
  *
  * "Hủy" here closes the open card — there is no dialog to leave — asking first
  * when something was written in it. No "Thanh toán" button: the slip page has
@@ -37,6 +40,7 @@ export function PlanStageSection({ patient, plan, branchId, serviceId }: Props) 
     filterServiceId: serviceId,
     allowedTabs,
   });
+  const fold = useStageFold(composer, serviceId);
   const stagePatient = useMemo(
     () => ({ id: patient.id, code: patient.patientCode, name: patient.fullName }),
     [patient.id, patient.patientCode, patient.fullName],
@@ -59,6 +63,7 @@ export function PlanStageSection({ patient, plan, branchId, serviceId }: Props) 
         allowedTabs={allowedTabs}
         onCancel={handleCancel}
         historyRef={historyRef}
+        fold={fold}
       />
       <ScrollTopButton anchor={historyRef} />
       <ConfirmDeleteDialog

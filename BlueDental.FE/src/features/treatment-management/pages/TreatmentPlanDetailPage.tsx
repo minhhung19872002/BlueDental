@@ -9,7 +9,8 @@ import { describeApiError } from "@/lib/apiError";
 import { usePlanWarrantyOverview } from "../api/planWarrantyApi";
 import { useTreatingPlanSlip } from "../api/treatmentPlanApi";
 import { PlanDebtTab } from "../components/plan-detail/PlanDebtTab";
-import { PlanDetailHead } from "../components/plan-detail/PlanDetailHead";
+import { PlanDetailStats } from "../components/plan-detail/PlanDetailStats";
+import { PlanDetailTabs } from "../components/plan-detail/PlanDetailTabs";
 import { PlanDetailHeader } from "../components/plan-detail/PlanDetailHeader";
 import { PlanPaymentsTab } from "../components/plan-detail/PlanPaymentsTab";
 import { PlanRefundsTab } from "../components/plan-detail/PlanRefundsTab";
@@ -36,9 +37,9 @@ const OUTSIDE_TREATING_SCOPE = "BlueDental:Treatment:0052";
  * The reference keeps the open tab in `?planTab=` (detail, payment-v2,
  * refund, debt; warranty is ours, P3110) and the branch in `?branchId=` (here `?branch=<code>`); both
  * survive a reload.
- * The tabs (with the money summary) are their own white strip under the
- * breadcrumb, as on the patient record (BA 2026-10-15); toolbar and table
- * sit on the page ground below it, the table in its own card.
+ * The tabs sit at the right end of the breadcrumb row and the money summary
+ * is a white strip under it on the money tabs (owner 2026-12-04, R-1369);
+ * toolbar and table sit on the page ground below, the table in its own card.
  */
 export function TreatmentPlanDetailPage() {
   const { id = "", planId = "" } = useParams();
@@ -97,6 +98,8 @@ export function TreatmentPlanDetailPage() {
   const warrantyCounts = warranty.data
     ? { count: warranty.data.tabCount, pending: warranty.data.pendingCount }
     : undefined;
+  // The money summary belongs to the money tabs only (owner 2026-10-15).
+  const showStats = tab !== PLAN_TAB.detail && tab !== PLAN_TAB.warranty;
 
   return (
     <div className="page-container pdt-page">
@@ -104,15 +107,11 @@ export function TreatmentPlanDetailPage() {
         patient={patient.data}
         plan={plan.data}
         branchId={branchId}
-        aside={tab === PLAN_TAB.warranty && warranty.data && <WarrantyToday today={warranty.data.today} />}
-      />
-      <PlanDetailHead
-        tab={tab}
-        tabs={tabs}
-        payment={plan.data.payment}
-        warranty={warrantyCounts}
-        onTabChange={handleTabChange}
-      />
+        today={tab === PLAN_TAB.warranty && warranty.data && <WarrantyToday today={warranty.data.today} />}
+      >
+        <PlanDetailTabs tab={tab} tabs={tabs} warranty={warrantyCounts} onTabChange={handleTabChange} />
+      </PlanDetailHeader>
+      {showStats && <PlanDetailStats payment={plan.data.payment} />}
       <section className="pdt-body">
         {tab === PLAN_TAB.detail && <PlanServicesTab {...tabProps} />}
         {tab === PLAN_TAB.payment && <PlanPaymentsTab {...tabProps} />}

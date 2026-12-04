@@ -1,7 +1,7 @@
 import { useState, type Ref } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "antd";
-import { DollarOutlined, PrinterOutlined } from "@ant-design/icons";
+import { DollarOutlined } from "@ant-design/icons";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { useAbility } from "@/hooks/useAbility";
 import { useBranchInfo } from "@/hooks/useBranchInfo";
@@ -22,6 +22,7 @@ import { StagePicks } from "./stage/StagePicks";
 import { TreatmentHistoryPrintDialog } from "./stage/TreatmentHistoryPrintDialog";
 import type { StageTab } from "./stage/stageModel";
 import type { StageComposer } from "./stage/useStageComposer";
+import type { StageFold } from "./stage/useStageFold";
 import { useStageDelete } from "./stage/useStageDelete";
 import { useStageImageDelete } from "./stage/useStageImageDelete";
 import "./patient-detail.css";
@@ -72,6 +73,8 @@ interface Props {
   onOpenPlan?: () => void;
   /** Handed to "Lịch sử điều trị" — the slip page's back-to-top anchor. */
   historyRef?: Ref<HTMLDivElement>;
+  /** The slip page folds the form until a tab is clicked (R-1369); the dialog leaves it out. */
+  fold?: StageFold;
 }
 
 /**
@@ -90,6 +93,7 @@ export function TreatmentStagePanel({
   onCancel,
   onOpenPlan,
   historyRef,
+  fold,
 }: Props) {
   const branch = useBranchInfo(branchId);
   // "Thanh toán" leads to collecting money on the slip — payment.create.
@@ -108,6 +112,8 @@ export function TreatmentStagePanel({
 
   const navigate = useNavigate();
   const last = composer.chosen[composer.chosen.length - 1];
+  const formShown = fold ? fold.open : true;
+  const handleTabClick = (key: StageTab) => (fold ? fold.onTabClick(key) : composer.setTab(key));
 
   // "Bảo hành dịch vụ" leads to the slip's Bảo hành tab, on this line (P3110 D1).
   const handleWarranty = (stage: TreatmentStageDto) => {
@@ -128,42 +134,40 @@ export function TreatmentStagePanel({
         onChange={(event) => void composer.handleFiles(event.target.files)}
       />
 
-      <div className="pd-stage-card">
+      <div className={formShown ? "pd-stage-card" : "pd-stage-card pd-stage-card--folded"}>
         <div className="pd-stage-toolbar">
           <div
             className="pd-stage-tabs"
             role="tablist"
             aria-label={t("Patient:Stage:SelectAction")}
           >
-            {allowedTabs.map((key) => (
-              <button
-                type="button"
-                key={key}
-                role="tab"
-                aria-selected={composer.tab === key}
-                className={composer.tab === key ? "active" : undefined}
-                onClick={() => composer.setTab(key)}
-              >
-                {t(TAB_COPY[key].label)}
-                <em>{composer.counts[key]}</em>
-              </button>
-            ))}
+            {allowedTabs.map((key) => {
+              const active = formShown && composer.tab === key;
+              return (
+                <button
+                  type="button"
+                  key={key}
+                  role="tab"
+                  aria-selected={active}
+                  className={active ? "active" : undefined}
+                  onClick={() => handleTabClick(key)}
+                >
+                  {t(TAB_COPY[key].label)}
+                  <em>{composer.counts[key]}</em>
+                </button>
+              );
+            })}
           </div>
-          <div className="pd-stage-actions">
-            {canPay && onOpenPlan && (
+          {canPay && onOpenPlan && (
+            <div className="pd-stage-actions">
               <Button className="pd-stage-pay" icon={<DollarOutlined />} onClick={onOpenPlan}>
                 {t("Patient:Misc:Payment")}
               </Button>
-            )}
-            {stageAbility.can("print") && (
-              <Button icon={<PrinterOutlined />} onClick={() => setPrinting(true)}>
-                {t("Patient:MedRecord:PrintHistory")}
-              </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
-        {allowedTabs.length > 0 && (
+        {allowedTabs.length > 0 && formShown && (
           <div className="pd-stage-grid">
             <div>
               <ColumnHead>{t("Patient:Stage:Detail")}</ColumnHead>
@@ -238,6 +242,7 @@ export function TreatmentStagePanel({
         onWarranty={handleWarranty}
         onDelete={stageDelete.ask}
         onOpenChangeLog={() => setLogOpen(true)}
+        onPrint={stageAbility.can("print") ? () => setPrinting(true) : undefined}
         warrantyOf={composer.warrantyOf}
         laboListHref={withBranch(`/patient/${patient.id}?tab=labo`, branchId)}
       />
