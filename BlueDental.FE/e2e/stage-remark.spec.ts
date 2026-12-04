@@ -167,19 +167,24 @@ test.describe("Lịch sử điều trị — Ghi chú", () => {
     await login(page);
     const fixture = await seed(page);
 
-    // ── The column sits between Nội dung điều trị and Công đoạn ───────────
+    // ── The column sits between Nội dung điều trị and Hành động (no Công đoạn since R-1370)
     let panel = await openStageDialog(page, fixture);
     await expect(panel.locator(".pd-stage-histhead > div")).toHaveText([
       "Ngày",
       "Dịch vụ & răng",
       "Nội dung điều trị",
       "Ghi chú",
-      "Công đoạn",
       "Hành động",
     ]);
 
-    // ── Pencil → two lines → Lưu ───────────────────────────────────────────
+    // ── The pencil stays in its own cell, inside its 16px padding (R-1374) ─
     const first = historyRow(panel, fixture.stageId);
+    const cellBox = (await first.locator(".pd-stage-remark").boundingBox())!;
+    const pencilBox = (await first.getByRole("button", { name: PENCIL }).boundingBox())!;
+    expect(pencilBox.y - cellBox.y).toBeGreaterThanOrEqual(15);
+    expect(cellBox.x + cellBox.width - (pencilBox.x + pencilBox.width)).toBeGreaterThanOrEqual(15);
+
+    // ── Pencil → two lines → Lưu ───────────────────────────────────────────
     const remark = `e2e ghi chú ${runId()}\ndòng hai`;
     await writeRemark(page, first, remark);
     await expect(page.getByText("Đã lưu ghi chú")).toBeVisible();
