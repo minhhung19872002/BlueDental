@@ -16973,6 +16973,22 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Test: `patient-search-phrase` 4/4 (đỏ trên develop sạch), `patient-search-unaccent`, `patient-hide-phone`, `global-search-palette`, `chat-*`, `patient-groups` xanh; taxonomy + payment-qr + branch-* 97/104, 7 đỏ y hệt baseline; Zalo stub: `zalo-inbox` + `cskh-message-send` + `cskh-stats` 30/34, 4 đỏ ở luồng gửi tin / nối SĐT (cskh-message-send :133 :270 :708, zalo-inbox :588), không đụng search, chưa đối chứng baseline. Đỏ có sẵn: operations-reports ×18, operations :146/:328, materials :303/:304, chat EICAR :248.
 - Hồi quy mức 3.
 
+## R-1369 — Trang phiếu điều trị: tab lên dòng breadcrumb, sắp dịch vụ theo trạng thái, khối công đoạn gập (chủ phòng khám 2026-12-04, mức 2: F-38 chi tiết kế hoạch)
+
+- Nguồn: chủ phòng khám, 2 ảnh chú thích trang `/patient/:id/treatment-plan/:planId`.
+- Tab "Chi tiết điều trị · Thanh toán · Hoàn tiền · Dư nợ · Bảo hành" nằm cuối dòng breadcrumb (`PlanDetailTabs`), bỏ dải tab trắng. Năm số tiền là dải trắng riêng (`PlanDetailStats`), chỉ ở Thanh toán, Hoàn tiền và Dư nợ. "Hôm nay" của tab Bảo hành đứng trước dãy tab (`.pdt-header-today`). `PlanDetailHead` bị xoá.
+- Bảng dịch vụ (tab Chi tiết điều trị): Mới tạo + Đang điều trị lên đầu thành một nhóm, giữ thứ tự ngày của server. Sau đó Hoàn thành → Bảo hành → Thay thế → Chuyển đổi → Hủy (`sortRowsByLineStatus`, sắp ổn định, đánh lại STT). Tab Dư nợ giữ nguyên.
+- Khối công đoạn ở trang phiếu (`useStageFold`): mặc định gập, không tab nào chọn, chỉ còn dãy tab + Lịch sử điều trị. Bấm tab thì mở trên tab đó, bấm lại tab đang mở thì gập. Lưu giữ nguyên trạng thái. Chọn dòng dịch vụ thì tự mở. Dialog ở Hồ sơ không gập.
+- "In lịch sử điều trị" chuyển từ thanh tab vào header LỊCH SỬ ĐIỀU TRỊ, bên trái "Lịch sử chỉnh sửa", ở cả trang phiếu và dialog.
+- E2E: fixture `stageDialog` thêm `unfoldStagePanel` (mở về tab đầu như trước). `treatment-plan-detail` kiểm tab nằm phải breadcrumb, gập/mở bằng tab. `treatment-plan` (Hủy thay đổi) mở khối trước khi chọn thẻ. `plan-treating-scope`, `plan-warranty-tab` theo bộ chọn mới.
+- Kết quả trên build develop 13c95a31 (có R-1370), preview riêng cổng 18369: treatment-plan-detail, plan-warranty-tab, treatment-stage-chain, warranty-stage(+api), stage-staff-pickers, treatment-plan, plan-treating-scope, payment-permission-buttons: 53 xanh, 5 đỏ, 7 không chạy (serial sau test đỏ). Đỏ không do R-1369:
+  - `treatment-stage-chain:380` tìm nút "Tải ảnh" mà R-1370 đã bỏ.
+  - `stage-staff-pickers:163` tìm nút "Thanh toán" trong khối công đoạn trang phiếu, đã bỏ từ R-957.
+  - `payment-permission-buttons:215` danh sách tab chưa có "Bảo hành" (F-86), logic tab không đổi.
+  - `plan-treating-scope:696` (bug 41, tổng tiền /patient) và `treatment-plan:323` (giá in của phiếu giảm giá) lệch số do dữ liệu dùng chung.
+- Lưu ý chạy E2E: biến `E2E_PASSWORD` trong shell máy dev đang khác mật khẩu admin local, làm login sai và khoá admin. Cổng 8090/8093 là preview của phiên khác. Bỏ biến đó hoặc đặt đúng, và dùng cổng riêng.
+- Mức retest: 2. Ảnh hưởng: F-38 (trang phiếu), dialog Chi tiết phiếu ở Hồ sơ (chỉ vị trí nút in).
+
 ## R-1370 — Lịch sử điều trị gọn hơn (chủ phòng khám 2026-12-04)
 
 - Bỏ cột «Công đoạn»; bước đã chọn vẫn đọc lại trong Nội dung điều trị.
