@@ -221,7 +221,6 @@ export function TreatmentStagePanel({
         statusOf={composer.statusOf}
         savingNoteFor={composer.savingNoteFor}
         savingRemarkFor={composer.savingRemarkFor}
-        uploadingFor={composer.uploadingFor}
         completingId={composer.completingId}
         can={{
           update: stageAbility.canUpdate,
@@ -236,7 +235,6 @@ export function TreatmentStagePanel({
         onSaveRemark={composer.saveRemark}
         onDeleteImage={imageDelete.ask}
         onComplete={(stage) => void composer.finish(stage)}
-        onUpload={composer.pickForStage}
         onCreateLabo={(stage) => setLaboTarget({ kind: "create", source: sourceFromStage(plan, stage) })}
         onOpenLabo={(orderId, step) => setLaboTarget({ kind: "open", orderId, step })}
         onWarranty={handleWarranty}
