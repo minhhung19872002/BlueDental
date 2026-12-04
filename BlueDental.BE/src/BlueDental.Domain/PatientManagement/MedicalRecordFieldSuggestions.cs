@@ -30,14 +30,16 @@ public static class MedicalRecordFieldSuggestions
     public const int MaxTextLength = 300;
     public const int MaxPerField = 200;
 
-    /// <summary>Mẫu 2: "2. Bệnh chuyên khoa" (text.30–35) and "5. Chẩn đoán của khoa khám bệnh" (text.43–44).</summary>
+    /// <summary>Mẫu 2: "2. Bệnh chuyên khoa" (text.30–35) and "5. Chẩn đoán của khoa khám bệnh" (text.43–44, diagnosis.3–7).</summary>
     private static readonly IReadOnlyDictionary<MedicalRecordForm, SuggestionGroup[]> Groups =
         new Dictionary<MedicalRecordForm, SuggestionGroup[]>
         {
             [MedicalRecordForm.OutpatientDental] =
             [
                 new("outpatient-dental.text.30", OutpatientDentalLines(30, 35)),
-                new("outpatient-dental.text.43", OutpatientDentalLines(43, 44)),
+                // Mục 5 has seven lines since R-1372: text.43–44 and the five mục 6 gave up.
+                new("outpatient-dental.text.43",
+                    [.. OutpatientDentalLines(43, 44), .. Enumerable.Range(3, 5).Select(n => $"outpatient-dental.diagnosis.{n}")]),
             ],
         };
 

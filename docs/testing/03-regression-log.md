@@ -17005,3 +17005,17 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Chỉ mẫu 2 có ô Huyết áp (dòng "1. Huyết áp" ở Toàn thân là ô tick; tờ bệnh án mẫu ở /taxonomy chỉ có dòng kẻ).
 - Kiểm: E2E mới "mẫu 2: Huyết áp takes three digits typed on each side" (gõ "1209"/"1009" → "120"/"100", 5 dòng sinh hiệu một dòng, sau reload vẫn vậy) — đỏ trước khi sửa (nhận "12"). E2E (build production :8103, API + PostgreSQL thật) 8 test mẫu 2 — xanh, gồm "three printed pages" và "the vital signs lined up" (đơn vị sát mép khung).
 - Mức retest: 2 (nhập liệu mẫu 2).
+
+## R-1372 — Mẫu 2: bỏ khoảng trống dưới mục 13, "1. Quá trình bệnh lý" thêm dòng thứ 4; mục 6 còn 3 dòng, 5 dòng còn lại chuyển cho mục 5 (2026-12-04, mức 2: Bệnh án — mẫu 2 bố cục)
+- Yêu cầu (2 ảnh màn hình mẫu 2): "Đẩy khoảng trống này lên để thêm dòng cho Quá trình bệnh lý"; "Bớt dòng số 6 lại (còn 3 dòng), số dòng còn lại cho số 5 hết". Đã chốt: 3 dòng tính cả dòng tiêu đề "6. Đã xử lý của tuyến dưới"; phiếu cũ đã viết vào dòng bị bỏ thì vẫn giữ dòng đó.
+- Trang 1: bỏ `p.ba16-before-reason{margin-bottom:28.7px}` (`sheetCss.ts`) và class trên dòng 13, nên "II. LÝ DO VÀO VIỆN" sát ngay dưới mục 13; "1. Quá trình bệnh lý" có thêm dòng kẻ `outpatient-dental.course.4` (lh 24.2), thành 4 dòng. Trang 1 ngắn đi 4.5px.
+- Trang 2: mục 5 = text.43, text.44 + `outpatient-dental.diagnosis.3`…`.7` (7 dòng); mục 6 = text.45, 46, 47. Dòng text.48–52 thành `data-spare-line` (renderSheet.dropUnwrittenSpareLines): chỉ còn trên phiếu đã viết vào chúng hoặc có dòng thêm bằng Enter (`custom.line.…text.52.1`). Dòng mới có id riêng vì text.48–52 vẫn giữ chữ viết cho mục 6. Tổng chiều cao trang 2 không đổi (dòng cuối mục 5 lh 25.2).
+- BE `MedicalRecordFieldSuggestions`: nhóm gợi ý mục 5 gồm cả 5 dòng mới. Contract test cập nhật. Không có migration.
+- Kiểm: Contract tests 13/13. E2E (build production :8107, API và PostgreSQL thật): 12 test mẫu 2 + 3 test gợi ý đều xanh. Test "Word copy" kiểm thêm: course.4 + diagnosis.3–7 có mặt, text.48–52 không có, khoảng cách giữa mục 13 và II < 1px, phiếu cũ có text.50 vẫn hiện dòng đó dưới text.47, in ra vẫn 3 trang.
+- Mức retest: 2 (bố cục mẫu 2).
+
+## R-1373 — Người dùng chung SĐT: bỏ số tiền nợ (2026-12-04, mức 2: Hồ sơ bệnh nhân — thẻ Người dùng chung SĐT)
+- Yêu cầu (ảnh màn hình thẻ): "Bỏ mấy số tiền nợ của mấy thành viên ra nha". Bỏ số nợ của từng thành viên và dòng "Tổng dư nợ cả nhóm". Đã chốt: chỉ ẩn trên giao diện, API vẫn trả `totalDebt` / `groupDebt` / `moneyHidden`.
+- `PatientSharedPhoneSection.tsx`: bỏ `memberDebt` và dòng tổng; mỗi thẻ chỉ còn mũi tên ›. Bỏ CSS `.pd-member-debt` / `.pd-members-total*` và 2 key i18n `Patient:SharedPhone:Debt` / `GroupDebt`.
+- Kiểm: E2E `patient-shared-phone-ui` 6/6 xanh (build production :8107). Thẻ không còn chứa "Tổng dư nợ cả nhóm" hay " đ".
+- Mức retest: 2.

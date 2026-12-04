@@ -7727,8 +7727,6 @@
     "Patient:SharedPhone:SectionTitle": "People sharing this phone",
     "Patient:SharedPhone:Add": "Add a person sharing this phone number",
     "Patient:SharedPhone:OpenMember": "Open record of {0}",
-    "Patient:SharedPhone:Debt": "Owes {0}",
-    "Patient:SharedPhone:GroupDebt": "Group's total outstanding:",
     "Patient:SharedPhone:Empty": "No other record uses this number yet.",
     "Patient:Editor:Uppercase": "UPPERCASE",
     "Patient:List:ViewLabel": "View {0}",
