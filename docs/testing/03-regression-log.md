@@ -16946,3 +16946,11 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Bỏ nút «Tải ảnh» ở mọi công đoạn của bảng (ảnh vẫn tải trong form công đoạn).
 - Test: tsc + eslint sạch; e2e `patient.spec` (bước công đoạn) và `labo-workflow` cập nhật theo, CHƯA chạy lại trên stack thật (chủ yêu cầu làm nhanh).
 - Hồi quy mức 2.
+
+## R-1371 — Mẫu 2: ô Huyết áp gõ được 3 chữ số mỗi bên (2026-12-04, mức 2: Bệnh án — mẫu 2 nhập liệu, khung sinh hiệu)
+- Yêu cầu (ảnh màn hình mẫu 2, khung sinh hiệu, ô "Huyết áp 11 / 11 mmHg"): "cho nhập 3 số nha".
+- Nguyên nhân: khung sinh hiệu rộng cố định 159px; hai ô Huyết áp chia phần còn lại (`flex:1 1 0`) mỗi ô 23.6px. R-1304 làm giá trị có sẵn "120" vừa một dòng, nhưng gõ tay thì `fixedLines.ts` thử ký tự kèm nửa chữ dư (`SLACK`, figure space) — "120" + slack = 24px + padding 2px > 23.6px nên chữ số thứ 3 bị từ chối.
+- `sheetCss.ts`: riêng dòng Huyết áp (`td>p:has([data-medical-record-field="outpatient-dental.text.26"])`) `gap:1px` thay 3px — 4 khoảng trả về 8px, mỗi ô 27.6px. Không đổi khung, chữ, các dòng sinh hiệu khác, không migration.
+- Chỉ mẫu 2 có ô Huyết áp (dòng "1. Huyết áp" ở Toàn thân là ô tick; tờ bệnh án mẫu ở /taxonomy chỉ có dòng kẻ).
+- Kiểm: E2E mới "mẫu 2: Huyết áp takes three digits typed on each side" (gõ "1209"/"1009" → "120"/"100", 5 dòng sinh hiệu một dòng, sau reload vẫn vậy) — đỏ trước khi sửa (nhận "12"). E2E (build production :8103, API + PostgreSQL thật) 8 test mẫu 2 — xanh, gồm "three printed pages" và "the vital signs lined up" (đơn vị sát mép khung).
+- Mức retest: 2 (nhập liệu mẫu 2).
