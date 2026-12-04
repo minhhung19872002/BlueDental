@@ -332,6 +332,9 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] td>p{margin:0;font-size:12px;font-style:italic;line-height:19.3px!important}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] td>p>span{flex:1 1 0}
 .nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] .nfc-medical-record-text-field{padding-left:1px;padding-right:1px}
+/* Huyết áp's two blanks take three digits typed a side, "120/100" (BA, 2026-12-04, R-1371): a typed
+   digit needs room for itself and half a letter (fixedLines' slack), so this line's gaps give 2px each. */
+.nfc-tpl.nfc-tpl[data-form="2"] table[data-record-section="vitals"] td>p:has([data-medical-record-field="outpatient-dental.text.26"]){gap:1px}
 /* Page 2 as Word's: "3. Hình vẽ" as far down the page, the drawing across the
    180mm, the legend boxed against the right margin; the signatures in Word's
    columns — the titles centred, "Họ và tên" on their tabs, room to sign. */

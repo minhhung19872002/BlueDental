@@ -1932,6 +1932,37 @@ test.describe("Bệnh án", () => {
   });
 
   /**
+   * BA, 2026-12-04: "cho nhập 3 số nha" — Huyết áp's two blanks take three
+   * digits typed a side ("120/100"), not two; the vitals box keeps every line
+   * on one line, and the units stay against its edge.
+   */
+  test("mẫu 2: Huyết áp takes three digits typed on each side", async ({ page }) => {
+    await openMedicalRecord(page);
+    await openFreshSheet(page, "Bệnh án ngoại trú Răng Hàm Mặt");
+    const sides = ["outpatient-dental.text.26", "outpatient-dental.text.27"];
+    for (const [at, field] of sides.entries()) {
+      await blank(page, field).click();
+      await page.keyboard.type(at === 0 ? "1209" : "1009");
+    }
+    await expect(blank(page, sides[0])).toHaveText("120");
+    await expect(blank(page, sides[1])).toHaveText("100");
+    const vitals = await sheet(page)
+      .locator('table[data-record-section="vitals"]')
+      .evaluate((table) =>
+        Array.from(table.querySelectorAll("td > p")).map(
+          (line) => line.getBoundingClientRect().height / parseFloat(getComputedStyle(line).lineHeight),
+        ),
+      );
+    for (const lines of vitals) expect(lines, "each vital sign on one line").toBeLessThan(1.6);
+    await save(page);
+
+    await page.reload();
+    await openLastSheet(page, "Bệnh án ngoại trú Răng Hàm Mặt");
+    await expect(blank(page, sides[0])).toHaveText("120");
+    await expect(blank(page, sides[1])).toHaveText("100");
+  });
+
+  /**
    * Clinic, 2026-12-03: "ở bệnh án số 2, riêng chỗ Họ tên ký tên này thì vẫn
    * cho nhập dài xuống dòng như bình thường" — the Họ tên of Người giao hồ sơ,
    * Bác sỹ điều trị and Người nhận hồ sơ beside "Hồ sơ, phim, ảnh" take a long
