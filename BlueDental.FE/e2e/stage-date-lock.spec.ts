@@ -7,7 +7,7 @@ import { clinicDay, freshLine, postDated } from "./fixtures/stageDateLock";
 /**
  * F-88 on screen (BA 2026-11-02): in LỊCH SỬ ĐIỀU TRỊ only the công đoạn of
  * the line's newest Ngày điều trị can be ticked or have a Labo order raised;
- * an older row says why and keeps Tải ảnh. An admin's "Xóa công đoạn" takes a
+ * an older row says why. An admin's "Xóa công đoạn" takes a
  * row out after a red confirm, and the older row opens again.
  *
  * Seeded over real HTTP, driven through the real slip page; nothing is
@@ -39,14 +39,23 @@ test.describe("Stage date lock on the slip page (F-88)", () => {
       "Khoá: dịch vụ đã có công đoạn ngày mới hơn",
     );
     await expect(lockedRow.getByRole("button", { name: "Tạo Labo" })).toHaveCount(0);
-    // Tải ảnh, Nội dung and Ghi chú stay with the row.
-    await expect(lockedRow.getByRole("button", { name: "Tải ảnh" })).toBeEnabled();
+    // No Tải ảnh on any row since R-1370; pictures go in on the công đoạn form.
+    await expect(lockedRow.getByRole("button", { name: "Tải ảnh" })).toHaveCount(0);
 
     await expect(openRow.getByRole("checkbox", { name: "Hoàn thành" })).toBeEnabled();
     await expect(openRow.locator(".pd-stage-date-lock")).toHaveCount(0);
     await expect(openRow.getByRole("button", { name: "Tạo Labo" })).toBeVisible();
 
-    await openRow.getByRole("button", { name: "Xóa công đoạn" }).click();
+    // Tạo Labo and the red bin share one line (R-1374).
+    const laboBox = (await openRow.getByRole("button", { name: "Tạo Labo" }).boundingBox())!;
+    const deleteButton = openRow.getByRole("button", { name: "Xóa công đoạn" });
+    const deleteBox = (await deleteButton.boundingBox())!;
+    expect(Math.abs(deleteBox.y - laboBox.y)).toBeLessThan(2);
+    expect(deleteBox.x).toBeGreaterThan(laboBox.x + laboBox.width);
+    await expect(deleteButton).toHaveCSS("background-color", "rgb(229, 72, 77)");
+    await expect(deleteButton).toHaveCSS("color", "rgb(255, 255, 255)");
+
+    await deleteButton.click();
     const confirm = page.getByRole("dialog", { name: "Xóa công đoạn" });
     await expect(confirm).toContainText("Răng của nó trả về công đoạn trước.");
     // The shared red confirm is spelled "Xoá" (Common:Delete).

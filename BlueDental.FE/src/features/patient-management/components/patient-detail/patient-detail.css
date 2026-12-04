@@ -4956,7 +4956,18 @@
   gap: 8px;
 }
 /* Ghi chú — plain text, the line breaks it was typed with kept. */
+/* The Ghi chú cell frames its own pencil, as the note block does; without it
+   the pencil flew to the page corner (R-1374). */
+.pd-stage-remark {
+  position: relative;
+}
+/* The cell is the grid cell itself, so the pencil keeps its 16px padding. */
+.pd-stage-remark > .pd-stage-notebar {
+  top: 16px;
+  right: 16px;
+}
 .pd-stage-remarktext {
+  padding-right: 28px;
   margin: 0;
   color: var(--bd-ink);
   overflow-wrap: anywhere;
@@ -4992,6 +5003,23 @@
   display: grid;
   gap: 12px;
   align-content: start;
+}
+/* Tạo Labo (or Bảo hành dịch vụ) and the red bin on one line (R-1374). */
+.pd-stage-actline {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.pd-stage-actline:empty {
+  display: none;
+}
+.pd-stage-actline > :not(.pd-stage-deletewrap) {
+  flex: 1;
+  min-width: 0;
+}
+.pd-stage-deletewrap {
+  display: inline-flex;
+  flex: none;
 }
 
 @media (max-width: 1280px) {

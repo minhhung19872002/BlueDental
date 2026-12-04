@@ -1,5 +1,6 @@
 import { Button, Checkbox } from "antd";
 import { DeleteOutlined, LockOutlined } from "@ant-design/icons";
+import { ActionTooltip } from "@/components/ActionTooltip";
 import { t } from "@/lib/i18n";
 import type { TreatmentStageDto } from "@/features/treatment-management/api/stageApi";
 import { LABO_STATUS } from "@/features/labo/api/laboApi";
@@ -66,6 +67,10 @@ interface Props {
  * No Tải ảnh here (owner 2026-12-04, R-1370): pictures go in on the công đoạn
  * form. A row written back-dated (isBackfill: frozen from birth) can still be
  * deleted by an admin.
+ *
+ * Tạo Labo (or the warranty button) and Xóa công đoạn share one line; the
+ * delete is a red square with a white bin, its name in the tooltip (owner
+ * 2026-12-04, R-1374).
  */
 export function StageRowActions({ stage, can, completing, warranty, handlers, laboListHref }: Props) {
   const live = !stage.isSuperseded;
@@ -100,22 +105,30 @@ export function StageRowActions({ stage, can, completing, warranty, handlers, la
           onView={can.laboRead ? () => handlers.onOpenLabo(lockingOrder.orderId, "check") : undefined}
         />
       )}
-      {done && can.warranty && (
-        <StageWarrantyButton state={warranty} onClick={() => handlers.onWarranty(stage)} />
-      )}
-      {offersLabo && (
-        <div className="pd-stage-labo-create">
-          <Button type="primary" onClick={() => handlers.onCreateLabo(stage)}>
-            {t("Patient:Labo:Create")}
-          </Button>
-          {stage.lineLaboOrderCount > 0 && <StageLaboCount count={stage.lineLaboOrderCount} href={laboListHref} />}
-        </div>
-      )}
-      {can.delete && (live || stage.isBackfill) && (
-        <Button danger type="text" icon={<DeleteOutlined />} onClick={() => handlers.onDelete(stage)}>
-          {t("Patient:Stage:Delete")}
-        </Button>
-      )}
+      <div className="pd-stage-actline">
+        {done && can.warranty && (
+          <StageWarrantyButton state={warranty} onClick={() => handlers.onWarranty(stage)} />
+        )}
+        {offersLabo && (
+          <div className="pd-stage-labo-create">
+            <Button type="primary" onClick={() => handlers.onCreateLabo(stage)}>
+              {t("Patient:Labo:Create")}
+            </Button>
+            {stage.lineLaboOrderCount > 0 && <StageLaboCount count={stage.lineLaboOrderCount} href={laboListHref} />}
+          </div>
+        )}
+        {can.delete && (live || stage.isBackfill) && (
+          <ActionTooltip title={t("Patient:Stage:Delete")} className="pd-stage-deletewrap">
+            <Button
+              type="primary"
+              danger
+              icon={<DeleteOutlined />}
+              aria-label={t("Patient:Stage:Delete")}
+              onClick={() => handlers.onDelete(stage)}
+            />
+          </ActionTooltip>
+        )}
+      </div>
     </div>
   );
 }

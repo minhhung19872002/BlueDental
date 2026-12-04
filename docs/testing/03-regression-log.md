@@ -17019,3 +17019,10 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `PatientSharedPhoneSection.tsx`: bỏ `memberDebt` và dòng tổng; mỗi thẻ chỉ còn mũi tên ›. Bỏ CSS `.pd-member-debt` / `.pd-members-total*` và 2 key i18n `Patient:SharedPhone:Debt` / `GroupDebt`.
 - Kiểm: E2E `patient-shared-phone-ui` 6/6 xanh (build production :8107). Thẻ không còn chứa "Tổng dư nợ cả nhóm" hay " đ".
 - Mức retest: 2.
+
+## R-1374 — LỊCH SỬ ĐIỀU TRỊ: Tạo Labo + nút xóa cùng một hàng, bút Ghi chú về đúng ô (2026-12-04, mức 2: Kế hoạch điều trị — Lịch sử điều trị)
+- Yêu cầu (ảnh màn hình): "chỉnh lại này cho lên 1 hàng luôn nha, icon xóa nền đỏ text trắng nha", "pen ghi chú nó bị nhảy ra đó á", "icon edit đang bị sát này".
+- Lỗi bút: R-1370 đổi `.pd-stage-notebar` sang `position: absolute`, nhưng ô Ghi chú (`.pd-stage-remark`) không phải khung `relative`, nên cây bút bay lên góc phải trang. Sửa: `.pd-stage-remark` có `position: relative`; bút đặt `top/right: 16px` vì ô này chính là ô lưới có padding 16px. Chữ Ghi chú chừa 28px bên phải để không đè lên bút.
+- `StageRowActions.tsx`: Tạo Labo (hoặc Bảo hành dịch vụ) và Xóa công đoạn nằm chung `.pd-stage-actline`. Nút xóa là nút vuông chỉ có icon, AntD `primary danger` (nền `--bd-red`, icon trắng). Tên "Xóa công đoạn" giữ ở aria-label và tooltip.
+- E2E: `stage-date-lock` kiểm Tạo Labo và nút xóa cùng hàng, nút xóa nền đỏ chữ trắng. `stage-remark` kiểm bút nằm trong ô, cách mép ≥ 15px. Cập nhật 2 test đỏ từ R-1370: header không còn cột "Công đoạn", không còn nút "Tải ảnh".
+- Mức retest: 2.
