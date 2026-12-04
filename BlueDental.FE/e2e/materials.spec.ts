@@ -145,8 +145,9 @@ test.describe("Vật tư", () => {
     await expect(row).toBeVisible();
     await expect(row).toContainText("0");
 
-    // Padded, lowercased and out of order — the server still finds it.
-    await page.getByPlaceholder("Tìm kiếm").fill(`  e2e găng ${id}  `);
+    // Padded, lowercased and without marks — the server still finds it. The
+    // words keep the name's order: they are one phrase since R-1368.
+    await page.getByPlaceholder("Tìm kiếm").fill(`  gang tay e2e ${id}  `);
     await expect(page.getByRole("row", { name: new RegExp(materialName) })).toBeVisible();
   });
 

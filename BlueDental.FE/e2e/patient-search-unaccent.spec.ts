@@ -12,6 +12,8 @@ import { call } from "./fixtures/timekeepingStaff";
  * page logged in through the login screen; the palette is then driven as a
  * user would. Nothing is intercepted. Every term carries the run's own token,
  * so the seed's other "Hà My" never crowd the hit out of the first page.
+ * Since R-1368 what is typed is one phrase, so each term keeps the words in
+ * the name's own order: "Nguyễn Đức E2E… Hà My".
  */
 
 const PATIENTS = "/api/v1/app/patients";
@@ -67,15 +69,15 @@ test.describe.serial("Tìm bệnh nhân không dấu", () => {
 
     expect(await found(`${token} Ha My`), "accentless").toBe(true);
     expect(await found(`${token} hà my`), "with marks, lower case").toBe(true);
-    expect(await found(`${token} NGUYEN DUC`), "Đ typed as D, upper case").toBe(true);
-    expect(await found(`${token} nguyễn ha`), "marks on one word only").toBe(true);
+    expect(await found(`NGUYEN DUC ${token}`), "Đ typed as D, upper case").toBe(true);
+    expect(await found(`nguyễn duc ${token} ha`), "marks on one word only").toBe(true);
     expect(await found(`${token} Ha Mi`), "a different name").toBe(false);
     expect(await found(`09${run}35`), "the phone still finds it").toBe(true);
   });
 
   test("the header search finds it typed without marks and opens the record", async ({ page }) => {
     await page.locator(".app-header-search").click();
-    await page.locator(".app-search-field").fill(`ha my ${token}`);
+    await page.locator(".app-search-field").fill(`${token} ha my`);
 
     const hit = page.locator(".app-search-hit").filter({ hasText: `E2E${run}` });
     await expect(hit).toHaveCount(1, { timeout: 15_000 });

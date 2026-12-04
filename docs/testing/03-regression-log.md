@@ -16964,3 +16964,11 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - `receipt-page` test 1: DB local còn iPad đã ghép chưa thu hồi ("4234", "Ipad 3", "4324"), nên phiếu mới tự gửi đi. Test đỏ trước đoạn đã sửa.
   - `receipt-ipad` "the customer asks for an invoice on the iPad": form Cá nhân bắt buộc Địa chỉ (`InvoiceRequest:0018`, P1811 ab7d8891 / R-1248), nhưng spec không nhập. Test này không xuất phiếu. Hai test sau nó trong chuỗi serial không chạy.
 - Mức retest: 3. Ảnh hưởng: F-81, F-84, F-70, F-39.
+
+## R-1368 — Tìm kiếm theo cả cụm ở mọi ô search (2026-12-04)
+
+- Nguồn: phòng khám (Ctrl+K "Huỳnh văn" ra "Huỳnh Thị Thủy Vân") + BA "cho tất cả các chỗ search". Chủ dự án chọn đổi tất cả, kể cả Danh mục.
+- Đổi: `SearchTerms.From` trả một cụm (gộp khoảng trắng, bỏ dấu như cũ) thay vì tách từ AND; FE `matchesSearch` / `highlightMatches` theo cụm. Áp cho bệnh nhân, nhóm bệnh nhân, chat, Hộp thư Zalo, Gửi tin CSKH, Thống kê CSKH, báo cáo vận hành, vật tư, Danh mục.
+- Thay thế phần "mọi từ, thứ tự bất kỳ" của R-50, R-98, R-121, R-132. Hệ quả: gõ tên + SĐT, mã + tên, hay đảo thứ tự từ không còn ra.
+- Test: `patient-search-phrase` 4/4 (đỏ trên develop sạch), `patient-search-unaccent`, `patient-hide-phone`, `global-search-palette`, `chat-*`, `patient-groups` xanh; taxonomy + payment-qr + branch-* 97/104, 7 đỏ y hệt baseline; Zalo stub: `zalo-inbox` + `cskh-message-send` + `cskh-stats` 30/34, 4 đỏ ở luồng gửi tin / nối SĐT (cskh-message-send :133 :270 :708, zalo-inbox :588), không đụng search, chưa đối chứng baseline. Đỏ có sẵn: operations-reports ×18, operations :146/:328, materials :303/:304, chat EICAR :248.
+- Hồi quy mức 3.

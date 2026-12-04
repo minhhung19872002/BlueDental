@@ -104,7 +104,7 @@ test.describe("Danh mục — nhóm phân loại", () => {
     expect((await groupOrder(page)).length).toBeGreaterThan(1);
   });
 
-  test("matches regardless of case, padding or word order", async ({ page }) => {
+  test("matches the typed phrase regardless of case, marks or padding", async ({ page }) => {
     const id = runId();
     const name = `Trám Răng Sứ ${id}`;
     await createGroup(page, name, "0");
@@ -112,21 +112,24 @@ test.describe("Danh mục — nhóm phân loại", () => {
     const search = page.locator("#taxonomy-group-search");
     const row = page.getByRole("button", { name, exact: true });
 
-    // Lower case, upper case, padded, and with the words the other way round —
-    // all four are the same search.
+    // Lower case, upper case, padded, without marks, and a phrase from the
+    // middle of the name — all are the same search.
     for (const term of [
       `trám răng sứ ${id}`,
       `TRÁM RĂNG SỨ ${id}`,
       `   Trám   Răng   Sứ   ${id}   `,
-      `${id} sứ trám`,
+      `rang su ${id}`,
     ]) {
       await search.fill(term);
       await expect(row, `"${term}" should find the group`).toBeVisible();
     }
 
-    // A word the row does not carry excludes it: every term has to match.
-    await search.fill(`trám ${id} implant`);
-    await expect(page.getByText("Không tìm thấy nhóm phù hợp")).toBeVisible();
+    // What is typed is one phrase (R-1368): words out of order, or apart in
+    // the name, are no match — and neither is a word the row does not carry.
+    for (const term of [`${id} sứ trám`, `trám sứ ${id}`, `trám răng sứ ${id} implant`]) {
+      await search.fill(term);
+      await expect(page.getByText("Không tìm thấy nhóm phù hợp"), `"${term}" should find nothing`).toBeVisible();
+    }
 
     // Whitespace alone is not a search — the whole catalog comes back.
     await search.fill("     ");

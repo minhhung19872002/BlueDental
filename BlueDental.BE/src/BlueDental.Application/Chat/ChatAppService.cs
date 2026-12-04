@@ -652,8 +652,8 @@ public class ChatAppService(
 
     private static bool MatchesAll(ChatConversationDto summary, IReadOnlyList<string> foldedTerms)
     {
-        var haystack = SearchTerms.Fold(string.Join(" ", summary.Members.Select(m => m.FullName).Prepend(summary.Title)));
-        return foldedTerms.All(haystack.Contains);
+        var names = summary.Members.Select(m => SearchTerms.FoldPhrase(m.FullName)).Prepend(SearchTerms.FoldPhrase(summary.Title)).ToList();
+        return foldedTerms.All(term => names.Any(name => name.Contains(term)));
     }
 
     /// <summary>Reads one chunk past the cap at most, so an oversized upload is refused early.</summary>

@@ -231,7 +231,7 @@ public class MessageStatsAppService(
         };
 
         var wholePhone = await phoneMasker.ShouldMaskAsync();
-        foreach (var term in (search ?? string.Empty).Trim().ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var term in SearchTerms.From(search))
         {
             // Phones are kept as ZNS wants them (84…): "0903…" is looked up by what follows the 0.
             var local = term.Length > 1 && term[0] == '0' && term.All(char.IsDigit);

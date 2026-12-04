@@ -300,8 +300,7 @@ public class ZaloInboxAppService(
         All = await AsyncExecuter.CountAsync(query),
     };
 
-    private static List<string> Terms(string? filter) =>
-        [.. (filter ?? string.Empty).Trim().ToLower().Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+    private static IReadOnlyList<string> Terms(string? filter) => SearchTerms.From(filter);
 
     private async Task<ZaloConversationDetailDto> SaveAsync(ZaloConversation conversation)
     {

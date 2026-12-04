@@ -208,9 +208,11 @@ Releasing sends **one** request carrying the whole list — see the payload in
 
 Searching the group panel is a server query (`filter=`), not a filter over the
 rows already on screen, so it finds groups that are not in the current page.
-The term is trimmed and case-folded, and each word is matched against every
-column the row shows, in any order — `TRÁM RĂNG` and `răng trám` both find
-"Trám răng composite". A row has to carry every word.
+The term is trimmed, case- and mark-folded, and its runs of spaces cut to one.
+What is typed is one phrase, matched whole inside one column the row shows —
+`TRÁM RĂNG` and `tram rang` find "Trám răng composite", `răng trám` and
+`trám composite` do not (R-1368, 2026-12-04, BA: "cho tất cả các chỗ search";
+before, each word was matched on its own, in any order — R-50).
 While a search is active the grip is disabled: positions in a filtered list are
 not positions in the catalog.
 

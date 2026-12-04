@@ -248,9 +248,10 @@ public class OperationsReportAppService(
         return new PagedResultDto<T>(rows.Count, rows.Skip(skip).Take(take).ToList());
     }
 
-    private static bool Matches(string? haystack, string[] terms)
+    /// <summary>Each folded phrase sits whole inside one of the fields (R-1368).</summary>
+    private static bool Matches(string[] terms, params string?[] fields)
         => terms.Length == 0
-           || terms.All(term => SearchTerms.Fold(haystack).Contains(term));
+           || terms.All(term => fields.Any(field => SearchTerms.FoldPhrase(field).Contains(term)));
 
     private static string[] TermsOf(string? filter) => SearchTerms.From(filter).Select(SearchTerms.Fold).ToArray();
 
@@ -376,7 +377,7 @@ public class OperationsReportAppService(
         if (terms.Length > 0)
         {
             rows = rows
-                .Where(r => Matches($"{r.PatientName} {r.PatientCode}", terms))
+                .Where(r => Matches(terms, r.PatientName, r.PatientCode))
                 .ToList();
         }
 
@@ -454,7 +455,7 @@ public class OperationsReportAppService(
         if (terms.Length > 0)
         {
             rows = rows
-                .Where(r => Matches($"{r.PatientName} {r.PatientCode} {r.StaffName} {r.DiagnosisName}", terms))
+                .Where(r => Matches(terms, r.PatientName, r.PatientCode, r.StaffName, r.DiagnosisName))
                 .ToList();
         }
 
@@ -514,7 +515,7 @@ public class OperationsReportAppService(
         var terms = TermsOf(input.Filter);
         if (terms.Length > 0)
         {
-            rows = rows.Where(r => Matches(r.StaffName, terms)).ToList();
+            rows = rows.Where(r => Matches(terms, r.StaffName)).ToList();
         }
 
         return Page(rows, input);
@@ -585,7 +586,7 @@ public class OperationsReportAppService(
         var terms = TermsOf(input.Filter);
         if (terms.Length > 0)
         {
-            rows = rows.Where(r => Matches($"{r.InvoiceNumber} {r.PatientName}", terms)).ToList();
+            rows = rows.Where(r => Matches(terms, r.InvoiceNumber, r.PatientName)).ToList();
         }
 
         return Page(rows, input);
@@ -699,7 +700,7 @@ public class OperationsReportAppService(
         var terms = TermsOf(input.Filter);
         if (terms.Length > 0)
         {
-            rows = rows.Where(r => Matches($"{r.PatientName} {r.PatientCode} {r.ServiceName}", terms)).ToList();
+            rows = rows.Where(r => Matches(terms, r.PatientName, r.PatientCode, r.ServiceName)).ToList();
         }
 
         var completed = rows.Where(r => r.Classification == SalesCategory.Completed).ToList();
@@ -765,7 +766,7 @@ public class OperationsReportAppService(
         var terms = TermsOf(input.Filter);
         if (terms.Length > 0)
         {
-            rows = rows.Where(r => Matches($"{r.PatientName} {r.PatientCode} {r.ServiceName}", terms)).ToList();
+            rows = rows.Where(r => Matches(terms, r.PatientName, r.PatientCode, r.ServiceName)).ToList();
         }
 
         var page = Page(rows, input);
