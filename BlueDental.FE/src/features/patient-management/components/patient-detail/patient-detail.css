@@ -4795,7 +4795,7 @@
 /* The indigo head strip every table wears (R-1075, here R-1129). */
 .pd-stage-histhead {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.7fr) minmax(0, 0.7fr);
+  grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.7fr);
   border-bottom: 1px solid var(--bd-table-head-line);
   background: var(--bd-table-head);
   color: var(--bd-table-head-ink);
@@ -4836,9 +4836,10 @@
 /* minmax(0, …): a bare fr track grows to its widest content, so a cell
    holding Tạo Labo + "BN có n phiếu" pushed its row out of line with the
    header (P0111_02, R-1105). The header uses the same tracks. */
+/* No Công đoạn column (owner 2026-12-04, R-1370). */
 .pd-stage-histrow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.7fr) minmax(0, 0.7fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.7fr);
 }
 .pd-stage-histrow + .pd-stage-histrow {
   border-top: 1px solid var(--bd-border);
@@ -4917,16 +4918,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The pencil sits beside the note's first line, not on a line of its own,
+   and the note is as tall as its text (owner 2026-12-04, R-1370). */
 .pd-stage-noteblock {
+  position: relative;
+  min-height: 24px;
   border-bottom: 1px solid var(--bd-border);
   padding-bottom: 12px;
 }
 .pd-stage-notebar {
+  position: absolute;
+  top: 0;
+  right: 0;
   display: flex;
-  min-height: 20px;
-  align-items: flex-start;
-  justify-content: flex-end;
-  margin-bottom: 8px;
 }
 .pd-stage-notebar button {
   border: 0;
@@ -4939,7 +4943,7 @@
   color: var(--bd-primary);
 }
 .pd-stage-note {
-  min-height: 84px;
+  padding-right: 28px;
   color: var(--bd-ink);
 }
 .pd-stage-noteedit {

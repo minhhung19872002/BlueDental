@@ -16937,3 +16937,12 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Thay thế phần "mọi từ, thứ tự bất kỳ" của R-50, R-98, R-121, R-132. Hệ quả: gõ tên + SĐT, mã + tên, hay đảo thứ tự từ không còn ra.
 - Test: `patient-search-phrase` 4/4 (đỏ trên develop sạch), `patient-search-unaccent`, `patient-hide-phone`, `global-search-palette`, `chat-*`, `patient-groups` xanh; taxonomy + payment-qr + branch-* 97/104, 7 đỏ y hệt baseline; Zalo stub: `zalo-inbox` + `cskh-message-send` + `cskh-stats` 30/34, 4 đỏ ở luồng gửi tin / nối SĐT (cskh-message-send :133 :270 :708, zalo-inbox :588), không đụng search, chưa đối chứng baseline. Đỏ có sẵn: operations-reports ×18, operations :146/:328, materials :303/:304, chat EICAR :248.
 - Hồi quy mức 3.
+
+## R-1370 — Lịch sử điều trị gọn hơn (chủ phòng khám 2026-12-04)
+
+- Bỏ cột «Công đoạn»; bước đã chọn vẫn đọc lại trong Nội dung điều trị.
+- Nội dung điều trị: bút chì nằm cạnh dòng đầu (không chiếm một dòng riêng), bỏ min-height 84px nên không còn khoảng trống trên và dưới nội dung.
+- «Bác sĩ hỗ trợ» / «Phụ tá» chỉ hiện khi có người; «Bác sĩ» luôn hiện.
+- Bỏ nút «Tải ảnh» ở mọi công đoạn của bảng (ảnh vẫn tải trong form công đoạn).
+- Test: tsc + eslint sạch; e2e `patient.spec` (bước công đoạn) và `labo-workflow` cập nhật theo, CHƯA chạy lại trên stack thật (chủ yêu cầu làm nhanh).
+- Hồi quy mức 2.

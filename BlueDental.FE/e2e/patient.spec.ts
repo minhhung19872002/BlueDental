@@ -2871,24 +2871,20 @@ test.describe("Bệnh nhân", () => {
       "a chosen step is stored unticked — it is not done yet",
     ).toBe(false);
 
-    // The row lists the chosen step as plain text — no checkbox: steps are
-    // picked on the form, the history only reads them back. Addressed by the
-    // id the save answered with: a line can hold several chains.
+    // The history has no Công đoạn column any more (owner 2026-12-04, R-1370):
+    // the chosen step reads back in the note, which starts beside the pencil.
+    // Addressed by the id the save answered with: a line can hold several chains.
     const row = dialog.locator(`.pd-stage-histrow[data-stage-id="${madeStage.id}"]`);
-    const rowSteps = row.locator(".pd-stage-histstage li");
-    await expect(rowSteps).toHaveCount(1);
-    await expect(rowSteps.first()).toHaveText(target!.steps[0]);
-    await expect(row.locator(".pd-stage-histstage .ant-checkbox")).toHaveCount(0);
+    await expect(row.locator(".pd-stage-note")).toContainText(target!.steps[0]);
+    await expect(row.locator(".pd-stage-histstage")).toHaveCount(0);
 
     // And it survives a reload, so the step really reached the database.
     await page.reload();
     await widenTreatmentTable(page);
     const reopened = await openStageDialog(page, target!.serviceId);
     await expect(
-      reopened
-        .locator(`.pd-stage-histrow[data-stage-id="${madeStage.id}"]`)
-        .locator(".pd-stage-histstage li"),
-    ).toHaveText([target!.steps[0]]);
+      reopened.locator(`.pd-stage-histrow[data-stage-id="${madeStage.id}"]`).locator(".pd-stage-note"),
+    ).toContainText(target!.steps[0]);
   });
 
   // R-960 (BA): a service can declare many steps, so the list scrolls at five
@@ -3031,14 +3027,14 @@ test.describe("Bệnh nhân", () => {
     const madeStage = await (await created).json();
     expect(madeStage.serviceItems).toHaveLength(matching.length);
 
-    // Reloaded, the row reads back exactly the steps the search picked.
+    // Reloaded, the row's note reads back exactly the steps the search picked.
     await page.reload();
     await widenTreatmentTable(page);
     const reopened = await openStageDialog(page, target!.serviceId);
     await expect(
       reopened
         .locator(`.pd-stage-histrow[data-stage-id="${madeStage.id}"]`)
-        .locator(".pd-stage-histstage li"),
+        .locator(".pd-stage-note li"),
     ).toHaveText(matching);
   });
 

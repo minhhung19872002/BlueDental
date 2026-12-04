@@ -1,5 +1,5 @@
 import { Button, Checkbox } from "antd";
-import { DeleteOutlined, LockOutlined, PictureOutlined } from "@ant-design/icons";
+import { DeleteOutlined, LockOutlined } from "@ant-design/icons";
 import { t } from "@/lib/i18n";
 import type { TreatmentStageDto } from "@/features/treatment-management/api/stageApi";
 import { LABO_STATUS } from "@/features/labo/api/laboApi";
@@ -9,7 +9,7 @@ import { StageWarrantyButton } from "./StageWarrantyButton";
 import type { WarrantyState } from "./stageModel";
 
 export interface StageHistoryLeaves {
-  /** treatmentStage.update — the note pencil and "Tải ảnh". */
+  /** treatmentStage.update — the note pencil. */
   update: boolean;
   /** treatmentStage.complete — the "Hoàn thành" tick. */
   complete: boolean;
@@ -31,7 +31,6 @@ export interface StageHistoryLeaves {
 
 export interface StageRowHandlers {
   onComplete: (stage: TreatmentStageDto) => void;
-  onUpload: (stage: TreatmentStageDto) => void;
   onCreateLabo: (stage: TreatmentStageDto) => void;
   /** The shared Labo dialog on a saved order, at a step when given. */
   onOpenLabo: (orderId: string, step?: LaboStep) => void;
@@ -45,7 +44,6 @@ interface Props {
   stage: TreatmentStageDto;
   can: StageHistoryLeaves;
   completing: boolean;
-  uploading: boolean;
   warranty: WarrantyState;
   handlers: StageRowHandlers;
   /** The patient's Labo tab, which "+n phiếu trước · Xem tất cả ›" opens in a new browser tab. */
@@ -56,20 +54,20 @@ interface Props {
  * Hành động of a LỊCH SỬ ĐIỀU TRỊ row. Hoàn thành turns both ways (the
  * reference keeps a `revert-status` beside its `status`); only an earlier công
  * đoạn of the line, one mid-request, or one a labo order holds back is locked.
- * The labo lock tints the cell and names its order (P3110 m38) but leaves "Tải
- * ảnh" usable (note 16). A finished công đoạn swaps Tạo Labo for "Bảo hành
+ * The labo lock tints the cell and names its order (P3110 m38). A finished công đoạn swaps Tạo Labo for "Bảo hành
  * dịch vụ"; a continued one offers neither, nor does one whose own labo order
  * still stands (its chip opens it). "+n phiếu trước · Xem tất cả ›" rides under
  * Tạo Labo (m7, BA 2026-11-02).
  *
  * A row older than its line's newest Ngày điều trị is date-locked (BA
- * 2026-11-02): Hoàn thành is frozen both ways and Tạo Labo goes, but Tải ảnh,
+ * 2026-11-02): Hoàn thành is frozen both ways and Tạo Labo goes, but
  * Nội dung and Ghi chú stay; the way on is Tiếp tục công đoạn to the newest day.
  *
- * Tải ảnh stays on every row, a continued one too, and a row written back-
- * dated (isBackfill: frozen from birth) can still be deleted by an admin.
+ * No Tải ảnh here (owner 2026-12-04, R-1370): pictures go in on the công đoạn
+ * form. A row written back-dated (isBackfill: frozen from birth) can still be
+ * deleted by an admin.
  */
-export function StageRowActions({ stage, can, completing, uploading, warranty, handlers, laboListHref }: Props) {
+export function StageRowActions({ stage, can, completing, warranty, handlers, laboListHref }: Props) {
   const live = !stage.isSuperseded;
   const done = stage.completedAt !== null;
   const lockingOrder = stage.completeLockedByLaboOrder;
@@ -101,16 +99,6 @@ export function StageRowActions({ stage, can, completing, uploading, warranty, h
           order={lockingOrder}
           onView={can.laboRead ? () => handlers.onOpenLabo(lockingOrder.orderId, "check") : undefined}
         />
-      )}
-      {can.update && (
-        <Button
-          block
-          icon={<PictureOutlined />}
-          loading={uploading}
-          onClick={() => handlers.onUpload(stage)}
-        >
-          {t("Patient:Photo:Upload")}
-        </Button>
       )}
       {done && can.warranty && (
         <StageWarrantyButton state={warranty} onClick={() => handlers.onWarranty(stage)} />

@@ -219,9 +219,9 @@ test.describe("Labo workflow on screen (P2910_03)", () => {
       const later = stageRow(page, stageB);
       await expect(later.locator(".pd-stage-labo-lock > p")).toHaveText(`Khoá: ${orderCode} chưa kiểm tra`);
       await expect(later.getByRole("checkbox", { name: "Hoàn thành" })).toBeDisabled();
-      // Note 16: Tải ảnh stays usable on a locked row; m7 (BA 2026-11-02):
+      // No Tải ảnh on a history row (R-1370); m7 (BA 2026-11-02):
       // "+1 phiếu trước · Xem tất cả ›" under Tạo Labo opens the patient's Labo tab.
-      await expect(later.getByRole("button", { name: "Tải ảnh" })).toBeEnabled();
+      await expect(later.getByRole("button", { name: "Tải ảnh" })).toHaveCount(0);
       const count = later.locator(".pd-stage-labo-count");
       await expect(count).toHaveText("+1 phiếu trước · Xem tất cả ›");
       await expect(count).toHaveAttribute("href", /\/patient\/[^?]+\?tab=labo/);

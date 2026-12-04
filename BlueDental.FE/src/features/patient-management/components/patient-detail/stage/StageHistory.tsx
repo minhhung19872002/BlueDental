@@ -18,7 +18,7 @@ import { StageNoteBullets } from "./StageNoteBullets";
 import { StageNoteInput } from "./StageNoteInput";
 import { StageRemarkCell } from "./StageRemarkCell";
 import { StageRowActions, type StageHistoryLeaves, type StageRowHandlers } from "./StageRowActions";
-import { isLineClosed, namedSteps, type HistoryTooth, type WarrantyState } from "./stageModel";
+import { isLineClosed, type HistoryTooth, type WarrantyState } from "./stageModel";
 
 /** One calendar day's stages, the way the reference groups its rows. */
 export interface StageDay {
@@ -35,7 +35,6 @@ interface Props extends StageRowHandlers {
   imagesOf: (stageId: string) => PatientImageDto[];
   savingNoteFor: string | null;
   savingRemarkFor: string | null;
-  uploadingFor: string | null;
   completingId: string | null;
   /** Which leaves of Công đoạn (and Labo) the user holds; a missing one hides its control. */
   can: StageHistoryLeaves;
@@ -119,15 +118,18 @@ function NoteCell({
             {t("Patient:Staff:Doctor")}:{" "}
             <span>{stage.staffName ?? t("Patient:QuoteSheet:Empty")}</span>
           </p>
-          <p>
-            {t("Patient:Staff:AssistingDoctor")}:{" "}
-            <span>{stage.secondStaffName ?? t("Patient:QuoteSheet:Empty")}</span>
-          </p>
+          {/* Bác sĩ hỗ trợ / Phụ tá only when someone is named (owner 2026-12-04, R-1370). */}
+          {stage.secondStaffName && (
+            <p>
+              {t("Patient:Staff:AssistingDoctor")}: <span>{stage.secondStaffName}</span>
+            </p>
+          )}
         </div>
-        <p>
-          {t("Patient:Staff:Assistant")}:{" "}
-          <span>{stage.subStaffName ?? t("Patient:QuoteSheet:Empty")}</span>
-        </p>
+        {stage.subStaffName && (
+          <p>
+            {t("Patient:Staff:Assistant")}: <span>{stage.subStaffName}</span>
+          </p>
+        )}
       </div>
     </div>
   );
@@ -137,7 +139,7 @@ function NoteCell({
  * What a row of a converted or cancelled line still offers (BA 2026-11-10,
  * R-1186): looking — the Labo slip, the pictures, the jaw — and the admin's
  * "Xóa công đoạn" for a row written by mistake (owner's call). Nothing that
- * writes the treatment: no note or Ghi chú pencil, no Hoàn thành, no Tải ảnh,
+ * writes the treatment: no note or Ghi chú pencil, no Hoàn thành,
  * no Tạo Labo, no warranty.
  */
 function closedLineLeaves(can: StageHistoryLeaves): StageHistoryLeaves {
@@ -175,14 +177,12 @@ export function StageHistory({
   imagesOf,
   savingNoteFor,
   savingRemarkFor,
-  uploadingFor,
   completingId,
   can,
   onSaveNote,
   onSaveRemark,
   onDeleteImage,
   onComplete,
-  onUpload,
   onCreateLabo,
   onOpenLabo,
   onWarranty,
@@ -197,7 +197,6 @@ export function StageHistory({
 }: Props) {
   const handlers: StageRowHandlers = {
     onComplete,
-    onUpload,
     onCreateLabo,
     onOpenLabo,
     onWarranty,
@@ -233,7 +232,6 @@ export function StageHistory({
               <div>{t("Patient:Plan:ServiceAndTooth")}</div>
               <div>{t("Patient:Stage:TreatmentContent")}</div>
               <div>{t("Patient:Stage:Remark")}</div>
-              <div>{t("Patient:Stage:Title")}</div>
               <div>{t("Patient:Misc:Actions")}</div>
             </div>
 
@@ -303,22 +301,10 @@ export function StageHistory({
                           onSave={(remark) => onSaveRemark(stage, remark)}
                         />
 
-                        {/* Công đoạn — the service steps this công đoạn covers,
-                            listed as plain text: they are chosen on the form,
-                            not ticked off here. */}
-                        <div className="pd-stage-histstage">
-                          <ul>
-                            {namedSteps(stage.serviceItems).map((step) => (
-                              <li key={step.id}>{step.name}</li>
-                            ))}
-                          </ul>
-                        </div>
-
                         <StageRowActions
                           stage={stage}
                           can={rowCan}
                           completing={completingId === stage.id}
-                          uploading={uploadingFor === stage.id}
                           warranty={warrantyOf(stage)}
                           handlers={handlers}
                           laboListHref={laboListHref}
