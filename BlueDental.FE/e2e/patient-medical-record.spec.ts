@@ -2054,7 +2054,7 @@ test.describe("Bệnh án", () => {
         .join(" ");
     await expect(document.locator("[data-flow-of]")).toHaveCount(0);
     expect(await words(37, 42), "the summary on 4.'s lines").toBe(summary);
-    expect(await words(43, 44), "the diagnosis on 5.'s two lines").toBe(diagnosis);
+    expect(await words(43, 44), "the diagnosis on 5.'s first two lines").toBe(diagnosis);
     await expect(blank(page, "outpatient-dental.text.38")).not.toHaveText("");
 
     // Enter at the end of "5. Chẩn đoán" goes to its line under it.
@@ -2092,11 +2092,21 @@ test.describe("Bệnh án", () => {
     const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, at) => from + at);
     const lines = [
       ...range(20, 23),
-      ...range(30, 52),
+      ...range(30, 47),
       ...range(64, 79),
       ...range(82, 97),
     ];
     for (const at of lines) await expect(blank(page, `outpatient-dental.text.${at}`)).toHaveCount(1);
+    // BA 2026-12-04 (R-1372): "1. Quá trình bệnh lý" has a fourth line, from
+    // the room once under mục 13; "6. Đã xử lý" keeps three lines, the other
+    // five are "5. Chẩn đoán"'s, seven in all.
+    await expect(blank(page, "outpatient-dental.course.4")).toHaveCount(1);
+    for (const at of range(3, 7)) await expect(blank(page, `outpatient-dental.diagnosis.${at}`)).toHaveCount(1);
+    for (const at of range(48, 52)) await expect(blank(page, `outpatient-dental.text.${at}`)).toHaveCount(0);
+    const gapUnder13 = await sheet(page)
+      .locator("p", { hasText: "13. Chẩn đoán và xử lý của nơi giới thiệu" })
+      .evaluate((p) => p.nextElementSibling!.getBoundingClientRect().top - p.getBoundingClientRect().bottom);
+    expect(gapUnder13, "II. Lý do vào viện right under mục 13").toBeLessThan(1);
     await expect(blank(page, "custom.text.35666637496d402f8bc1d7c3d6c6a32e"), "Lý do vào viện: one line").toHaveCount(0);
     // Ngày sinh, Tuổi and the five codes in Word's square boxes.
     await expect(sheet(page).locator(".ba16-boxes")).toHaveCount(9);
@@ -2122,9 +2132,19 @@ test.describe("Bệnh án", () => {
     await openFreshSheet(page, form, {
       "custom.text.35666637496d402f8bc1d7c3d6c6a32e": "Dòng hai từ trước",
       "custom.line.outpatient-dental.text.52.1": "Dòng thêm từ trước",
+      "outpatient-dental.text.50": "Mục 6 viết từ trước",
     });
     await expect(blank(page, "custom.text.35666637496d402f8bc1d7c3d6c6a32e")).toHaveText("Dòng hai từ trước");
     await expect(blank(page, "custom.line.outpatient-dental.text.52.1")).toHaveText("Dòng thêm từ trước");
+    // Mục 6's lines taken out stay on a sheet written on them, under its own lines.
+    await expect(blank(page, "outpatient-dental.text.50")).toHaveText("Mục 6 viết từ trước");
+    await expect(blank(page, "outpatient-dental.text.52")).toHaveCount(1);
+    for (const at of [48, 49, 51]) await expect(blank(page, `outpatient-dental.text.${at}`)).toHaveCount(0);
+    const underMuc6 = await blank(page, "outpatient-dental.text.50").evaluate((field) => {
+      const above = field.ownerDocument.querySelector('[data-medical-record-field="outpatient-dental.text.47"]')!;
+      return above.getBoundingClientRect().top < field.getBoundingClientRect().top;
+    });
+    expect(underMuc6, "under mục 6's own lines").toBe(true);
   });
 
   /** A paste in a table cell keeps to the cell, as Enter does; Excel's and Word's line ends and tabs read as text. */

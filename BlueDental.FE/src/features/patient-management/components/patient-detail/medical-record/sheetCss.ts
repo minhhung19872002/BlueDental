@@ -299,7 +299,6 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="2"] :is(.ba16-label,.ba16-label-text){font-size:16px}
 .nfc-tpl.nfc-tpl[data-form="2"] .ba16-small{font-size:13.333px}
 .nfc-tpl.nfc-tpl[data-form="2"] .ba16-tab{display:inline-block;white-space:nowrap}
-.nfc-tpl.nfc-tpl[data-form="2"] p.ba16-before-reason{margin-bottom:28.7px}
 /* Word's square boxes, one character to a box: the blank lies over them, its
    letters a box apart (a digit of Times New Roman is half its size wide). A
    character more than the boxes hold drops inside the blank, which the sheet

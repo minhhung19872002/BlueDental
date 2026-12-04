@@ -7727,8 +7727,6 @@
     "Patient:SharedPhone:SectionTitle": "Người dùng chung SĐT",
     "Patient:SharedPhone:Add": "Thêm người dùng chung số điện thoại",
     "Patient:SharedPhone:OpenMember": "Mở hồ sơ {0}",
-    "Patient:SharedPhone:Debt": "Nợ {0}",
-    "Patient:SharedPhone:GroupDebt": "Tổng dư nợ cả nhóm:",
     "Patient:SharedPhone:Empty": "Chưa có hồ sơ nào khác dùng số này.",
     "Patient:Editor:Uppercase": "IN HOA",
     "Patient:List:ViewLabel": "Xem {0}",

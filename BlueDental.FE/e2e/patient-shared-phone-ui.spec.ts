@@ -142,7 +142,9 @@ test.describe("Several hồ sơ on one phone — the UI", () => {
     const spouseCard = section.locator("li", { hasText: fullName(spouse) });
     await expect(spouseCard).toContainText(`Vợ/Chồng của An${id}`);
     await expect(spouseCard).toContainText(spaced(spouse.patientCode));
-    await expect(section).toContainText("Tổng dư nợ cả nhóm:");
+    // No money on the card: no member debt, no group total (BA 2026-12-04, R-1373).
+    await expect(section).not.toContainText("Tổng dư nợ cả nhóm");
+    await expect(section).not.toContainText(" đ");
     await spouseCard.getByRole("button", { name: `Mở hồ sơ ${fullName(spouse)}` }).click();
     await expect(page).toHaveURL(new RegExp(`/patient/${spouse.id}`));
 

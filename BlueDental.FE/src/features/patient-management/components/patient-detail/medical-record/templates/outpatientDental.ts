@@ -108,7 +108,6 @@ const ADMIN = [
   line(
     23.8,
     `13. Chẩn đoán và xử lý của nơi giới thiệu: ${blank("outpatient-dental.text.19", 256)} 1.Y tế ${tick("outpatient-dental.checkbox.5", "Y tế")} 2.Tự đến ${tick("outpatient-dental.checkbox.6", "Tự đến")}`,
-    ' class="ba16-before-reason"',
   ),
   // The hồ sơ's Lý do đến khám (fieldValues). The second line is no longer
   // printed; a sheet that wrote on it keeps it (renderSheet, data-spare-line).
@@ -119,11 +118,21 @@ const ADMIN = [
   line(24, wideBlank("custom.text.35666637496d402f8bc1d7c3d6c6a32e"), " data-spare-line"),
 ];
 
+/** "1. Quá trình bệnh lý"'s fourth dotted line (R-1372). */
+const COURSE_LINE_4 = "outpatient-dental.course.4";
+/**
+ * "5. Chẩn đoán của khoa khám bệnh"'s lines 3–7, the five mục 6 gave up
+ * (R-1372). Ids of their own: text.48–52 still hold what was written in mục 6.
+ */
+const DIAGNOSIS_EXTRA_LINES = [3, 4, 5, 6, 7].map((at) => `outpatient-dental.diagnosis.${at}`);
+
 const HISTORY = [
   line(17.2, `<strong class="ba16-heading">III. HỎI BỆNH:</strong>`),
   line(25.9, `<strong class="ba16-label">1. Quá trình bệnh lý:</strong> ${blank("outpatient-dental.text.20", 524)}`),
   writingLine("outpatient-dental.text.21", 24.2),
   writingLine("outpatient-dental.text.22", 23.1),
+  // A fourth line, from the room once left under mục 13 (BA 2026-12-04, R-1372).
+  writingLine(COURSE_LINE_4, 24.2),
   line(21.6, `<strong class="ba16-label">2. Tiền sử bệnh:</strong>`),
   line(21.4, `<span class="ba16-label-text">+ Bản thân:</span> ${blank("outpatient.patient.history", 595, "patient.history")}`),
   line(25.6, `<span class="ba16-label-text">+ Gia đình:</span> ${blank("outpatient-dental.text.23", 597)}`),
@@ -185,9 +194,12 @@ const PAGE_2 = [
   writingLine("outpatient-dental.text.42", 25.5),
   line(30.5, `<strong class="ba16-label">5. Chẩn đoán của khoa khám bệnh:</strong> ${blank("outpatient-dental.text.43", 424)}`),
   writingLine("outpatient-dental.text.44", 25.3),
+  ...DIAGNOSIS_EXTRA_LINES.map((id, at) => writingLine(id, at === DIAGNOSIS_EXTRA_LINES.length - 1 ? 25.2 : 25.7)),
   line(30.5, `<strong class="ba16-label">6. Đã xử lý của tuyến dưới:</strong> ${blank("outpatient-dental.text.45", 483)}`),
-  ...[46, 47, 48, 49, 50, 51].map((at) => writingLine(`outpatient-dental.text.${at}`, 25.7)),
-  writingLine("outpatient-dental.text.52", 25.2),
+  ...[46, 47].map((at) => writingLine(`outpatient-dental.text.${at}`, 25.7)),
+  // Mục 6's other lines went to mục 5 (BA 2026-12-04, R-1372): kept only on a
+  // sheet already written on them (renderSheet, data-spare-line).
+  ...[48, 49, 50, 51, 52].map((at) => line(25.7, wideBlank(`outpatient-dental.text.${at}`), " data-spare-line")),
   line(
     25,
     `<strong class="ba16-label">7. Điều trị ngoại trú</strong> từ ngày ${blank("outpatient-dental.text.53", 30)}/${blank("outpatient-dental.text.54", 30)}/${blank("outpatient-dental.text.55", 38)} đến ngày ${blank("outpatient-dental.text.56", 30)}/${blank("outpatient-dental.text.57", 30)}/${blank("outpatient-dental.text.58", 38)}`,

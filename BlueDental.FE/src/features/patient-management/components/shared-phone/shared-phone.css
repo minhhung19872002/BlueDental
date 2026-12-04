@@ -324,34 +324,6 @@ button.bd-holder-main:focus-visible {
   border-color: var(--bd-blue-light);
 }
 
-.pd-member-debt {
-  color: var(--bd-red);
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.pd-members-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 6px;
-  margin: 10px 0 0;
-  color: var(--bd-sub);
-  font-size: 13px;
-}
-
-.pd-members-total > strong {
-  color: var(--bd-ink);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.pd-members-total > strong.pd-members-total--owed {
-  color: var(--bd-red);
-}
-
 /* The guardian cards wear the same avatar; on the primary's blue it goes white. */
 .pd-guardian--primary .bd-holder-avatar {
   background: var(--bd-card);

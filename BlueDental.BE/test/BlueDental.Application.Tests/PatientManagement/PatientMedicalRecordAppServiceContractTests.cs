@@ -57,7 +57,10 @@ public class PatientMedicalRecordAppServiceContractTests
         var groups = MedicalRecordFieldSuggestions.GroupsOf(MedicalRecordForm.OutpatientDental);
         groups.Select(g => g.Field).ShouldBe(["outpatient-dental.text.30", "outpatient-dental.text.43"]);
         groups[0].Lines.ShouldBe([.. Enumerable.Range(30, 6).Select(n => $"outpatient-dental.text.{n}")]);
-        groups[1].Lines.ShouldBe(["outpatient-dental.text.43", "outpatient-dental.text.44"]);
+        groups[1].Lines.ShouldBe([
+            "outpatient-dental.text.43", "outpatient-dental.text.44",
+            .. Enumerable.Range(3, 5).Select(n => $"outpatient-dental.diagnosis.{n}"),
+        ]);
         MedicalRecordFieldSuggestions.GroupsOf(MedicalRecordForm.Cover).ShouldBeEmpty();
         MedicalRecordFieldSuggestions.MinPatients.ShouldBe(2);
     }
