@@ -141,6 +141,24 @@ export function historyTeeth(
   });
 }
 
+/**
+ * One chart for a day's công đoạn of one line (BA 2026-12-07: "trong 1 ngày
+ * nhiều công đoạn hiển thị 1 cái thôi"). `perStage` is each row's
+ * {@link historyTeeth}, newest first; a tooth takes the state of the newest row
+ * that touches it — finished there reads done, worked again after a finish
+ * (a warranty) reads worked — and stays idle only if no row of the day does.
+ */
+export function dayTeeth(perStage: HistoryTooth[][]): HistoryTooth[] {
+  const byCode = new Map<number, HistoryTooth>();
+  for (const teeth of perStage) {
+    for (const each of teeth) {
+      const held = byCode.get(each.tooth.toothCode);
+      if (!held || (held.state === "idle" && each.state !== "idle")) byCode.set(each.tooth.toothCode, each);
+    }
+  }
+  return [...byCode.values()];
+}
+
 /** Each tooth once, in the order first met. */
 function uniqueTeeth(teeth: ToothSelectionDto[]): ToothSelectionDto[] {
   const seen = new Set<number>();

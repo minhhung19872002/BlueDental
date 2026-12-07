@@ -16987,3 +16987,34 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Ô Số lượng nhận số thập phân (`,` hoặc `.`), chữ bị chặn trên form ("Số lượng phải là số không âm"); Cảnh báo hết hạn chỉ nhận số nguyên.
 - Kiểm: E2E mới `materials.spec.ts` "Sửa vật tư saves every box it shows…" — sửa cả 4 ô + NCC + giá nhập, PUT 200, hàng hiện đúng, reload và mở lại dialog vẫn đúng, sửa về 0 vẫn lưu. `materials.spec.ts` 11/12 trên build production :8114; đỏ còn lại là "issues a material to a department" (ô Phòng ban nhận không chọn bằng Enter) — không đụng tới, trước đã ghi chập chờn.
 - Mức retest: 2.
+
+## R-1376 — LỊCH SỬ ĐIỀU TRỊ hiện mọi dịch vụ của bệnh nhân, trên mọi phiếu (BA 2026-12-07, mức 2: Kế hoạch điều trị — Lịch sử điều trị; Hồ sơ bệnh nhân — dialog Chi tiết phiếu)
+- Yêu cầu (ảnh BA): lịch sử không lọc theo dòng dịch vụ đang chọn nữa, hiện tất cả dịch vụ của bệnh nhân. Cột: Dịch vụ & răng | Ngày | Nội dung điều trị | Ghi chú | Hành động. Icon sơ đồ răng sang cột Ngày; BA chốt sau: một ngày nhiều công đoạn chỉ hiện **một** icon (sơ đồ gộp răng của cả ngày). Chủ phòng khám chốt (2026-12-07): độ rộng cột như cũ (Ngày 190px, Dịch vụ & răng phần 1fr), không hiện mã dịch vụ. Đầu bảng giữ "N công đoạn" — BA không cần "N dịch vụ · M lượt điều trị".
+- Phạm vi (đã hỏi và chốt): mọi phiếu của bệnh nhân mà người dùng được xem (phạm vi R-961 `useTreatingPlans` + phiếu đang mở); áp cho cả trang phiếu lẫn dialog Chi tiết phiếu ở hồ sơ bệnh nhân; dòng của phiếu khác vẫn thao tác được, cùng quyền.
+- FE:
+  - `usePatientStageHistory.ts` (mới): công đoạn lấy theo bệnh nhân (`patientId`, tối đa 1000), giữ các công đoạn thuộc phiếu được xem, sắp theo Ngày điều trị rồi thời điểm tạo, mới nhất trước.
+  - `stageRuns.ts` (mới) `byLineRun`: gom các công đoạn liền nhau cùng một dòng dịch vụ thành một "đợt", trong đợt gom theo ngày. Dòng dịch vụ quay lại sau một dòng khác thành đợt mới.
+  - `StageHistory.tsx` / `StageHistoryRow.tsx` (mới): ô Dịch vụ & răng ghi tên dịch vụ (không mã) một lần mỗi đợt; ô Ngày ghi ngày + "N công đoạn" + một nút "Xem sơ đồ răng" ở dòng đầu của ngày. Lưới dùng `subgrid` để mọi dòng thẳng cột với đầu bảng, độ rộng `1fr | 190px | 1.15fr | 0.85fr | 0.7fr` như trước.
+  - `stageModel.ts` `dayTeeth`: sơ đồ của ngày gộp răng các công đoạn trong ngày; mỗi răng lấy trạng thái của công đoạn mới nhất có đụng tới nó (xong → xanh lá; bảo hành làm lại → xanh dương), không công đoạn nào đụng → để trơn.
+  - `useStageComposer.ts`: `planOf`, `lineById`, `historyTeethOf` đọc từ toàn bộ công đoạn của bệnh nhân (Tạo Labo / xoá / ghi chú trên dòng phiếu khác gọi đúng phiếu đó). Thẻ công đoạn và form vẫn theo dòng đang chọn.
+- BE: không đổi (bản đầu có thêm `ServiceCode` cho chip mã, đã bỏ cùng chip).
+- Giới hạn đã biết:
+  - "Bảo hành dịch vụ" trên dòng phiếu khác không hiện ngày hết hạn (bảo hành chỉ đọc của phiếu đang mở).
+  - "Lịch sử chỉnh sửa" vẫn theo phiếu đang mở.
+  - In lịch sử điều trị giờ in toàn bộ bệnh nhân.
+  - Công đoạn không gắn phiếu (`treatmentId` null) không hiện.
+  - Bệnh nhân trên 1000 công đoạn chỉ hiện 1000 cái mới nhất.
+- E2E:
+  - Mới `stage-history-all-slips.spec.ts` (2 test):
+    - Bệnh nhân riêng, 2 phiếu, làm A, B, A, A (A2/A3 là "Tiếp tục công đoạn").
+    - Cả trang phiếu A, trang phiếu B và dialog Chi tiết phiếu đều hiện "4 công đoạn", 3 đợt A | B | A, đúng thứ tự, tên (không mã) một lần mỗi đợt, cột Ngày 190px và thẳng cột với đầu bảng, "2 công đoạn" / "1 công đoạn", một nút sơ đồ răng mỗi ngày (ngày có A2+A3 chỉ một nút, sơ đồ có răng 46), dòng đã tiếp tục vẫn hiện (`data-superseded`).
+    - Chọn dòng A không lọc lịch sử.
+    - Sửa Ghi chú dòng của phiếu B từ trang phiếu A: PUT 200, ghi vào công đoạn của B, còn sau reload.
+  - Sửa spec cũ theo lịch sử toàn bệnh nhân:
+    - `patient.spec` (head mới; test bút Ghi chú chọn theo `data-line-id`/`data-stage-id`).
+    - `stage-remark` (head mới).
+    - `convert-line-lock` (dòng "Khoá: dịch vụ đã chuyển đổi" nằm ở ô Dịch vụ & răng của đợt).
+    - `treatment-stage-chain`: sơ đồ răng mở theo ngày; các test cũ xem từng dòng trong cùng ngày nay kiểm sơ đồ gộp (11·21 xanh; 13·12 xanh + 11 xanh lá; bảo hành 11·21 xanh + 22 xanh lá).
+    - `treatment-plan` (test "rời công đoạn": kiểm API không trả công đoạn của dòng mới, và không có dòng lịch sử nào của các dòng phiếu đó).
+  - Lưu ý chạy: `treatment-stage-chain` và `cskh-after-treatment` ghi dòng mới lên phiếu mở đầu tiên của chi nhánh 1. Chạy song song, chúng có thể rơi vào phiếu của spec này và làm số công đoạn thành 5. Chạy spec này riêng hoặc `--workers=1`.
+- Mức retest: 2.

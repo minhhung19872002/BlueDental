@@ -161,7 +161,9 @@ test("a converted line's công đoạn are read-only, on screen and on the serve
 
   const row = panel.locator(`.pd-stage-histrow[data-stage-id="${stageId}"]`);
   await expect(row).toHaveAttribute("data-line-closed", "true");
-  await expect(row).toContainText("Khoá: dịch vụ đã chuyển đổi, chỉ xem");
+  // The lock note sits once in the run's Dịch vụ & răng cell, over all its rows (R-1376).
+  const run = panel.locator(".pd-stage-histrun").filter({ has: page.locator(`[data-stage-id="${stageId}"]`) });
+  await expect(run.locator(".pd-stage-histline")).toContainText("Khoá: dịch vụ đã chuyển đổi, chỉ xem");
   await expect(row.getByRole("button", { name: "Sửa ghi chú" })).toHaveCount(0);
   await expect(row.getByRole("button", { name: "Sửa cột Ghi chú" })).toHaveCount(0);
   await expect(row.getByRole("checkbox", { name: "Hoàn thành" })).toBeDisabled();

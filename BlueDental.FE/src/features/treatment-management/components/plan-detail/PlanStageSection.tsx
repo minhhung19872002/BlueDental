@@ -22,7 +22,8 @@ interface Props {
  * instead of the patient record's dialog (BA 2026-10-15). It starts folded —
  * only the tab strip and Lịch sử điều trị — until a tab is clicked; clicking
  * the open tab folds it again (owner 2026-12-04, R-1369). Picking a row above
- * narrows the cards and the history to that line and opens the form.
+ * narrows the cards to that line and opens the form; Lịch sử điều trị keeps
+ * every service of the patient, on every slip (BA 2026-12-07, R-1376).
  *
  * "Hủy" here closes the open card — there is no dialog to leave — asking first
  * when something was written in it. No "Thanh toán" button: the slip page has

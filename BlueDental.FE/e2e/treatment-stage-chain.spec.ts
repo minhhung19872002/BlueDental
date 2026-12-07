@@ -206,13 +206,16 @@ async function chipStates(form: Locator): Promise<string[]> {
 }
 
 /**
- * A history row's teeth sit behind its jaw button (owner, 2026-10-29): opens
- * the read-only chart and hands back its teeth, in the order the chart draws
- * them (Q1 runs 18 → 11, Q2 21 → 28). The locators retry, so they follow the
- * row while the chart stays open.
+ * The teeth sit behind a jaw button (owner, 2026-10-29), one per day of a line
+ * (BA 2026-12-07, R-1376): opens the chart of the day the row is on and hands
+ * back its teeth, in the order the chart draws them (Q1 runs 18 → 11, Q2
+ * 21 → 28). Every công đoạn here is written today on one line, so they all
+ * share that one chart; a tooth reads as the newest row touching it has it.
+ * The locators retry, so they follow the day while the chart stays open.
  */
 async function openRowChart(page: Page, row: Locator) {
-  await row.getByRole("button", { name: "Xem sơ đồ răng" }).click();
+  const day = row.locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' pd-stage-histday ')][1]");
+  await day.getByRole("button", { name: "Xem sơ đồ răng" }).click();
   const chart = page.getByRole("dialog", { name: /^Sơ đồ răng – / });
   await expect(chart.locator(".tc-cell").first()).toBeVisible();
   const numbers = (cells: string) => chart.locator(`${cells} .tc-tooth__num`);
@@ -477,14 +480,15 @@ test.describe("Chi tiết phiếu — công đoạn theo răng, tiếp tục và
 
     const dialog = await openStageDialog(page, line);
 
-    // History: each row's chart holds every tooth of the service, that visit's in blue.
-    const chart11 = await openRowChart(page, dialog.locator(`.pd-stage-histrow[data-stage-id="${chain11}"]`));
-    await expect(chart11.line).toHaveText(["11", "21", "22"]);
-    await expect(chart11.worked).toHaveText(["11"]);
-    await chart11.close();
-    const chart21 = await openRowChart(page, dialog.locator(`.pd-stage-histrow[data-stage-id="${chain21}"]`));
-    await expect(chart21.worked).toHaveText(["21"]);
-    await chart21.close();
+    // History: both visits are today, so they share one jaw — every tooth of
+    // the service, both visits' in blue, 22 untouched (BA 2026-12-07, R-1376).
+    await expect(
+      dialog.locator(`.pd-stage-histrow[data-stage-id="${chain11}"]`).getByRole("button", { name: "Xem sơ đồ răng" }),
+    ).toHaveCount(0);
+    const dayChart = await openRowChart(page, dialog.locator(`.pd-stage-histrow[data-stage-id="${chain21}"]`));
+    await expect(dayChart.line).toHaveText(["11", "21", "22"]);
+    await expect(dayChart.worked).toHaveText(["11", "21"]);
+    await dayChart.close();
 
     // One card for the line, however many chains are open on it.
     await dialog.getByRole("tab", { name: /TIẾP TỤC CÔNG ĐOẠN/ }).click();
@@ -542,7 +546,7 @@ test.describe("Chi tiết phiếu — công đoạn theo răng, tiếp tục và
     await expect(again.locator(`.pd-stage-histrow[data-stage-id="${chain21}"]`)).toHaveAttribute("data-superseded", "true");
   });
 
-  test("a finished tooth is green from the row that finished it on, blue before, and un-ticking takes it back", async ({
+  test("a day's chart shows a finished tooth green and the rest blue, and un-ticking takes it back", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1700, height: 950 });
@@ -562,7 +566,10 @@ test.describe("Chi tiết phiếu — công đoạn theo răng, tiếp tục và
 
     const dialog = await openStageDialog(page, line);
     const row = (id: string) => dialog.locator(`.pd-stage-histrow[data-stage-id="${id}"]`);
-    /** One row's chart: its blue teeth and its green ones, in drawn order (13 · 12 · 11). */
+    /**
+     * The day's one chart (all three visits are today, R-1376): its blue teeth
+     * and its green ones, in drawn order (13 · 12 · 11), opened from any row.
+     */
     const expectTeeth = (teeth: Locator, codes: string[]) =>
       codes.length === 0 ? expect(teeth).toHaveCount(0) : expect(teeth).toHaveText(codes);
     const expectChart = async (id: string, worked: string[], done: string[]) => {
@@ -572,9 +579,10 @@ test.describe("Chi tiết phiếu — công đoạn theo răng, tiếp tục và
       await chart.close();
     };
     const expectNothingFinished = async () => {
-      await expectChart(first, ["12", "11"], []);
-      await expectChart(second, ["11"], []);
-      await expectChart(later, ["13"], []);
+      await expectChart(first, ["13", "12", "11"], []);
+      // One jaw for the day, on its first row only.
+      const day = dialog.locator(".pd-stage-histday").filter({ has: page.locator(`[data-stage-id="${first}"]`) });
+      await expect(day.getByRole("button", { name: "Xem sơ đồ răng" })).toHaveCount(1);
     };
 
     // Nothing finished yet: only blue.
@@ -595,13 +603,10 @@ test.describe("Chi tiết phiếu — công đoạn theo răng, tiếp tục và
     expect((await toggle(second, "complete")).ok()).toBe(true);
 
     const expectFinished = async () => {
-      // The visit that finished 11 shows it green…
-      await expectChart(second, [], ["11"]);
-      // …the visit before it keeps it blue…
-      await expectChart(first, ["12", "11"], []);
-      // …and a later visit of another tooth shows it green beside its own blue.
+      // 11, finished by the second visit, is green; 12 (open on the first) and
+      // 13 (the later visit's) stay blue — the newest row touching a tooth wins.
       const chart = await openRowChart(page, row(later));
-      await expect(chart.worked).toHaveText(["13"]);
+      await expect(chart.worked).toHaveText(["13", "12"]);
       await expect(chart.done).toHaveText(["11"]);
       await chart.chart.screenshot({ path: "test-results/stage-tooth-done.png" });
       await chart.close();
@@ -657,16 +662,14 @@ test.describe("Chi tiết phiếu — công đoạn theo răng, tiếp tục và
     expect(firstWarranty.warrantyRootStageId).toBe(root);
     expect(firstWarranty.teeth.map((tooth: { toothCode: number }) => tooth.toothCode)).toEqual([11, 21]);
 
-    // The finished root is green; the warranty re-working 11·21 shows those
-    // blue on its own row, and 22 — finished, untouched — stays green.
-    const rootChart = await openRowChart(page, rootRow);
-    await expect(rootChart.done).toHaveText(["11", "21", "22"]);
-    await rootChart.close();
+    // Root and warranty are both today: one chart. The warranty re-working
+    // 11·21 is newer, so those read blue; 22 — finished, untouched — green.
     const warrantyRow = dialog.locator(`.pd-stage-histrow[data-stage-id="${firstWarranty.id}"]`);
-    const warrantyChart = await openRowChart(page, warrantyRow);
+    const warrantyChart = await openRowChart(page, rootRow);
     await expect(warrantyChart.worked).toHaveText(["11", "21"]);
     await expect(warrantyChart.done).toHaveText(["22"]);
     await warrantyChart.close();
+    await expect(warrantyRow).toBeVisible();
 
     // It waits under TIẾP TỤC BẢO HÀNH; a second chain is refused meanwhile.
     const second = await call(page, "POST", "/api/v1/app/treatment-stages", {

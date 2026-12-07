@@ -214,14 +214,9 @@ export function TreatmentStagePanel({
 
       <StageHistory
         ref={historyRef}
-        days={composer.days}
-        total={composer.shownCount}
-        imagesOf={composer.imagesOf}
-        historyTeethOf={composer.historyTeethOf}
-        statusOf={composer.statusOf}
-        savingNoteFor={composer.savingNoteFor}
-        savingRemarkFor={composer.savingRemarkFor}
-        completingId={composer.completingId}
+        runs={composer.runs}
+        total={composer.historyStages.length}
+        lineById={composer.lineById}
         can={{
           update: stageAbility.canUpdate,
           complete: stageAbility.can("complete"),
@@ -231,25 +226,34 @@ export function TreatmentStagePanel({
           imageDelete: imageAbility.canDelete,
           delete: stageAbility.canDelete,
         }}
-        onSaveNote={(stage, next) => void composer.saveNote(stage, next)}
-        onSaveRemark={composer.saveRemark}
-        onDeleteImage={imageDelete.ask}
-        onComplete={(stage) => void composer.finish(stage)}
-        onCreateLabo={(stage) => setLaboTarget({ kind: "create", source: sourceFromStage(plan, stage) })}
-        onOpenLabo={(orderId, step) => setLaboTarget({ kind: "open", orderId, step })}
-        onWarranty={handleWarranty}
-        onDelete={stageDelete.ask}
+        kit={{
+          imagesOf: composer.imagesOf,
+          historyTeethOf: composer.historyTeethOf,
+          savingNoteFor: composer.savingNoteFor,
+          savingRemarkFor: composer.savingRemarkFor,
+          completingId: composer.completingId,
+          onSaveNote: (stage, next) => void composer.saveNote(stage, next),
+          onSaveRemark: composer.saveRemark,
+          onDeleteImage: imageDelete.ask,
+          onComplete: (stage) => void composer.finish(stage),
+          // A row may be on another slip; its Labo names that slip.
+          onCreateLabo: (stage) =>
+            setLaboTarget({ kind: "create", source: sourceFromStage(composer.planOf(stage) ?? plan, stage) }),
+          onOpenLabo: (orderId, step) => setLaboTarget({ kind: "open", orderId, step }),
+          onWarranty: handleWarranty,
+          onDelete: stageDelete.ask,
+          warrantyOf: composer.warrantyOf,
+          laboListHref: withBranch(`/patient/${patient.id}?tab=labo`, branchId),
+        }}
         onOpenChangeLog={() => setLogOpen(true)}
         onPrint={stageAbility.can("print") ? () => setPrinting(true) : undefined}
-        warrantyOf={composer.warrantyOf}
-        laboListHref={withBranch(`/patient/${patient.id}?tab=labo`, branchId)}
       />
 
       <TreatmentHistoryPrintDialog
         open={printing}
         clinic={branch.data ?? { name: "", address: null, phone: null, email: null }}
         patient={{ code: patient.code, name: patient.name }}
-        stages={composer.stages}
+        stages={composer.historyStages}
         statusOf={composer.statusOf}
         onClose={() => setPrinting(false)}
       />

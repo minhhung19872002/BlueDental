@@ -2278,11 +2278,10 @@ test.describe("Bệnh nhân", () => {
     // with "Chưa có dữ liệu công đoạn" while the slip is empty, so asserting
     // them earlier only passed on a database an earlier run had already dirtied.
     await expect(dialog.locator(".pd-stage-histhead > div")).toHaveText([
-      "Ngày",
       "Dịch vụ & răng",
+      "Ngày",
       "Nội dung điều trị",
       "Ghi chú",
-      "Công đoạn",
       "Hành động",
     ]);
     await page.keyboard.press("Escape");
@@ -2335,7 +2334,9 @@ test.describe("Bệnh nhân", () => {
     const { serviceId } = await openPatientWithTreatment(page, "stageable");
 
     const dialog = await openStageDialog(page, serviceId);
-    const rows = dialog.locator(".pd-stage-histrow");
+    // The history lists every slip of the patient (R-1376), so the row is read
+    // on this line — another slip's newest row may sit on a closed line.
+    const rows = dialog.locator(`.pd-stage-histrow[data-line-id="${serviceId}"]`);
     if ((await rows.count()) === 0) {
       // Nothing to edit yet — add one so the spec always exercises the pencil.
       await dialog.locator(".pd-stage-picks button").first().click();
@@ -2353,6 +2354,7 @@ test.describe("Bệnh nhân", () => {
 
     const edited = `e2e ghi chú ${runId()}`;
     const first = rows.first();
+    const editedId = await first.getAttribute("data-stage-id");
     await first.getByRole("button", { name: "Sửa ghi chú" }).click();
 
     const saved = page.waitForResponse(
@@ -2380,8 +2382,7 @@ test.describe("Bệnh nhân", () => {
     await expect(
       page
         .getByRole("dialog", { name: "Chi tiết phiếu" })
-        .locator(".pd-stage-note")
-        .first()
+        .locator(`.pd-stage-histrow[data-stage-id="${editedId}"] .pd-stage-note`)
         .locator("li"),
     ).toHaveText(shown);
   });
