@@ -42,8 +42,19 @@ interface Props {
   onClose: () => void;
 }
 
+/** Số lượng: a count that may carry a decimal, written with "," or ".". */
+const QUANTITY_PATTERN = /^\s*\d+([.,]\d+)?\s*$/;
+/** Cảnh báo hết hạn: whole days. */
+const DAYS_PATTERN = /^\s*\d+\s*$/;
+
 function toNumber(raw: string): number {
   const parsed = Number.parseInt(raw.trim(), 10);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** Blank reads as zero, as the optional Số lượng does on a new material. */
+function toQuantity(raw: string): number {
+  const parsed = Number(raw.trim().replace(",", "."));
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
@@ -98,11 +109,29 @@ export function MaterialDialog({
       unitCost: values.unitCost,
       salePrice: values.salePrice,
       reorderLevel: material?.reorderLevel ?? 0,
+      // The form has no Đơn vị box; sending nothing would wipe the one the
+      // material already has.
+      unit: material?.unit ?? undefined,
+      stockedAt: values.stockedAt?.format("YYYY-MM-DD"),
+      expiryDate: values.expiryDate?.format("YYYY-MM-DD"),
     };
 
     try {
       if (material) {
-        await updateSupply.mutateAsync({ id: material.id, input: shared });
+        // Everything the form shows is saved. Số lượng, Cảnh báo hết hạn and
+        // both dates used to be left out, so Lưu said "Đã cập nhật vật tư" and
+        // the row came back unchanged (R-1375).
+        await updateSupply.mutateAsync({
+          id: material.id,
+          input: {
+            ...shared,
+            quantity: toQuantity(values.quantity),
+            expiryWarningDays:
+              values.expiryWarningDays.trim() === ""
+                ? undefined
+                : toNumber(values.expiryWarningDays),
+          },
+        });
         toast.success(t("Materials:MaterialUpdated"));
       } else {
         await createSupply.mutateAsync({
@@ -111,10 +140,8 @@ export function MaterialDialog({
           // The reference shows no code field, so one is derived rather than
           // asked for; it is what the list keys and searches on.
           itemCode: `VT${Date.now().toString().slice(-8)}`,
-          quantity: toNumber(values.quantity),
+          quantity: toQuantity(values.quantity),
           expiryWarningDays: toNumber(values.expiryWarningDays) || DEFAULT_WARNING_DAYS,
-          stockedAt: values.stockedAt?.format("YYYY-MM-DD"),
-          expiryDate: values.expiryDate?.format("YYYY-MM-DD"),
         });
         toast.success(t("Materials:MaterialAdded"));
       }
@@ -165,12 +192,20 @@ export function MaterialDialog({
           </Col>
 
           <Col xs={24} sm={12}>
-            <FloatingField name="quantity" label={t("Materials:QtyLabel")}>
-              <Input inputMode="numeric" />
+            <FloatingField
+              name="quantity"
+              label={t("Materials:QtyLabel")}
+              rules={[{ pattern: QUANTITY_PATTERN, message: t("Materials:QtyInvalid") }]}
+            >
+              <Input inputMode="decimal" />
             </FloatingField>
           </Col>
           <Col xs={24} sm={12}>
-            <FloatingField name="expiryWarningDays" label={t("Materials:ExpiryWarningDays")}>
+            <FloatingField
+              name="expiryWarningDays"
+              label={t("Materials:ExpiryWarningDays")}
+              rules={[{ pattern: DAYS_PATTERN, message: t("Materials:WarningDaysInvalid") }]}
+            >
               <Input inputMode="numeric" />
             </FloatingField>
           </Col>

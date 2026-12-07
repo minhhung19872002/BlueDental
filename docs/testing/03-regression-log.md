@@ -17026,3 +17026,15 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - `StageRowActions.tsx`: Tạo Labo (hoặc Bảo hành dịch vụ) và Xóa công đoạn nằm chung `.pd-stage-actline`. Nút xóa là nút vuông chỉ có icon, AntD `primary danger` (nền `--bd-red`, icon trắng). Tên "Xóa công đoạn" giữ ở aria-label và tooltip.
 - E2E: `stage-date-lock` kiểm Tạo Labo và nút xóa cùng hàng, nút xóa nền đỏ chữ trắng. `stage-remark` kiểm bút nằm trong ô, cách mép ≥ 15px. Cập nhật 2 test đỏ từ R-1370: header không còn cột "Công đoạn", không còn nút "Tải ảnh".
 - Mức retest: 2.
+
+## R-1375 — Sửa vật tư không lưu Số lượng / Cảnh báo hết hạn / Ngày nhập kho / Hạn sử dụng (2026-12-07, mức 2: Vật tư phòng khám)
+- Yêu cầu (ảnh dialog "Sửa vật tư"): "update nhưng k lưu lại này, check kỹ ở chức năng Vật tư phòng khám".
+- Lỗi: dialog Sửa hiện 4 ô Số lượng, Cảnh báo hết hạn, Ngày nhập kho, Hạn sử dụng nhưng `MaterialDialog` khi sửa chỉ gửi tên/nhóm/NCC/xuất xứ/giá, và `UpdateInventoryItemDto` cũng không có 4 trường đó. Lưu báo "Đã cập nhật vật tư" rồi 4 ô quay về giá trị cũ.
+- Sửa BE: `UpdateInventoryItemDto` thêm `Quantity` (null = giữ), `StockedAt`, `ExpiryDate` (để trống = xoá), `ExpiryWarningDays` (null = giữ). Domain thêm `CorrectStock` (đặt số tồn theo kiểm đếm, cho phép 0, không âm) và `ReviseShelfLife` (đặt đúng hai ngày, hạn phải sau ngày nhập).
+- Lỗi đi kèm, sửa luôn:
+  - Sửa vật tư xoá mất Đơn vị (form không có ô Đơn vị, FE không gửi) — giờ gửi lại đơn vị đang có.
+  - Danh sách vật tư không có ORDER BY: sau khi UPDATE, PostgreSQL đẩy dòng vừa sửa xuống cuối heap nên nó nhảy sang trang khác, trông như chưa lưu. Giờ sắp theo `CreationTime`, `Id` (giữ thứ tự cũ).
+  - Get/Update/Delete/ReceiveStock/AdjustStock theo id không kiểm chi nhánh — giờ vật tư chi nhánh khác trả 404 (`GetInBranchAsync`).
+  - Ô Số lượng nhận số thập phân (`,` hoặc `.`), chữ bị chặn trên form ("Số lượng phải là số không âm"); Cảnh báo hết hạn chỉ nhận số nguyên.
+- Kiểm: E2E mới `materials.spec.ts` "Sửa vật tư saves every box it shows…" — sửa cả 4 ô + NCC + giá nhập, PUT 200, hàng hiện đúng, reload và mở lại dialog vẫn đúng, sửa về 0 vẫn lưu. `materials.spec.ts` 11/12 trên build production :8114; đỏ còn lại là "issues a material to a department" (ô Phòng ban nhận không chọn bằng Enter) — không đụng tới, trước đã ghi chập chờn.
+- Mức retest: 2.

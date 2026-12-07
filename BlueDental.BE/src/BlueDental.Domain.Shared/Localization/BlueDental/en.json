@@ -5253,6 +5253,8 @@
     "Materials:GroupRequired": "Please select a classification group",
     "Materials:QtyLabel": "Quantity",
     "Materials:ExpiryWarningDays": "Expiry warning (days)",
+    "Materials:QtyInvalid": "Quantity must be a non-negative number",
+    "Materials:WarningDaysInvalid": "Days must be a non-negative whole number",
     "Materials:SupplierLabel": "Manufacturer",
     "Materials:OriginLabel": "Origin",
     "Materials:CostLabel": "Cost Price",

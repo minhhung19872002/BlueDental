@@ -77,6 +77,21 @@ public class UpdateInventoryItemDto
     public decimal? SalePrice { get; set; }
     public string? Supplier { get; set; }
     public string? Origin { get; set; }
+
+    /// <summary>
+    /// Số lượng as the edit form holds it — the stock on the shelf, set, not
+    /// added to. Null leaves the stock as it is.
+    /// </summary>
+    public decimal? Quantity { get; set; }
+
+    /// <summary>Ngày nhập kho. Empty clears it.</summary>
+    public DateOnly? StockedAt { get; set; }
+
+    /// <summary>Hạn sử dụng. Empty clears it.</summary>
+    public DateOnly? ExpiryDate { get; set; }
+
+    /// <summary>Cảnh báo hết hạn (ngày). Null keeps the current window.</summary>
+    public int? ExpiryWarningDays { get; set; }
 }
 
 public class AdjustStockDto

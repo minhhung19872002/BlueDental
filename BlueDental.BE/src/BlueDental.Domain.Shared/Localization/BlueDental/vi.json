@@ -5152,6 +5152,8 @@
     "Materials:GroupRequired": "Vui lòng chọn nhóm phân loại",
     "Materials:QtyLabel": "Số lượng",
     "Materials:ExpiryWarningDays": "Cảnh báo hết hạn (ngày)",
+    "Materials:QtyInvalid": "Số lượng phải là số không âm",
+    "Materials:WarningDaysInvalid": "Số ngày phải là số nguyên không âm",
     "Materials:SupplierLabel": "Nhà sản xuất",
     "Materials:OriginLabel": "Xuất xứ",
     "Materials:CostLabel": "Giá nhập",

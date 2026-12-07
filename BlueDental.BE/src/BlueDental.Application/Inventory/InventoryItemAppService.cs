@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
+using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 
 namespace BlueDental.Inventory;
@@ -107,6 +108,12 @@ public class InventoryItemAppService : ApplicationService, IInventoryItemAppServ
         if (input.NeedsReorder.HasValue && input.NeedsReorder.Value)
             query = query.Where(i => i.QuantityOnHand <= i.ReorderLevel);
 
+        // Without an order PostgreSQL pages in heap order, and an UPDATE moves a
+        // row to the heap's end: a material just edited left its page and turned
+        // up on the last one, which looked like the edit had not saved (R-1375).
+        // Oldest first keeps the order the list already showed.
+        query = query.OrderBy(i => i.CreationTime).ThenBy(i => i.Id);
+
         int totalCount;
         System.Collections.Generic.List<InventoryItem> items;
 
@@ -140,7 +147,7 @@ public class InventoryItemAppService : ApplicationService, IInventoryItemAppServ
     [Authorize(BlueDentalPermissions.Inventory.View)]
     public async Task<InventoryItemDto> GetAsync(Guid id)
     {
-        var item = await _repository.GetAsync(id);
+        var item = await GetInBranchAsync(id);
         return await ToDtoAsync(item);
     }
 
@@ -189,9 +196,23 @@ public class InventoryItemAppService : ApplicationService, IInventoryItemAppServ
     [Authorize(BlueDentalPermissions.Inventory.Manage)]
     public async Task<InventoryItemDto> UpdateAsync(Guid id, UpdateInventoryItemDto input)
     {
-        var item = await _repository.GetAsync(id);
+        var item = await GetInBranchAsync(id);
         item.UpdateCatalogInfo(input.Name, input.TaxonomyId, input.Supplier, input.Origin, input.Unit, input.UnitCost, input.SalePrice);
         item.SetReorderLevel(input.ReorderLevel);
+
+        // The edit form shows Số lượng, Cảnh báo hết hạn, Ngày nhập kho and Hạn
+        // sử dụng. This used to read none of them: Lưu answered "Đã cập nhật vật
+        // tư" and the four boxes went back to what they were (R-1375).
+        if (input.Quantity.HasValue)
+        {
+            item.CorrectStock(input.Quantity.Value);
+        }
+
+        item.ReviseShelfLife(
+            input.StockedAt,
+            input.ExpiryDate,
+            input.ExpiryWarningDays ?? item.ExpiryWarningDays);
+
         await _repository.UpdateAsync(item, autoSave: true);
         return await ToDtoAsync(item);
     }
@@ -199,7 +220,7 @@ public class InventoryItemAppService : ApplicationService, IInventoryItemAppServ
     [Authorize(BlueDentalPermissions.Inventory.AdjustStock)]
     public async Task<InventoryItemDto> AdjustStockAsync(Guid id, AdjustStockDto input)
     {
-        var item = await _repository.GetAsync(id);
+        var item = await GetInBranchAsync(id);
 
         // Anything outside these three used to fall through both branches: the
         // call answered 200 with the stock untouched, which reads as a movement
@@ -251,7 +272,7 @@ public class InventoryItemAppService : ApplicationService, IInventoryItemAppServ
     [Authorize(BlueDentalPermissions.Inventory.AdjustStock)]
     public async Task<InventoryItemDto> ReceiveStockAsync(Guid id, ReceiveStockDto input)
     {
-        var item = await _repository.GetAsync(id);
+        var item = await GetInBranchAsync(id);
         item.ReceiveStock(input.Quantity, input.StockedAt, input.ExpiryDate, input.ExpiryWarningDays);
         await _repository.UpdateAsync(item, autoSave: true);
         return await ToDtoAsync(item);
@@ -260,6 +281,23 @@ public class InventoryItemAppService : ApplicationService, IInventoryItemAppServ
     [Authorize(BlueDentalPermissions.Inventory.Manage)]
     public async Task DeleteAsync(Guid id)
     {
-        await _repository.DeleteAsync(id, autoSave: true);
+        var item = await GetInBranchAsync(id);
+        await _repository.DeleteAsync(item, autoSave: true);
+    }
+
+    /// <summary>
+    /// An item of the caller's branch, or not found. The list was already scoped
+    /// to the branch, but reading, editing, stocking or deleting one by id was
+    /// not — another branch's material answered as if it were ours (R-1375).
+    /// </summary>
+    private async Task<InventoryItem> GetInBranchAsync(Guid id)
+    {
+        var item = await _repository.GetAsync(id);
+        if (item.BranchId != _branchResolver.GetRequiredClinicBranchId())
+        {
+            throw new EntityNotFoundException(typeof(InventoryItem), id);
+        }
+
+        return item;
     }
 }

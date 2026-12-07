@@ -150,6 +150,56 @@ public class InventoryItem : FullAuditedAggregateRoot<Guid>
         return this;
     }
 
+    /// <summary>
+    /// "Sửa vật tư" — the dates exactly as the edit form now holds them.
+    ///
+    /// Unlike <see cref="SetShelfLife"/>, a date left empty here is cleared, not
+    /// kept: the form shows both dates, so an empty box is what the user asked for.
+    /// </summary>
+    public InventoryItem ReviseShelfLife(
+        DateOnly? stockedAt,
+        DateOnly? expiryDate,
+        int expiryWarningDays)
+    {
+        if (expiryDate.HasValue && stockedAt.HasValue && expiryDate.Value < stockedAt.Value)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Inventory.InvalidExpiry,
+                "Hạn sử dụng phải sau ngày nhập kho.");
+        }
+
+        if (expiryWarningDays < 0)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Inventory.InvalidExpiry,
+                "Số ngày cảnh báo hết hạn không được âm.");
+        }
+
+        StockedAt = stockedAt;
+        ExpiryDate = expiryDate;
+        ExpiryWarningDays = expiryWarningDays;
+        return this;
+    }
+
+    /// <summary>
+    /// "Sửa vật tư" — the stock the shelf really holds, as counted.
+    ///
+    /// A correction, not a movement: it sets the figure rather than adding to it,
+    /// so zero is allowed and only a negative count is refused.
+    /// </summary>
+    public InventoryItem CorrectStock(decimal quantityOnHand)
+    {
+        if (quantityOnHand < 0m)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Inventory.InvalidStockMovement,
+                "Số lượng tồn kho không được âm.");
+        }
+
+        QuantityOnHand = quantityOnHand;
+        return this;
+    }
+
     public InventoryItem SetReorderLevel(decimal reorderLevel)
     {
         if (reorderLevel < 0m)

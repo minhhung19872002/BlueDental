@@ -96,6 +96,13 @@ export interface UpdateSupplyInput {
   salePrice?: number | null;
   supplier?: string;
   origin?: string;
+
+  /** The stock on the shelf as counted — set, not added to. Omitted keeps it. */
+  quantity?: number;
+  /** Both dates are sent as the form holds them; omitting one clears it. */
+  stockedAt?: string;
+  expiryDate?: string;
+  expiryWarningDays?: number;
 }
 
 export interface ReceiveStockInput {

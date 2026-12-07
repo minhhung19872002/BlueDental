@@ -151,6 +151,102 @@ test.describe("Vật tư", () => {
     await expect(page.getByRole("row", { name: new RegExp(materialName) })).toBeVisible();
   });
 
+  test("Sửa vật tư saves every box it shows, and they survive a reload (R-1375)", async ({
+    page,
+  }) => {
+    const id = runId();
+    const groupName = `NHÓM SỬA E2E ${id}`;
+    const materialName = `Vật tư sửa E2E ${id}`;
+
+    await page.goto("/materials/clinic");
+    await assertRealApiTraffic(page, "/api/v1/app/taxonomies");
+
+    await page.getByRole("button", { name: "Thêm nhóm phân loại" }).click();
+    const groupDialog = page.getByRole("dialog");
+    await groupDialog.getByLabel(/Tên phân loại/).fill(groupName);
+    await groupDialog.getByRole("button", { name: /Lưu$/ }).click();
+    await expect(page.getByRole("button", { name: groupName })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+
+    await page.getByRole("button", { name: /Thêm vật tư/ }).click();
+    const addDialog = page.getByRole("dialog");
+    await addDialog.getByLabel(/^Tên vật tư/).fill(materialName);
+    await addDialog.getByLabel(/Số lượng/).fill("25");
+    await addDialog.getByRole("button", { name: /Lưu$/ }).click();
+    await expect(addDialog).toBeHidden({ timeout: 10_000 });
+
+    const row = () => page.getByRole("row", { name: new RegExp(materialName) });
+    await expect(row()).toContainText("25");
+
+    // A masked DD/MM/YYYY input: clicked at its left edge the day is selected,
+    // and typing the digits walks day, month and year.
+    const typeDate = async (label: RegExp, digits: string) => {
+      const input = page.getByRole("dialog").getByLabel(label);
+      await input.click({ position: { x: 6, y: 10 } });
+      await input.pressSequentially(digits);
+      await input.press("Enter");
+    };
+
+    const openEdit = async () => {
+      await row().getByRole("button", { name: `Chỉnh sửa ${materialName}` }).click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByLabel(/^Tên vật tư/)).toHaveValue(materialName);
+      return dialog;
+    };
+
+    // ── Edit every box the form shows ─────────────────────────────────────
+    let dialog = await openEdit();
+
+    // Not a number: refused on the form, nothing sent.
+    await dialog.getByLabel(/Số lượng/).fill("abc");
+    await dialog.getByRole("button", { name: /Lưu$/ }).click();
+    await expect(dialog.getByText("Số lượng phải là số không âm")).toBeVisible();
+
+    await dialog.getByLabel(/Số lượng/).fill("40");
+    await dialog.getByLabel(/Cảnh báo hết hạn/).fill("7");
+    await dialog.getByLabel(/Nhà sản xuất/).fill("NCC sửa");
+    await dialog.getByLabel(/Giá nhập/).fill("120000");
+    await typeDate(/Ngày nhập kho/, "01122026");
+    await typeDate(/Hạn sử dụng/, "31122027");
+
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === "PUT" && r.url().includes("/api/v1/app/inventory-items/"),
+    );
+    await dialog.getByRole("button", { name: /Lưu$/ }).click();
+    expect((await saved).status()).toBe(200);
+    await expect(dialog).toBeHidden({ timeout: 10_000 });
+
+    const expectEdited = async () => {
+      await expect(row()).toContainText("40");
+      await expect(row()).toContainText("7 ngày");
+      await expect(row()).toContainText("01/12/2026");
+      await expect(row()).toContainText("31/12/2027");
+      await expect(row()).toContainText("NCC sửa");
+      await expect(row()).toContainText("120.000");
+    };
+    await expectEdited();
+
+    // It reached PostgreSQL: a reload reads it back, and so does the form.
+    await page.reload();
+    await expectEdited();
+
+    dialog = await openEdit();
+    await expect(dialog.getByLabel(/Số lượng/)).toHaveValue("40");
+    await expect(dialog.getByLabel(/Cảnh báo hết hạn/)).toHaveValue("7");
+    await expect(dialog.getByLabel(/Ngày nhập kho/)).toHaveValue("01/12/2026");
+    await expect(dialog.getByLabel(/Hạn sử dụng/)).toHaveValue("31/12/2027");
+
+    // Stock counted down to nothing is a correction, not a refused movement.
+    await dialog.getByLabel(/Số lượng/).fill("0");
+    await dialog.getByRole("button", { name: /Lưu$/ }).click();
+    await expect(dialog).toBeHidden({ timeout: 10_000 });
+    await page.reload();
+    dialog = await openEdit();
+    await expect(dialog.getByLabel(/Số lượng/)).toHaveValue("0");
+  });
+
   test("asks before deleting a material group", async ({ page }) => {
     const id = runId();
     const groupName = `NHÓM XOÁ E2E ${id}`;
