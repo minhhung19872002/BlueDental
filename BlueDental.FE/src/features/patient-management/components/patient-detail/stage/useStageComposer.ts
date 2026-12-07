@@ -10,7 +10,6 @@ import { STAFF_ROLE, useStaffRoleIds } from "@/hooks/useStaffOptions";
 import {
   useContinueStage,
   useCreateStage,
-  useTreatmentStages,
   type TreatmentStageDto,
 } from "@/features/treatment-management/api/stageApi";
 import {
@@ -19,7 +18,6 @@ import {
 } from "@/features/treatment-management/api/planWarrantyApi";
 import type { TreatmentPlanSlipDto } from "@/features/treatment-management/api/treatmentPlanApi";
 import { usePatientImages, useUploadPatientImage } from "../../../api/patientImageApi";
-import type { StageDay } from "./StageHistory";
 import {
   draftErrors,
   initialDraft,
@@ -32,7 +30,6 @@ import type { StageFieldErrors } from "./stageFieldErrors";
 import {
   STAGE_TABS,
   buildStageItems,
-  byWorkedOrder,
   historyTeeth,
   pickTeeth,
   stagesToContinue,
@@ -44,6 +41,7 @@ import {
 } from "./stageModel";
 import { warrantySource } from "./stageWarranty";
 import { syncStageContent } from "./syncStageContent";
+import { usePatientStageHistory } from "./usePatientStageHistory";
 import { useStageHistoryActions } from "./useStageHistoryActions";
 import { useWarrantyCovers } from "./useWarrantyCovers";
 
@@ -61,31 +59,11 @@ interface Args {
   /** The tabs the user's leaves allow (treatmentStage.create / .continue). */
   allowedTabs?: readonly StageTab[];
   /**
-   * Narrows the cards and the history to one line — the row picked in the slip
-   * page's service table (BA 2026-10-15). That line's card opens by itself, on
-   * the tab its work is in.
+   * Narrows the cards to one line — the row picked in the slip page's service
+   * table (BA 2026-10-15). That line's card opens by itself, on the tab its
+   * work is in. The history is not narrowed any more (BA 2026-12-07).
    */
   filterServiceId?: string | null;
-}
-
-/**
- * Stages bucketed by their Ngày điều trị — the day the doctor picked, not the
- * day the row was typed in (BA, 2026-10-09) — newest day first.
- */
-function byDay(stages: TreatmentStageDto[]): StageDay[] {
-  const days = new Map<string, StageDay>();
-
-  for (const stage of stages) {
-    const key = stage.treatmentDate;
-    const day = days.get(key);
-    if (day) {
-      day.stages.push(stage);
-    } else {
-      days.set(key, { key, date: stage.treatmentDate, stages: [stage] });
-    }
-  }
-
-  return [...days.values()].sort((a, b) => b.key.localeCompare(a.key));
 }
 
 /**
@@ -134,18 +112,11 @@ export function useStageComposer({
   const [uploadingFor, setUploadingFor] = useState<string | null>(null);
 
   const services = useMemo(() => plan?.services ?? [], [plan]);
-  const stagesQuery = useTreatmentStages(
-    { patientId, clinicBranchId: branchId, treatmentId: plan?.id, maxResultCount: 1000 },
-    open && Boolean(patientId) && Boolean(plan),
-  );
+  const scope = usePatientStageHistory({ open, patientId, branchId, plan });
+  /** The open slip's công đoạn, newest first — what the cards work on. */
+  const stages = scope.planStages;
   const images = usePatientImages(open ? patientId : "", branchId);
   const covers = useWarrantyCovers(plan?.id, services, open);
-
-  const stages = useMemo(
-    () =>
-      [...(stagesQuery.data?.items ?? [])].sort((a, b) => byWorkedOrder(b, a)),
-    [stagesQuery.data],
-  );
 
   const items = useMemo(
     () =>
@@ -156,12 +127,6 @@ export function useStageComposer({
       ),
     [services, stages, filterServiceId, covers.warrantable],
   );
-  /** The công đoạn the history lists — the filtered line's only, when there is one. */
-  const shownStages = useMemo(
-    () => (filterServiceId ? stages.filter((stage) => stage.treatmentServiceId === filterServiceId) : stages),
-    [stages, filterServiceId],
-  );
-
   /** The newest công đoạn of each line — whose doctor a new form starts with. */
   const newestByLine = useMemo(() => {
     const newest = new Map<string, TreatmentStageDto>();
@@ -430,9 +395,6 @@ export function useStageComposer({
   const pickWarranty = (item: StageItem, kind: WarrantyCardKind | undefined, laboOrderId?: string) =>
     patchDraft(item, covers.pickPatch(item, kind, laboOrderId));
 
-  const lineOf = (stage: TreatmentStageDto) =>
-    services.find((line) => line.id === stage.treatmentServiceId) ?? null;
-
   return {
     tab,
     setTab: pickTab,
@@ -460,24 +422,32 @@ export function useStageComposer({
     saving: saving || createStage.isPending || continueStage.isPending || uploadImage.isPending,
     save,
 
-    days: byDay(shownStages),
-    /** How many công đoạn the history lists. */
-    shownCount: shownStages.length,
+    /** LỊCH SỬ ĐIỀU TRỊ: every slip's công đoạn, each service written once over its run. */
+    runs: scope.runs,
+    /** The same công đoạn, flat and newest first — what the count and the print read. */
+    historyStages: scope.historyStages,
     stages,
+    lineOf: scope.lineOf,
+    /** Every line of every slip the history names — a run's code chip and lock read it. */
+    lineById: scope.lineById,
+    /** The slip a history row is on — Tạo Labo names it. */
+    planOf: scope.planOf,
     /** The teeth a history row prints: all of its line's, each with its state. */
     historyTeethOf: (stage: TreatmentStageDto): HistoryTooth[] =>
       historyTeeth(
         stage,
-        lineOf(stage),
-        stages.filter((item) => item.treatmentServiceId === stage.treatmentServiceId),
+        scope.lineOf(stage),
+        scope.allStages.filter((item) => item.treatmentServiceId === stage.treatmentServiceId),
       ),
     imagesOf: (stageId: string) =>
       (images.data?.items ?? []).filter((image) => image.treatmentStageId === stageId),
-    statusOf: (treatmentServiceId: string) =>
-      services.find((item) => item.id === treatmentServiceId)?.status ?? null,
-    /** What a finished row offers — see {@link warrantyState}. */
+    statusOf: (treatmentServiceId: string) => scope.lineById.get(treatmentServiceId)?.status ?? null,
+    /**
+     * What a finished row offers — see {@link warrantyState}. Only the open
+     * slip's cards are read, so another slip's row names no end date.
+     */
     warrantyOf: (stage: TreatmentStageDto): WarrantyState => {
-      const line = lineOf(stage);
+      const line = scope.lineOf(stage);
       if (!line) return { kind: "none" };
       return warrantyState(stage, line, covers.untilOf(line.id));
     },

@@ -4789,13 +4789,20 @@
 .pd-stage-histscroll {
   overflow-x: auto;
 }
+/* One set of tracks for the head and every row: the run, its days and their
+   rows take them through subgrid, so the service column can be a share of
+   the width as it was (Ngày 190px, Dịch vụ & răng 1fr — owner 2026-12-07)
+   and still line up with the head. */
 .pd-stage-histgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.7fr);
   min-width: 1400px;
 }
 /* The indigo head strip every table wears (R-1075, here R-1129). */
 .pd-stage-histhead {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.7fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   border-bottom: 1px solid var(--bd-table-head-line);
   background: var(--bd-table-head);
   color: var(--bd-table-head-ink);
@@ -4809,18 +4816,37 @@
 .pd-stage-histhead > div:last-child {
   border-right: 0;
 }
-/* One day, however many công đoạn it holds — the date cell spans them all. */
-.pd-stage-histday {
+/* One run — back-to-back công đoạn of a service, every slip of the patient
+   (BA 2026-12-07): the service cell spans its days. */
+.pd-stage-histrun {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   border-bottom: 1px solid var(--bd-border);
 }
-.pd-stage-histday:last-child {
+.pd-stage-histrun:last-child {
   border-bottom: 0;
 }
-.pd-stage-histdate {
+.pd-stage-histline {
   border-right: 1px solid var(--bd-border);
-  padding: 20px 16px;
+  padding: 16px;
+}
+.pd-stage-histdays {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: subgrid;
+}
+/* One day of a run; its date shows on the first row only. */
+.pd-stage-histday {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.pd-stage-histday + .pd-stage-histday {
+  border-top: 1px solid var(--bd-border);
+}
+.pd-stage-histdate b {
+  display: block;
 }
 .pd-stage-histdate b {
   color: var(--bd-ink);
@@ -4839,7 +4865,8 @@
 /* No Công đoạn column (owner 2026-12-04, R-1370). */
 .pd-stage-histrow {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 0.7fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 .pd-stage-histrow + .pd-stage-histrow {
   border-top: 1px solid var(--bd-border);
@@ -4859,10 +4886,14 @@
   /* Bolder so the service stands out from its teeth and notes (owner, R-1205). */
   font-weight: 600;
 }
-/* The jaw button under the service name — the row's teeth live behind it. */
+/* The jaw button in Ngày, one per công đoạn — the row's teeth live behind it. */
 .pd-stage-histrow .pd-stage-chartbtn {
   display: flex;
   margin-top: 12px;
+}
+/* A later row of the same day has no date over its jaw. */
+.pd-stage-histdate > .pd-stage-chartbtn:first-child {
+  margin-top: 0;
 }
 .pd-stage-histshots {
   display: flex;

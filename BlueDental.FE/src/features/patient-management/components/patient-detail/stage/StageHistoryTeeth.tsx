@@ -59,9 +59,10 @@ function HistoryChart({ teeth }: Pick<Props, "teeth">) {
 /**
  * A history row's teeth, kept behind the jaw button — the project owner's call
  * (2026-10-29): the row no longer lists the tooth numbers. The chart opens only
- * to be looked at, coloured as the chips were: this công đoạn's teeth blue,
+ * to be looked at, coloured as the chips were: the teeth worked that day blue,
  * finished ones green (BA, 2026-10-05), the service's other teeth plain and the
- * rest of the mouth grey. A công đoạn with no teeth to show offers no button.
+ * rest of the mouth grey. One per day of a line (BA 2026-12-07, R-1376) — see
+ * dayTeeth. A day with no teeth to show offers no button.
  */
 export function StageHistoryTeeth({ teeth, serviceName }: Props) {
   const [open, setOpen] = useState(false);

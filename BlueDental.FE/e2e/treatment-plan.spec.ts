@@ -460,9 +460,26 @@ test.describe("Kế hoạch điều trị", () => {
     await openForm();
     await expect(note).toHaveValue("");
 
-    // And nothing was written to the slip — no công đoạn was created.
+    // And nothing was written to the slip — no công đoạn was created. The
+    // history lists the patient's other slips too (R-1376), and this shared
+    // patient has some, so it is read on this slip's own lines: none in what
+    // the server sent, none on screen.
+    const stagesRead = page.waitForResponse(
+      (res) => /\/api\/v1\/app\/treatment-stages\?.*patientId=/i.test(res.url()) && res.request().method() === "GET",
+    );
     await page.reload();
-    await expect(stage).toContainText("Chưa có dữ liệu công đoạn");
+    const stagesRes = await stagesRead;
+    expect(stagesRes.ok()).toBeTruthy();
+    const sent = ((await stagesRes.json()) as { items: { treatmentServiceId: string }[] }).items;
+    await expect(page.locator(".pdt-table tr[data-row-key]").first()).toBeVisible();
+    const lineIds = await page.locator(".pdt-table tr[data-row-key]").evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-row-key") ?? ""),
+    );
+    expect(lineIds.length).toBeGreaterThan(0);
+    expect(sent.filter((item) => lineIds.includes(item.treatmentServiceId))).toEqual([]);
+    for (const lineId of lineIds) {
+      await expect(stage.locator(`.pd-stage-histrow[data-line-id="${lineId}"]`)).toHaveCount(0);
+    }
   });
 
   /**

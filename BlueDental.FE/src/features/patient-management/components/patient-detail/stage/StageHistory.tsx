@@ -1,138 +1,35 @@
-import { useState, type Ref } from "react";
+import type { Ref } from "react";
 import { Button } from "antd";
 import { HistoryOutlined, LockOutlined, PrinterOutlined } from "@ant-design/icons";
 import { t } from "@/lib/i18n";
-import { formatShortDate } from "@/utils/format";
-import type { TreatmentStageDto } from "@/features/treatment-management/api/stageApi";
 import {
   SERVICE_LINE_STATUS,
+  type TreatmentServiceDto,
   type TreatmentServiceStatus,
 } from "@/features/treatment-management/api/treatmentPlanApi";
-import type { PatientImageDto } from "../../../api/patientImageApi";
-import { StageEditPencil } from "./StageEditPencil";
-import { NOTE_LIMIT } from "./StageForm";
-import { StageHistoryShots } from "./StageHistoryShots";
-import { StageHistoryTeeth } from "./StageHistoryTeeth";
-import { StageLaboChip } from "./StageLaboParts";
-import { StageNoteBullets } from "./StageNoteBullets";
-import { StageNoteInput } from "./StageNoteInput";
-import { StageRemarkCell } from "./StageRemarkCell";
-import { StageRowActions, type StageHistoryLeaves, type StageRowHandlers } from "./StageRowActions";
-import { isLineClosed, type HistoryTooth, type WarrantyState } from "./stageModel";
-
-/** One calendar day's stages, the way the reference groups its rows. */
-export interface StageDay {
-  key: string;
-  date: string;
-  stages: TreatmentStageDto[];
-}
+import { StageHistoryRow, type StageRowKit } from "./StageHistoryRow";
+import type { StageHistoryLeaves } from "./StageRowActions";
+import { dayTeeth, isLineClosed } from "./stageModel";
+import type { StageRun } from "./stageRuns";
 
 export type { StageHistoryLeaves } from "./StageRowActions";
+export type { StageRowKit } from "./StageHistoryRow";
 
-interface Props extends StageRowHandlers {
-  days: StageDay[];
+interface Props {
+  runs: StageRun[];
   total: number;
-  imagesOf: (stageId: string) => PatientImageDto[];
-  savingNoteFor: string | null;
-  savingRemarkFor: string | null;
-  completingId: string | null;
   /** Which leaves of Công đoạn (and Labo) the user holds; a missing one hides its control. */
   can: StageHistoryLeaves;
-  onSaveNote: (stage: TreatmentStageDto, note: string) => void;
-  /** Ghi chú; resolves true once the server took it. */
-  onSaveRemark: (stage: TreatmentStageDto, remark: string) => Promise<boolean>;
-  /** The red × on a công đoạn picture: asks before it goes. */
-  onDeleteImage: (image: PatientImageDto) => void;
-  /** Which of the reference's warranty controls a finished row shows. */
-  warrantyOf: (stage: TreatmentStageDto) => WarrantyState;
-  /** Every tooth of the row's service, each marked worked, done or neither. */
-  historyTeethOf: (stage: TreatmentStageDto) => HistoryTooth[];
-  /** The status of the service line a row belongs to — a closed one locks the row. */
-  statusOf: (treatmentServiceId: string) => TreatmentServiceStatus | null;
-  /** The patient's Labo tab, behind "+n phiếu trước · Xem tất cả ›". */
-  laboListHref: string;
+  /** What every row reads and calls. */
+  kit: StageRowKit;
+  /** The service line a run is of, on whatever slip — its code, name and status. */
+  lineById: ReadonlyMap<string, TreatmentServiceDto>;
   /** "Lịch sử chỉnh sửa" of the whole slip; shown with can.delete. */
   onOpenChangeLog: () => void;
   /** "In lịch sử điều trị", left of Lịch sử chỉnh sửa (R-1369); left out without the print leaf. */
   onPrint?: () => void;
   /** The slip page watches the block to show its "back to top" button. */
   ref?: Ref<HTMLDivElement>;
-}
-
-/** The pencil that swaps a stage's note for an editor, in place. */
-function NoteCell({
-  stage,
-  saving,
-  editable,
-  onSave,
-}: {
-  stage: TreatmentStageDto;
-  saving: boolean;
-  editable: boolean;
-  onSave: (note: string) => void;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const editing = draft !== null;
-
-  return (
-    <div>
-      <div className="pd-stage-noteblock">
-        <div className="pd-stage-notebar">
-          {/* Open on every row, finished or continued, every edit logged (BA
-              2026-11-02); the reference drops the pencil on a continued one. */}
-          {editable && !editing && (
-            <StageEditPencil
-              label={t("Patient:Misc:EditNote")}
-              onClick={() => setDraft(stage.note ?? "")}
-            />
-          )}
-        </div>
-
-        {editing ? (
-          <div className="pd-stage-noteedit">
-            <StageNoteInput rows={4} value={draft} maxLength={NOTE_LIMIT} onChange={setDraft} />
-            <div>
-              <Button onClick={() => setDraft(null)}>{t("Patient:Misc:Cancel")}</Button>
-              <Button
-                type="primary"
-                loading={saving}
-                onClick={() => {
-                  onSave(draft);
-                  setDraft(null);
-                }}
-              >
-                {t("Patient:Misc:Save")}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="pd-stage-note">
-            <StageNoteBullets note={stage.note} />
-          </div>
-        )}
-      </div>
-
-      <div className="pd-stage-notemeta">
-        <div>
-          <p>
-            {t("Patient:Staff:Doctor")}:{" "}
-            <span>{stage.staffName ?? t("Patient:QuoteSheet:Empty")}</span>
-          </p>
-          {/* Bác sĩ hỗ trợ / Phụ tá only when someone is named (owner 2026-12-04, R-1370). */}
-          {stage.secondStaffName && (
-            <p>
-              {t("Patient:Staff:AssistingDoctor")}: <span>{stage.secondStaffName}</span>
-            </p>
-          )}
-        </div>
-        {stage.subStaffName && (
-          <p>
-            {t("Patient:Staff:Assistant")}: <span>{stage.subStaffName}</span>
-          </p>
-        )}
-      </div>
-    </div>
-  );
 }
 
 /**
@@ -166,42 +63,60 @@ function ClosedLineNote({ status }: { status: TreatmentServiceStatus | null }) {
   );
 }
 
-/**
- * "LỊCH SỬ ĐIỀU TRỊ" — every công đoạn on the slip, grouped by the day it was
- * worked. The date cell spans its day's rows, which is why the row is a grid
- * inside a grid rather than one flat table.
- */
-export function StageHistory({
-  days,
-  total,
-  imagesOf,
-  savingNoteFor,
-  savingRemarkFor,
-  completingId,
+/** One run: the service written once, left of its days and their công đoạn. */
+function StageHistoryRunBlock({
+  run,
+  line,
   can,
-  onSaveNote,
-  onSaveRemark,
-  onDeleteImage,
-  onComplete,
-  onCreateLabo,
-  onOpenLabo,
-  onWarranty,
-  onDelete,
-  onOpenChangeLog,
-  onPrint,
-  warrantyOf,
-  historyTeethOf,
-  statusOf,
-  laboListHref,
-  ref,
-}: Props) {
-  const handlers: StageRowHandlers = {
-    onComplete,
-    onCreateLabo,
-    onOpenLabo,
-    onWarranty,
-    onDelete,
-  };
+  kit,
+}: {
+  run: StageRun;
+  line: TreatmentServiceDto | null;
+  can: StageHistoryLeaves;
+  kit: StageRowKit;
+}) {
+  const first = run.days[0].stages[0];
+  const status = line?.status ?? null;
+  const closed = isLineClosed(status);
+  const rowCan = closed ? closedLineLeaves(can) : can;
+
+  return (
+    <div className="pd-stage-histrun" data-line-id={run.lineId}>
+      <div className="pd-stage-histline">
+        <p className="pd-stage-histservice">{first.serviceName ?? first.name}</p>
+        {closed && <ClosedLineNote status={status} />}
+      </div>
+      <div className="pd-stage-histdays">
+        {run.days.map((day) => (
+          <div className="pd-stage-histday" key={day.key}>
+            {day.stages.map((stage, index) => (
+              <StageHistoryRow
+                key={stage.id}
+                stage={stage}
+                day={
+                  index === 0
+                    ? { date: day.date, count: day.stages.length, teeth: dayTeeth(day.stages.map(kit.historyTeethOf)) }
+                    : null
+                }
+                closed={closed}
+                can={rowCan}
+                kit={kit}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "LỊCH SỬ ĐIỀU TRỊ" — every công đoạn of the patient, whatever slip (BA
+ * 2026-12-07). Back-to-back công đoạn of one service share its cell, and the
+ * date shows once over a day's rows, which is why the run is a grid inside a
+ * grid rather than one flat table.
+ */
+export function StageHistory({ runs, total, can, kit, lineById, onOpenChangeLog, onPrint, ref }: Props) {
   return (
     <div className="pd-stage-history" ref={ref}>
       <header>
@@ -222,98 +137,27 @@ export function StageHistory({
         )}
         <span>{t("Patient:Stage:StageCount", total)}</span>
       </header>
-      {days.length === 0 ? (
+      {runs.length === 0 ? (
         <p className="pd-stage-history--empty">{t("Patient:Stage:Empty")}</p>
       ) : (
         <div className="pd-stage-histscroll">
           <div className="pd-stage-histgrid">
             <div className="pd-stage-histhead">
-              <div>{t("Patient:Misc:Date")}</div>
               <div>{t("Patient:Plan:ServiceAndTooth")}</div>
+              <div>{t("Patient:Misc:Date")}</div>
               <div>{t("Patient:Stage:TreatmentContent")}</div>
               <div>{t("Patient:Stage:Remark")}</div>
               <div>{t("Patient:Misc:Actions")}</div>
             </div>
 
-            {days.map((day) => (
-              <div className="pd-stage-histday" key={day.key}>
-                <div className="pd-stage-histdate">
-                  <b>{formatShortDate(day.date)}</b>
-                  <small>{t("Patient:Stage:StageCount", day.stages.length)}</small>
-                </div>
-                <div>
-                  {day.stages.map((stage) => {
-                    // A công đoạn continued by a later one is history: its
-                    // controls lock one by one and Tạo Labo goes. The reference
-                    // also fades the row; the owner dropped that (2026-10-29),
-                    // and data-superseded marks it, as aria-disabled would
-                    // announce its jaw button and pictures as disabled too.
-                    // Several chains can run on one line, each with a live row.
-                    const live = !stage.isSuperseded;
-                    const serviceName = stage.serviceName ?? stage.name;
-                    const { labo } = stage;
-                    const lineStatus = statusOf(stage.treatmentServiceId);
-                    const closed = isLineClosed(lineStatus);
-                    const rowCan = closed ? closedLineLeaves(can) : can;
-                    return (
-                      <div
-                        className="pd-stage-histrow"
-                        data-superseded={!live}
-                        data-line-closed={closed}
-                        /*
-                         * A slip can hold several service lines, each with its
-                         * own live công đoạn, so a row has to say which line it
-                         * belongs to — the treatment table is addressed the
-                         * same way through its data-row-key.
-                         */
-                        data-line-id={stage.treatmentServiceId}
-                        data-stage-id={stage.id}
-                        key={stage.id}
-                      >
-                        <div>
-                          <p className="pd-stage-histservice">{serviceName}</p>
-                          {closed && <ClosedLineNote status={lineStatus} />}
-                          <StageHistoryTeeth teeth={historyTeethOf(stage)} serviceName={serviceName} />
-                          {labo && (
-                            <StageLaboChip
-                              labo={labo}
-                              onView={rowCan.laboRead ? () => onOpenLabo(labo.orderId) : undefined}
-                            />
-                          )}
-                          <StageHistoryShots
-                            images={imagesOf(stage.id)}
-                            canDelete={rowCan.imageDelete}
-                            onDelete={onDeleteImage}
-                          />
-                        </div>
-
-                        <NoteCell
-                          stage={stage}
-                          saving={savingNoteFor === stage.id}
-                          editable={rowCan.update}
-                          onSave={(note) => onSaveNote(stage, note)}
-                        />
-
-                        <StageRemarkCell
-                          stage={stage}
-                          saving={savingRemarkFor === stage.id}
-                          editable={rowCan.update}
-                          onSave={(remark) => onSaveRemark(stage, remark)}
-                        />
-
-                        <StageRowActions
-                          stage={stage}
-                          can={rowCan}
-                          completing={completingId === stage.id}
-                          warranty={warrantyOf(stage)}
-                          handlers={handlers}
-                          laboListHref={laboListHref}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+            {runs.map((run) => (
+              <StageHistoryRunBlock
+                key={run.key}
+                run={run}
+                line={lineById.get(run.lineId) ?? null}
+                can={can}
+                kit={kit}
+              />
             ))}
           </div>
         </div>

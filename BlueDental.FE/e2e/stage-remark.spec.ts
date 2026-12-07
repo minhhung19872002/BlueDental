@@ -167,11 +167,11 @@ test.describe("Lịch sử điều trị — Ghi chú", () => {
     await login(page);
     const fixture = await seed(page);
 
-    // ── The column sits between Nội dung điều trị and Hành động (no Công đoạn since R-1370)
+    // ── Dịch vụ & răng leads, Ngày beside it (R-1376); Ghi chú between Nội dung điều trị and Hành động (no Công đoạn since R-1370)
     let panel = await openStageDialog(page, fixture);
     await expect(panel.locator(".pd-stage-histhead > div")).toHaveText([
-      "Ngày",
       "Dịch vụ & răng",
+      "Ngày",
       "Nội dung điều trị",
       "Ghi chú",
       "Hành động",
