@@ -17138,3 +17138,25 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Ảnh 16 view (mobile 390 + PC 1440) gửi owner trước commit.
 - Lưu ý (có sẵn, không do R-1380): Xử lý gửi EasyInvoice trước rồi mới lưu. Nếu khách sửa đúng lúc đang gửi, lần lưu của Xử lý sẽ 409 sau khi hóa đơn đã đi.
 - Mức retest: 2.
+
+## R-1381 — Hồ sơ: "Dự kiến thu còn lại" trừ cả ưu đãi của phiếu đã thanh toán (2026-12-08, mức 2: Thanh toán / Hồ sơ bệnh nhân)
+- Báo lỗi (BA 2026-12-08, ảnh chat, prod): dịch vụ 24.000.000 đ, đợt 1 thu 6.000.000 đ kèm voucher 480.000 đ, phiếu Đã thanh toán. Dialog "Tạo phiếu thanh toán" báo Còn nợ 17.520.000 đ, nhưng thẻ "Dự kiến thu còn lại" ở tab Hồ sơ vẫn ghi 18.000.000 đ.
+- Nguyên nhân: R-388 cho thẻ này tự tính `max(Tổng dự kiến thu − Đã thu, 0)` như bản gốc. Sau đó P2910 thêm TN giảm và voucher lúc thanh toán (`payment.relief`, đã gồm phần VAT bị giảm theo), nhưng công thức của thẻ không được cập nhật. Phiếu (tab Thanh toán, "Công nợ" = `debt`) và dialog (Còn nợ từng dòng) thì đã trừ phần này.
+- Sửa (chỉ FE): `PatientProfileTab` → `max(totalPrice − totalPaid − relief, 0)`. Cách tính hoàn tiền giữ nguyên như R-388. Không đổi BE, không có migration.
+- Các trường hợp đã rà (theo code BE):
+  - Phiếu Chưa thanh toán: cả tiền lẫn voucher đều chưa được tính (bộ lọc ISettleable), vì `totalPaid` và `relief` dùng chung tập phiếu.
+  - Voucher hoặc giảm giá lúc mở phiếu: đã nằm trong `totalPrice` (DiscountShares), không có trong `relief`, nên không bị trừ hai lần.
+  - Dòng bị hủy: `ChargedAmountOf` = 0 nên `ReliefOffPayableOf` = 0, không trừ hai lần.
+  - Relief bị chặn không vượt giá dòng. Có VAT thì relief gồm cả phần VAT giảm theo.
+  - Người xem bị giới hạn theo dòng (ForLines) cộng relief đúng theo các dòng đó.
+- E2E (preview riêng :8122 → host :5000 → PostgreSQL, không chặn API):
+  - `payment-rounds` 4/4. Test mới R-1381 dựng đúng case của BA:
+    - chưa thu → 24.000.000;
+    - đợt 1 6tr + voucher 480k còn Chưa thanh toán → Đã thu 0, còn lại 24.000.000;
+    - Đã thanh toán → 17.520.000, bằng `outstandingAmount` của dòng;
+    - đợt 2 17.520.000 → còn lại 0, Đã thu 23.520.000.
+  - Test P2910 (VAT + TN giảm + voucher) thêm 2 điểm kiểm: đợt 2 còn Chưa thanh toán → 7.300.000; thu đủ → 0.
+  - Kiểm ngược trên bản build HEAD 290e844e (:8123): đúng 2 assert mới đỏ, ra 18.000.000 (đúng như ảnh BA) và 1.625.000.
+  - `patient` "the money row carries all seven totals" xanh.
+- Còn để ngỏ (có sẵn, không đổi): thẻ này không cộng lại tiền đã hoàn (R-388), còn "Công nợ" của phiếu thì có. Hai số sẽ lệch nhau khi có hoàn tiền.
+- Mức retest: 2.
