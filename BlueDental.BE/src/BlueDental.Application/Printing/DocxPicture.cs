@@ -253,23 +253,33 @@ public static class DocxPicture
 
     /// <summary>
     /// The floating shape in the body, whole: Word writes it as mc:AlternateContent
-    /// with a VML fallback, and both halves have to go.
+    /// with a VML fallback, and both halves have to go. A text box is not the
+    /// box: the template's "PHIẾU THU" title and its "Lưu ý" line float too
+    /// (R-1251 on), and only the empty shape marks where the picture goes (R-1377).
     /// </summary>
     private static OpenXmlElement Box(Body body)
     {
         var shapes = body.Descendants<DW.Anchor>()
             .Where(a => a.GetFirstChild<A.Graphic>()?.GraphicData?.Uri?.Value == ShapeUri)
+            .Where(a => !IsTextBox(a))
             .ToList();
         if (shapes.Count != 1)
         {
             throw new InvalidDataException(
-                $"The template must hold exactly one box marking where the picture goes; it holds {shapes.Count}.");
+                $"The template must hold exactly one box (an empty shape, not a text box) marking where the picture goes; it holds {shapes.Count}.");
         }
 
         var anchor = shapes[0];
         return anchor.Ancestors<AlternateContent>().FirstOrDefault()
             ?? (OpenXmlElement)anchor.Ancestors<Drawing>().First();
     }
+
+    /// <summary>Word marks a text box with txBox="1" on its shape and keeps its words in wps:txbx.</summary>
+    private static bool IsTextBox(DW.Anchor anchor) =>
+        anchor.Descendants().Any(e =>
+            e.LocalName == "txbx"
+            || (e.LocalName == "cNvSpPr"
+                && e.GetAttributes().Any(a => a.LocalName == "txBox" && a.Value is "1" or "true")));
 
     private static void Shift(DW.PositionOffset? offset, long by)
     {

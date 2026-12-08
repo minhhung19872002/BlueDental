@@ -17018,3 +17018,13 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - `treatment-plan` (test "rời công đoạn": kiểm API không trả công đoạn của dòng mới, và không có dòng lịch sử nào của các dòng phiếu đó).
   - Lưu ý chạy: `treatment-stage-chain` và `cskh-after-treatment` ghi dòng mới lên phiếu mở đầu tiên của chi nhánh 1. Chạy song song, chúng có thể rơi vào phiếu của spec này và làm số công đoạn thành 5. Chạy spec này riêng hoặc `--workers=1`.
 - Mức retest: 2.
+
+## R-1377 — PHIẾU THU: bật lại QR, box QR 22×22 mm (2026-12-08, mức 2: Thanh toán — in Phiếu thu)
+- Yêu cầu: chủ dự án thêm box vào template PHIẾU THU.docx để in QR (form THÔNG TIN XUẤT HÓA ĐƠN) như R-921. Yêu cầu sửa box thành 22×22 mm, không cần dòng chữ "mã QR". Template đã chốt: chỉ được chạm vào box.
+- Template: chỉ đổi Rectangle 3. Kích thước 21,97×20,0 → 22×22 mm, tâm giữ nguyên (posOffset ngang 477676→477154, dọc 423727→387889, VML fallback theo). 16 file còn lại trong docx giữ nguyên từng byte, font/khoảng cách không đổi.
+- Lỗi chặn: `DocxPicture.Box` đòi template có đúng 1 shape nổi. Từ R-1251, tiêu đề "PHIẾU THU" và dòng "Lưu ý" cũng là text box, nên template giờ có 3 shape → in phiếu sẽ ném lỗi (trước đó, khi chỉ có tiêu đề, QR đã thay mất tiêu đề — lý do R-1253 tắt QR). Sửa: bỏ qua text box (`txBox="1"` hoặc có `wps:txbx`), chỉ shape rỗng là box QR.
+- Gỡ TEMP-NO-QR (R-1253) ở `ReceiptExporter` và `ElectronicInvoiceAppService`: có tick "Xuất hóa đơn đỏ" → QR vào box; không tick → `Leave` chỉ xóa box (template không còn chữ "mã QR").
+- Test: bỏ Skip 2 test QR, sửa để tiêu đề + "Lưu ý" phải còn nguyên; thêm `The_Template_Draws_One_Square_Qr_Box_Beside_Its_Text_Boxes` (đúng 2 text box + 1 box vuông 22 mm). Printing 22/22 xanh.
+- Render Gotenberg: có QR + 2 chữ ký (1.250.000), có QR + 2 chữ ký + 987.654.321 + tên dài, không QR + 2 chữ ký, có QR chưa ký → đều 1 trang; chủ dự án đã duyệt ảnh trước commit.
+- Còn mở (có từ trước, không do QR): cả hai dòng "Viết bằng chữ" xuống 2 dòng (987.654.321) thì dòng "Lưu ý" bị cắt ở mép dưới — template ở HEAD không QR cũng y vậy.
+- Mức retest: 2.
