@@ -707,6 +707,7 @@
     "Patient:InvoiceRequest:FormHint": "Nhập thay khách hàng. Thông tin đã có của khách được điền sẵn.",
     "Patient:InvoiceRequest:NoReceipt": "Bệnh nhân chưa có phiếu thu nào cần xuất hóa đơn.",
     "Patient:InvoiceRequest:PickReceipt": "Vui lòng chọn phiếu thu.",
+    "Patient:InvoiceRequest:PickCustomer": "Vui lòng chọn khách hàng.",
     "Patient:InvoiceRequest:Banner": "{0} yêu cầu cần xử lý",
     "Patient:InvoiceRequest:BannerOverdue": "{0} yêu cầu quá hạn",
     "Patient:InvoiceRequest:BannerAction": "Xem ngay",

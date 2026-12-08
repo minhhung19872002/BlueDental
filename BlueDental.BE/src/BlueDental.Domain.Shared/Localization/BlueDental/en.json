@@ -811,6 +811,7 @@
     "Patient:InvoiceRequest:FormHint": "Entered on the customer's behalf. Details already on file are filled in.",
     "Patient:InvoiceRequest:NoReceipt": "This patient has no receipt waiting for an invoice.",
     "Patient:InvoiceRequest:PickReceipt": "Please pick a receipt.",
+    "Patient:InvoiceRequest:PickCustomer": "Please pick a customer.",
     "Patient:InvoiceRequest:Banner": "{0} requests to handle",
     "Patient:InvoiceRequest:BannerOverdue": "{0} overdue",
     "Patient:InvoiceRequest:BannerAction": "Show them",

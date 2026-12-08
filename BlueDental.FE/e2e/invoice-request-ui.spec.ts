@@ -8,7 +8,8 @@ import { call, collectOnFirstLine, openNewSlip } from "./fixtures/ledgerReceipt"
  * customer opens the QR link of a red-invoice PHIẾU THU on a phone with no
  * session and sends THÔNG TIN XUẤT HÓA ĐƠN; staff see it on the patient's Hóa
  * đơn tab as Mới, key one in for another receipt, and work both from there or
- * from Tài chính › Hóa đơn đỏ.
+ * from Tài chính › Hóa đơn đỏ, where "+ Tạo yêu cầu" keys one in for a customer
+ * picked in the dialog (BA 2026-12-08).
  *
  * Real stack only — no route interception. Nothing here sends an invoice to
  * EasyInvoice: Xử lý is pressed only on a request the server refuses before
@@ -35,6 +36,7 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
     await page.getByRole("tab", { name: "Thanh toán", exact: true }).click();
     const viaQr = await collectOnFirstLine(page, { redInvoice: true });
     const byStaff = await collectOnFirstLine(page);
+    const fromPage = await collectOnFirstLine(page);
     const created: string[] = [];
 
     try {
@@ -125,8 +127,10 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
       await expect(detail).toBeHidden();
 
       const listed = await call(page, `${REQUESTS}?patientId=${viaQr.patientId}&maxResultCount=50`);
-      const qrId = (listed.body.items as { id: string; code: string }[]).find((r) => r.code === qrCode)?.id ?? "";
+      const qrListed = (listed.body.items as { id: string; code: string; patientCode: string }[]).find((r) => r.code === qrCode);
+      const qrId = qrListed?.id ?? "";
       expect(qrId).not.toBe("");
+      const patientCode = qrListed?.patientCode ?? "";
       created.push(qrId);
 
       // ── ③ Staff key one in; Cá nhân's address is required on screen too ──────
@@ -198,17 +202,58 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
       await expect(rowOf(page, qrCode)).toBeVisible();
       await expect(rowOf(page, staffRequest.code)).toHaveCount(0);
 
-      // ── ⑥ Tài chính › Hóa đơn đỏ: every customer's, worked, never added to ───
+      // ── ⑥ Tài chính › Hóa đơn đỏ: every customer's, worked and added to ─────
       await page.locator('.app-nav-group[title="Tài chính"]').click();
       await page.locator('.app-ribbon-item[title="Hóa đơn đỏ"]').click();
       await expect(page).toHaveURL(/\/invoice-requests$/);
       await expect(page.getByRole("heading", { name: "Hóa đơn đỏ" })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Khách hàng" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Tạo yêu cầu" })).toHaveCount(0);
       const pageRow = rowOf(page, qrCode);
       await expect(pageRow).toBeVisible();
       await expect(rowOf(page, staffRequest.code)).toBeVisible();
 
+      // "+ Tạo yêu cầu": Khách hàng first — no receipt to pick until one is chosen —
+      // then the receipt, prefilled like the patient's own dialog.
+      await page.getByRole("button", { name: "Tạo yêu cầu" }).click();
+      const pageDialog = page.getByRole("dialog", { name: /Tạo yêu cầu/ });
+      await expect(pageDialog).toBeVisible();
+      const receiptPicker = pageDialog.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "Phiếu thu" }) });
+      await expect(receiptPicker).toHaveClass(/ant-select-disabled/);
+      await expect(pageDialog.getByRole("button", { name: "Lưu" })).toBeDisabled();
+      const customerField = pageDialog.locator(".floating-field").filter({ hasText: "Khách hàng" }).first();
+      await customerField.getByRole("combobox").click();
+      await page.locator("#ss-portal-dropdown .ss-search-input").fill(patientCode);
+      await page.locator("#ss-portal-dropdown [role=option]").filter({ hasText: patientCode }).first().click();
+      await expect(customerField).toContainText(patientCode);
+      await expect(receiptPicker).not.toHaveClass(/ant-select-disabled/);
+      await pageDialog.getByRole("combobox", { name: "Phiếu thu" }).click();
+      await page.locator(".ant-select-dropdown .ant-select-item-option", { hasText: fromPage.code }).click();
+      await expect(pageDialog.getByLabel("Họ và tên")).not.toHaveValue("");
+      await pageDialog.getByLabel("Căn cước công dân").fill("012345678912");
+      await pageDialog.getByLabel(/^Địa chỉ cá nhân/).fill("4 Đường Thử, Hà Nội");
+      const pagePosted = page.waitForResponse((res) => res.url().endsWith(REQUESTS) && res.request().method() === "POST");
+      await pageDialog.getByRole("button", { name: "Lưu" }).click();
+      const pageCreated = await pagePosted;
+      expect(pageCreated.status(), await pageCreated.text()).toBe(200);
+      const pageRequest = (await pageCreated.json()) as { id: string; code: string; patientId: string };
+      created.push(pageRequest.id);
+      expect(pageRequest.patientId).toBe(fromPage.patientId);
+      await expect(pageDialog).toBeHidden();
+      await expect(rowOf(page, pageRequest.code)).toContainText(fromPage.code);
+      await expect(rowOf(page, pageRequest.code).locator(".ir-status")).toHaveText("Mới");
+
+      // Opened again, the dialog starts blank — nothing of the customer or receipt just used.
+      await page.getByRole("button", { name: "Tạo yêu cầu" }).click();
+      await expect(pageDialog).toBeVisible();
+      await expect(receiptPicker).toHaveClass(/ant-select-disabled/);
+      await expect(customerField).not.toContainText(patientCode);
+      await expect(pageDialog.getByLabel("Họ và tên")).toHaveValue("");
+      await expect(pageDialog.getByLabel("SĐT")).toHaveValue("");
+      await pageDialog.getByRole("button", { name: "Huỷ" }).click();
+      await expect(pageDialog).toBeHidden();
+
+      // Làm mới is an icon only now (BA 2026-12-08), named for screen readers and the tooltip.
+      await expect(page.getByRole("button", { name: "Làm mới" })).toHaveText("");
       // Làm mới reads the list again without a page load: what the sync worker
       // changed behind the page shows up (here, a corrected invoice number).
       forceStatus(staffRequest.id, `"InvoiceNo"='0007101'`);
@@ -233,6 +278,7 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
       await page.reload();
       await expect(rowOf(page, qrCode).locator(".ir-status")).toHaveText("Đã hủy yêu cầu");
       await expect(rowOf(page, staffRequest.code).locator(".ir-status")).toHaveText("Đã xuất HĐ");
+      await expect(rowOf(page, pageRequest.code)).toContainText(fromPage.code);
     } finally {
       for (const id of created) {
         await call(page, `${REQUESTS}/${id}/withdraw`, { method: "POST", json: { reason: "e2e cleanup" } });

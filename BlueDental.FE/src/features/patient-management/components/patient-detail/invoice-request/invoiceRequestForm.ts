@@ -12,6 +12,8 @@ import type {
  * Only the lines of the chosen Loại hóa đơn are on screen, so any other may be missing.
  */
 export interface InvoiceRequestFormState {
+  /** Khách hàng, picked on Tài chính › Hóa đơn đỏ only. */
+  patientId?: string;
   patientPaymentId?: string;
   isCompany: boolean;
   fullName?: string;
@@ -62,6 +64,7 @@ export function formRules() {
     birthYear: [
       { type: "number", min: 1900, max: new Date().getFullYear(), message: t("BlueDental:InvoiceRequest:0007") },
     ],
+    patientId: [{ required: true, message: t("Patient:InvoiceRequest:PickCustomer") }],
     patientPaymentId: [{ required: true, message: t("Patient:InvoiceRequest:PickReceipt") }],
   } satisfies Record<string, Rule[]>;
 }

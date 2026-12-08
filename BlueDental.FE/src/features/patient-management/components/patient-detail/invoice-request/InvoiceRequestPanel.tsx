@@ -30,7 +30,7 @@ function filterParams(filter: InvoiceRequestFilter) {
 /**
  * "Yêu cầu xuất HĐ": what customers (by QR) or staff asked to invoice. On a
  * patient's Hóa đơn tab it is theirs and can be added to; under Tài chính ›
- * Hóa đơn đỏ it is every customer's of the branch, only to be worked (P1811).
+ * Hóa đơn đỏ it is every customer's of the branch, added to from the page header.
  */
 export function InvoiceRequestPanel({ scope }: { scope: InvoiceRequestScope }) {
   const patientId = "patientId" in scope ? scope.patientId : undefined;
