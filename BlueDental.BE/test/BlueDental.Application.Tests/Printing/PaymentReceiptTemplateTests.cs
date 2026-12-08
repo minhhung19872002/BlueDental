@@ -60,11 +60,26 @@ public class PaymentReceiptTemplateTests
 
 
     /// <summary>
-    /// The QR takes the template's box: a square on the box's longer side plus
-    /// GrowMm each way, same centre, the box itself gone. R-1247's box is drawn
-    /// 21.5 × 19.6 mm, so the QR stands 1 mm over it at the top and bottom.
+    /// The template draws one empty box for the QR, square at 22 mm (R-1377),
+    /// beside two floating text boxes — the "PHIẾU THU" title and the "Lưu ý"
+    /// line — that are not it.
     /// </summary>
-    [Fact(Skip = "TEMP-NO-QR (BA 2026-11-18, R-1253): receipts print no QR; R-1251's template has no QR box.")]
+    [Fact]
+    public void The_Template_Draws_One_Square_Qr_Box_Beside_Its_Text_Boxes()
+    {
+        var xml = DocumentXml(File.ReadAllBytes(TemplatePath()));
+
+        ShapeAnchors(xml).Count(IsTextBox).ShouldBe(2);
+        var box = Placement(xml, ShapeUri);
+        box.Width.ShouldBe(box.Height);
+        box.Width.ShouldBe(22 * 36_000);
+    }
+
+    /// <summary>
+    /// The QR takes the template's box: a square on the box's longer side plus
+    /// GrowMm each way, same centre, the box itself gone. The text boxes stay.
+    /// </summary>
+    [Fact]
     public void The_Qr_Replaces_The_Box_Around_Its_Centre()
     {
         var template = File.ReadAllBytes(TemplatePath());
@@ -72,8 +87,11 @@ public class PaymentReceiptTemplateTests
 
         var xml = DocumentXml(PaymentReceiptQr.Place(template, "https://example.test/invoice-request/abc"));
 
-        xml.ShouldNotContain(ShapeUri);
+        ShapeAnchors(xml).ShouldAllBe(a => IsTextBox(a));
+        ShapeAnchors(xml).Count.ShouldBe(2);
         xml.ShouldNotContain("<v:rect");
+        Words(xml).ShouldContain("PHIẾU THU");
+        Words(xml).ShouldContain("Lưu ý");
         var qr = Placement(xml, PictureUri, "invoice-request-qr");
         const long grow = (long)(PaymentReceiptQr.GrowMm * 36_000);
         var size = Math.Max(box.Width, box.Height) + 2 * grow;
@@ -81,22 +99,24 @@ public class PaymentReceiptTemplateTests
         qr.Height.ShouldBe(size);
         qr.Left.ShouldBe(box.Left + (box.Width - size) / 2);
         qr.Top.ShouldBe(box.Top + (box.Height - size) / 2);
-        // Placing the QR leaves the footer as the template has it (R-1251's has no scan hint).
+        // Placing the QR leaves the footer as the template has it.
         FooterXml(PaymentReceiptQr.Place(template, "https://example.test/x")).ShouldBe(FooterXml(template));
     }
 
-    [Fact(Skip = "TEMP-NO-QR (BA 2026-11-18, R-1253): receipts print no QR; R-1251's template has no QR box.")]
-    public void Without_A_Qr_The_Box_And_The_Scan_Hint_Go()
+    [Fact]
+    public void Without_A_Qr_Only_The_Box_Goes()
     {
-        var docx = PaymentReceiptQr.Leave(File.ReadAllBytes(TemplatePath()));
+        var template = File.ReadAllBytes(TemplatePath());
+        var docx = PaymentReceiptQr.Leave(template);
 
         var xml = DocumentXml(docx);
-        xml.ShouldNotContain(ShapeUri);
+        ShapeAnchors(xml).ShouldAllBe(a => IsTextBox(a));
+        ShapeAnchors(xml).Count.ShouldBe(2);
         xml.ShouldNotContain("<v:rect");
         xml.ShouldNotContain("invoice-request-qr");
-        var footer = FooterXml(docx);
-        footer.ShouldNotContain("QR");
-        footer.ShouldContain("Lưu ý");
+        Words(xml).ShouldContain("PHIẾU THU");
+        Words(xml).ShouldContain("Lưu ý");
+        FooterXml(docx).ShouldBe(FooterXml(template));
     }
 
     [Fact]
@@ -471,12 +491,19 @@ public class PaymentReceiptTemplateTests
 
     private sealed record Box(long Left, long Top, long Width, long Height);
 
-    /// <summary>Offsets and size of the one floating drawing whose graphic is <paramref name="uri"/>.</summary>
+    private static System.Collections.Generic.List<string> ShapeAnchors(string xml) =>
+        Regex.Matches(xml, "<wp:anchor[\\s\\S]*?</wp:anchor>").Select(m => m.Value).Where(a => a.Contains(ShapeUri)).ToList();
+
+    private static string Words(string xml) => Regex.Replace(xml, "<[^>]+>", "");
+
+    private static bool IsTextBox(string anchor) => anchor.Contains("txBox=\"1\"") || anchor.Contains("<wps:txbx");
+
+    /// <summary>Offsets and size of the one floating drawing, not a text box, whose graphic is <paramref name="uri"/>.</summary>
     private static Box Placement(string xml, string uri, string? name = null)
     {
         var anchor = Regex.Matches(xml, "<wp:anchor[\\s\\S]*?</wp:anchor>")
             .Select(m => m.Value)
-            .Single(a => a.Contains(uri) && (name == null || a.Contains($"name=\"{name}\"")));
+            .Single(a => a.Contains(uri) && !IsTextBox(a) && (name == null || a.Contains($"name=\"{name}\"")));
         long Number(string pattern) => long.Parse(Regex.Match(anchor, pattern).Groups[1].Value);
         return new Box(
             Number("<wp:positionH[^>]*><wp:posOffset>(-?\\d+)"),
