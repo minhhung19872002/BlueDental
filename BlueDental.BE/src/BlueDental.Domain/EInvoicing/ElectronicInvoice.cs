@@ -60,12 +60,18 @@ public class ElectronicInvoice : FullAuditedAggregateRoot<Guid>
 
     public Guid? TreatmentPlanId { get; private set; }
 
+    /// <summary>
+    /// The "Yêu cầu xuất HĐ" it bills when that request has no receipt — staff
+    /// typed Dịch vụ and Số tiền (R-1379); null otherwise.
+    /// </summary>
+    public Guid? InvoiceRequestId { get; private set; }
+
     /// <summary>The branch account it went out under; null for the server-wide account or before it went out.</summary>
     public Guid? ProviderConfigId { get; private set; }
 
     public string Provider { get; private set; } = EasyInvoiceProvider;
 
-    /// <summary>What the invoice is of — <c>bd-{receipt id}</c> or <c>bd-plan-{slip id}</c>; one row per source.</summary>
+    /// <summary>What the invoice is of — <c>bd-{receipt id}</c>, <c>bd-plan-{slip id}</c> or <c>bd-req-{request id}</c>; one row per source.</summary>
     public string SourceKey { get; private set; } = string.Empty;
 
     /// <summary>How many times it went out under a new key (0 while only saved); the current round is the last.</summary>
@@ -146,10 +152,11 @@ public class ElectronicInvoice : FullAuditedAggregateRoot<Guid>
         Guid patientId,
         Guid? patientPaymentId,
         Guid? treatmentPlanId,
-        string sourceKey)
+        string sourceKey,
+        Guid? invoiceRequestId = null)
     {
         Check.NotNullOrWhiteSpace(sourceKey, nameof(sourceKey), MaxSourceKeyLength);
-        if (patientPaymentId == null && treatmentPlanId == null)
+        if (patientPaymentId == null && treatmentPlanId == null && invoiceRequestId == null)
         {
             throw new BusinessException(BlueDentalDomainErrorCodes.EInvoicing.SourceRequired);
         }
@@ -161,6 +168,7 @@ public class ElectronicInvoice : FullAuditedAggregateRoot<Guid>
             PatientId = patientId,
             PatientPaymentId = patientPaymentId,
             TreatmentPlanId = treatmentPlanId,
+            InvoiceRequestId = invoiceRequestId,
             SourceKey = sourceKey,
             Ikey = RoundKey(sourceKey, 1),
             Status = ElectronicInvoiceStatus.NotSent

@@ -25,6 +25,9 @@ public interface IInvoiceRequestAppService : IApplicationService
     /// <summary>The create dialog prefilled from the patient and the receipt.</summary>
     Task<InvoiceRequestDraftDto> GetDraftAsync(Guid patientPaymentId);
 
+    /// <summary>The create dialog prefilled from the customer alone, before (or without) a receipt.</summary>
+    Task<InvoiceRequestDraftDto> GetCustomerDraftAsync(Guid patientId);
+
     /// <summary>The receipt's QR link (the one printed on its PHIẾU THU), made if it has none yet.</summary>
     Task<InvoiceRequestLinkDto> GetLinkAsync(Guid patientPaymentId);
 

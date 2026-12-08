@@ -2288,6 +2288,7 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.HasIndex(x => x.ClinicBranchId);
             entity.HasIndex(x => x.PatientId);
             entity.HasIndex(x => x.TreatmentPlanId);
+            entity.HasIndex(x => x.InvoiceRequestId);
         });
 
         builder.Entity<InvoiceRequest>(entity =>
@@ -2313,6 +2314,7 @@ public static class BlueDentalDbContextModelCreatingExtensions
 
             entity.HasIndex(x => new { x.ClinicBranchId, x.Code }).IsUnique();
             // One live request per receipt; a withdrawn one (Đã hủy yêu cầu) must not block a new one.
+            // Requests without a receipt (R-1379) hold NULL, which Postgres never counts as a clash.
             entity.HasIndex(x => x.PatientPaymentId).IsUnique()
                 .HasFilter("\"IsDeleted\" = false AND \"Status\" <> " + (short)InvoiceRequestStatus.Withdrawn);
             entity.HasIndex(x => x.PatientId);

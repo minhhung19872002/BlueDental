@@ -285,9 +285,17 @@ public class ElectronicInvoiceSync : ITransientDependency
         }
     }
 
-    /// <summary>The YC-HD of the receipt it bills, or of every receipt of the slip it bills whole.</summary>
+    /// <summary>
+    /// The YC-HD it was sent for when it bills no receipt (R-1379), else the
+    /// YC-HD of the receipt it bills, or of every receipt of the slip it bills whole.
+    /// </summary>
     private async Task<List<InvoiceRequest>> LinkedRequestsAsync(ElectronicInvoice invoice)
     {
+        if (invoice.InvoiceRequestId is { } requestId)
+        {
+            return await _requests.GetListAsync(r => r.Id == requestId);
+        }
+
         if (invoice.PatientPaymentId is { } paymentId)
         {
             return await _requests.GetListAsync(r => r.PatientPaymentId == paymentId);

@@ -3223,6 +3223,9 @@ namespace BlueDental.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<Guid?>("InvoiceRequestId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -3318,6 +3321,8 @@ namespace BlueDental.Migrations
 
                     b.HasIndex("Ikey")
                         .IsUnique();
+
+                    b.HasIndex("InvoiceRequestId");
 
                     b.HasIndex("PatientId");
 
@@ -3435,7 +3440,7 @@ namespace BlueDental.Migrations
                     b.Property<Guid>("PatientId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("PatientPaymentId")
+                    b.Property<Guid?>("PatientPaymentId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("PersonalAddress")

@@ -69,7 +69,7 @@ export function buildInvoiceRequestColumns({ now, showCustomer, ...handlers }: O
       width: 200,
       render: (_, row) => (
         <div className="ir-cell">
-          <strong>{row.paymentCode}</strong>
+          {row.paymentCode && <strong>{row.paymentCode}</strong>}
           <small className="ir-clamp">{row.serviceName}</small>
         </div>
       ),

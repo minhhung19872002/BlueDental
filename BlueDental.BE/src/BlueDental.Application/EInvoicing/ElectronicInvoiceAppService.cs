@@ -96,6 +96,9 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
     /// <summary>The key of a whole slip's invoice row.</summary>
     public static string PlanIkeyOf(Guid treatmentPlanId) => $"bd-plan-{treatmentPlanId:N}";
 
+    /// <summary>The key of the invoice row of a request without a receipt (R-1379).</summary>
+    public static string RequestIkeyOf(Guid invoiceRequestId) => $"bd-req-{invoiceRequestId:N}";
+
     [Authorize(BlueDentalAbilityPermissions.Payment.Read)]
     public async Task<ElectronicInvoiceDraftDto> GetDraftAsync(GetElectronicInvoiceDraftInput input)
     {
@@ -231,10 +234,30 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
             throw new BusinessException(BlueDentalDomainErrorCodes.EInvoicing.ReceiptNotInvoiceable);
         }
 
+        return await SendRequestSourceAsync(source, buyer);
+    }
+
+    /// <summary>
+    /// Xử lý on a request without a receipt (BA 2026-12-08, R-1379): one line
+    /// named as typed in Dịch vụ, for Số tiền VAT included, at the branch's
+    /// rate, under the request's own invoice row — no slip nor receipt behind
+    /// it, so it never stands in the way of billing them.
+    /// </summary>
+    internal async Task<ElectronicInvoiceDto> SendForTypedRequestAsync(InvoiceRequest request, InvoiceBuyer buyer)
+    {
+        await _branchAccess.CheckAsync(request.ClinicBranchId);
+        var source = new InvoiceSource(
+            request.ClinicBranchId, request.PatientId, RequestIkeyOf(request.Id), request.Amount,
+            ElectronicInvoicePaymentMethod.CashOrTransfer, null, null, null, Request: request);
+        return await SendRequestSourceAsync(source, buyer);
+    }
+
+    private async Task<ElectronicInvoiceDto> SendRequestSourceAsync(InvoiceSource source, InvoiceBuyer buyer)
+    {
         var saved = FormFrom((await FindAsync(source))?.FormJson);
         var input = new IssueElectronicInvoiceDto
         {
-            PatientPaymentId = patientPaymentId,
+            PatientPaymentId = source.Payment?.Id,
             Send = true,
             BuyerName = buyer.BuyerName,
             CompanyName = buyer.CompanyName,
@@ -622,7 +645,7 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
 
     private ElectronicInvoice OpenFor(InvoiceSource source) => ElectronicInvoice.Open(
         GuidGenerator.Create(), source.ClinicBranchId, source.PatientId, source.Payment?.Id,
-        source.Payment?.TreatmentPlanId ?? source.Plan?.Id, source.Ikey);
+        source.Payment?.TreatmentPlanId ?? source.Plan?.Id, source.Ikey, source.Request?.Id);
 
     private async Task SaveAsync(ElectronicInvoice invoice, bool isNew)
     {
@@ -721,12 +744,15 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
         return pairs;
     }
 
-    /// <summary>A slip billed whole cannot also be billed receipt by receipt, nor the reverse.</summary>
+    /// <summary>
+    /// A slip billed whole cannot also be billed receipt by receipt, nor the
+    /// reverse. A request without a receipt bills neither.
+    /// </summary>
     private async Task EnsureNotInvoicedTwiceAsync(InvoiceSource source)
     {
         var clash = source.Plan != null
             ? await _invoices.AnyAsync(ElectronicInvoice.BillsSlipOtherWay(source.Plan.Id, wholeSlip: true))
-            : source.Payment!.TreatmentPlanId is { } planId
+            : source.Payment?.TreatmentPlanId is { } planId
               && await _invoices.AnyAsync(ElectronicInvoice.BillsSlipOtherWay(planId, wholeSlip: false));
 
         if (clash)
@@ -845,6 +871,16 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
     /// </summary>
     private async Task<List<ElectronicInvoiceLine>> DefaultLinesAsync(InvoiceSource source, int vatRate)
     {
+        if (source.Request is { } request)
+        {
+            // R-1379: what staff typed, as one line for the whole amount.
+            return
+            [
+                ElectronicInvoiceDraft.LineFromGross(
+                    request.Code, request.ServiceName, L["Treatment:EInvoice:DefaultUnit"], 1m, request.Amount, vatRate)
+            ];
+        }
+
         if (source.Payment == null)
         {
             return SlipLines(source.Plan!, source.Settled ?? new Dictionary<Guid, LineSettlement>(), vatRate);
@@ -1025,7 +1061,7 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
     /// <summary>
     /// What is being invoiced. <see cref="Plan"/> is the slip billed whole;
     /// <see cref="Slip"/> is the slip the lines are named from (a receipt's
-    /// own slip too).
+    /// own slip too); <see cref="Request"/> a request without a receipt (R-1379).
     /// </summary>
     private sealed record InvoiceSource(
         Guid ClinicBranchId,
@@ -1036,5 +1072,6 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
         PatientPayment? Payment,
         TreatmentPlan? Plan,
         TreatmentPlan? Slip,
-        IReadOnlyDictionary<Guid, LineSettlement>? Settled = null);
+        IReadOnlyDictionary<Guid, LineSettlement>? Settled = null,
+        InvoiceRequest? Request = null);
 }

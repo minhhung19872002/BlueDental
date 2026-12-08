@@ -146,4 +146,70 @@ public class InvoiceRequestProviderTests
 
         Assert.Null((company with { CompanyAddress = "Hà Nội" }).Validated().Email);
     }
+
+    private static InvoiceRequest Typed(string serviceName = "Tẩy trắng", decimal amount = 1_200_000m) => InvoiceRequest.Create(
+        Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, Guid.NewGuid(), "YC0002",
+        InvoiceRequestSource.Staff,
+        new InvoiceRequestDetails(false, "Nguyễn Văn Test", 1990, null, "001090000000", "1 Đường Thử, Hà Nội", null, null, null, null, null),
+        serviceName, amount, At);
+
+    private static string CodeOf(Action act) => Assert.Throws<BusinessException>(act).Code!;
+
+    [Fact]
+    public void Without_A_Receipt_Dich_Vu_And_So_Tien_Are_Typed_And_Checked()
+    {
+        var request = Typed("  Tẩy trắng  ");
+        Assert.False(request.HasReceipt);
+        Assert.Equal("Tẩy trắng", request.ServiceName);
+        Assert.Equal(1_200_000m, request.Amount);
+        // No slip behind a typed request, whatever the caller passed.
+        Assert.Null(request.TreatmentPlanId);
+
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.ServiceRequired, CodeOf(() => Typed(" ")));
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.ServiceTooLong, CodeOf(() => Typed(new string('a', 301))));
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.AmountRequired, CodeOf(() => Typed(amount: 0m)));
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.AmountRequired, CodeOf(() => Typed(amount: -5m)));
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.AmountRequired, CodeOf(() => Typed(amount: 10.5m)));
+        Assert.Equal(300, Typed(new string('a', 300)).ServiceName.Length);
+    }
+
+    [Fact]
+    public void A_Typed_Charge_Is_Corrected_Only_While_It_Needs_Action_And_Never_On_A_Receipt()
+    {
+        var request = Typed();
+        request.UpdateCharge("Niềng răng", 2_000_000m);
+        Assert.Equal(("Niềng răng", 2_000_000m), (request.ServiceName, request.Amount));
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.AmountRequired, CodeOf(() => request.UpdateCharge("X", 0m)));
+
+        request.Process(Guid.NewGuid(), At);
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.InvalidTransition, CodeOf(() => request.UpdateCharge("X", 1m)));
+
+        var withReceipt = Request();
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.ChargeFromReceipt, CodeOf(() => withReceipt.UpdateCharge("X", 1m)));
+    }
+
+    [Fact]
+    public void A_Receipt_Is_Attached_Once_While_It_Needs_Action_And_Then_Sets_The_Charge()
+    {
+        var request = Typed();
+        var payment = Guid.NewGuid();
+        var slip = Guid.NewGuid();
+
+        request.AttachReceipt(payment, slip, "Trám răng", 500_000m);
+
+        Assert.True(request.HasReceipt);
+        Assert.Equal((payment, slip), (request.PatientPaymentId!.Value, request.TreatmentPlanId!.Value));
+        Assert.Equal(("Trám răng", 500_000m), (request.ServiceName, request.Amount));
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.ChargeFromReceipt,
+            CodeOf(() => request.AttachReceipt(Guid.NewGuid(), null, "Khác", 1m)));
+
+        var sent = Typed();
+        sent.Process(Guid.NewGuid(), At);
+        Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.InvalidTransition, CodeOf(sent.EnsureCanAttachReceipt));
+
+        // Đã hủy on the portal waits on staff again: a receipt may still come.
+        sent.CancelFromProvider("Sai thông tin");
+        sent.AttachReceipt(payment, null, "Trám răng", 500_000m);
+        Assert.True(sent.HasReceipt);
+    }
 }
