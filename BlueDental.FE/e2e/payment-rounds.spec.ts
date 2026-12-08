@@ -3,6 +3,7 @@ import { assertRealApiTraffic, login, runId } from "./fixtures/auth";
 import {
   call,
   expectReceiptPage,
+  issueReceipt,
   money,
   openDropdown,
   PAYMENTS_API,
@@ -216,6 +217,24 @@ async function createReceipt(page: Page, dialog: Locator): Promise<Receipt & Rec
   return receipt;
 }
 
+/**
+ * The figure of one money tile on the patient's Hồ sơ tab, as rendered — read
+ * after a fresh load so it comes straight from the account rollup.
+ */
+async function profileTile(page: Page, patientId: string, label: string): Promise<number> {
+  const account = page.waitForResponse(
+    (res) => res.url().includes("/api/v1/app/patient-payments/account") && res.request().method() === "GET",
+    { timeout: 20_000 },
+  );
+  await page.goto(`/patient/${patientId}?tab=profile&branchId=${BRANCH_ONE}`);
+  expect((await account).ok(), "the account rollup should come from the real API").toBeTruthy();
+  const tile = page.locator(".pd-money").filter({ has: page.locator("small", { hasText: new RegExp(`^${label}$`) }) });
+  await expect(tile).toHaveCount(1, { timeout: 20_000 });
+  const strong = tile.locator("strong");
+  await expect(strong).toHaveText(/\d/);
+  return money(await strong.innerText());
+}
+
 async function usedCount(page: Page, voucherId: string): Promise<number> {
   const voucher = await call(page, `/api/v1/app/vouchers/${voucherId}`);
   return Number(voucher.body.usedCount);
@@ -371,6 +390,9 @@ test.describe("Thanh toán nhiều đợt (P2910)", () => {
     // Đợt 1 had no TN giảm: one plain figure.
     const plain = card1.locator(".pd-newpay-history li").filter({ hasText: "Đợt 1" });
     await expect(plain.locator(".pd-newpay-history-was")).toHaveCount(0);
+    // R-1381: a receipt still Chưa thanh toán lets nothing off yet — Hồ sơ's
+    // Dự kiến thu còn lại is 12.800.000 (11tr S1 with VAT + 1,8tr S2) − 5.500.000.
+    expect(await profileTile(page, made.patientId, "Dự kiến thu còn lại")).toBe(7_300_000);
     await settleReceipt(page, second);
 
     // ── Read back with separate requests ────────────────────────────────
@@ -402,6 +424,12 @@ test.describe("Thanh toán nhiều đợt (P2910)", () => {
     }
     const relief = page.locator(".pd-plan-row--off").filter({ hasText: "Ưu đãi khi thanh toán" });
     await expect.poll(async () => money(await relief.locator("b").innerText())).toBe(1_625_000);
+
+    // R-1381: settled in full, Hồ sơ has nothing left to collect — the
+    // 1.625.000 let off (TN giảm, voucher and the VAT they took down) used to
+    // linger there as "Dự kiến thu còn lại".
+    expect(await profileTile(page, made.patientId, "Đã thu")).toBe(11_175_000);
+    expect(await profileTile(page, made.patientId, "Dự kiến thu còn lại")).toBe(0);
   });
 
   test("Giá gốc is the slip's, not Danh mục's; the slip voucher is Voucher, not BS giảm; the card head ticks it (R-1102)", async ({
@@ -513,5 +541,71 @@ test.describe("Thanh toán nhiều đợt (P2910)", () => {
     const after = await call(page, `${PAYMENTS_API}?patientId=${made.patientId}&includeCancelled=true&includePending=true&maxResultCount=10`);
     expect((after.body.items as Receipt[]).find((receipt) => receipt.id === zero.body.id)?.status).toBe(RECEIPT_STATUS.Cancelled);
     expect(await usedCount(page, made.voucher.id)).toBe(0);
+  });
+
+  /*
+   * BA 2026-12-08 (R-1381): 24.000.000 đ, đợt 1 collects 6.000.000 đ with a
+   * 480.000 đ voucher. The dialog's Còn nợ said 17.520.000 đ while Hồ sơ's
+   * "Dự kiến thu còn lại" still said 18.000.000 đ.
+   */
+  test("Hồ sơ's Dự kiến thu còn lại takes off what paid receipts let off (R-1381)", async ({ page }) => {
+    test.setTimeout(150_000);
+    const id = runId();
+    await login(page);
+    const made = await provision(
+      page,
+      id,
+      [{ name: `R1381 niềng ${id}`, price: 24_000_000, taxRate: NOT_TAXABLE, doctorDiscount: 0 }],
+      480_000,
+    );
+    const [line] = made.lines;
+    const pay = (amount: number, withVoucher: boolean) =>
+      call(page, PAYMENTS_API, {
+        method: "POST",
+        json: {
+          patientId: made.patientId,
+          clinicBranchId: BRANCH_ONE,
+          treatmentPlanId: made.slipId,
+          treatmentServiceIds: [line.lineId],
+          splitMode: 1,
+          items: [],
+          kind: 1,
+          method: 1,
+          amount,
+          staffId: made.staffId,
+          lineTerms: [],
+          voucherId: withVoucher ? made.voucher.id : null,
+        },
+      });
+    const lineOutstanding = async () => {
+      const slip = await call(page, `/api/v1/app/patient-treatments/${made.slipId}`);
+      const services = slip.body.services as { id: string; outstandingAmount: number }[];
+      return services.find((service) => service.id === line.lineId)!.outstandingAmount;
+    };
+
+    // Nothing paid: the whole price.
+    expect(await profileTile(page, made.patientId, "Dự kiến thu còn lại")).toBe(24_000_000);
+
+    // Đợt 1 written but Chưa thanh toán: neither its money nor its voucher counts yet.
+    const first = await pay(6_000_000, true);
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body).toMatchObject({ amount: 6_000_000, voucherAmount: 480_000 });
+    expect(await profileTile(page, made.patientId, "Đã thu")).toBe(0);
+    expect(await profileTile(page, made.patientId, "Dự kiến thu còn lại")).toBe(24_000_000);
+
+    // Đợt 1 Đã thanh toán: 24.000.000 − 6.000.000 − 480.000, the dialog's Còn nợ.
+    await issueReceipt(page, first.body as unknown as Receipt);
+    expect(await lineOutstanding()).toBe(17_520_000);
+    expect(await profileTile(page, made.patientId, "Tổng dự kiến thu")).toBe(24_000_000);
+    expect(await profileTile(page, made.patientId, "Đã thu")).toBe(6_000_000);
+    expect(await profileTile(page, made.patientId, "Dự kiến thu còn lại")).toBe(17_520_000);
+
+    // Đợt 2 pays the rest: nothing left, though Đã thu stays 480.000 under the price.
+    const second = await pay(17_520_000, false);
+    expect(second.status, JSON.stringify(second.body)).toBe(200);
+    await issueReceipt(page, second.body as unknown as Receipt);
+    expect(await lineOutstanding()).toBe(0);
+    expect(await profileTile(page, made.patientId, "Đã thu")).toBe(23_520_000);
+    expect(await profileTile(page, made.patientId, "Dự kiến thu còn lại")).toBe(0);
   });
 });

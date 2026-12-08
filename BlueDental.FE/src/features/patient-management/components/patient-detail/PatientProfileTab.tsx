@@ -338,11 +338,14 @@ export function PatientProfileTab({ patient }: Props) {
     ["Patient:Profile:Money:ExpectedTotal", payment?.totalPrice ?? 0, <DollarOutlined />, "blue"],
     ["Patient:Profile:Money:Collected", payment?.totalPaid ?? 0, <WalletOutlined />, "green"],
     // The reference derives this tile itself rather than reading a field:
-    // max(Tổng dự kiến thu − Đã thu, 0). "Phải thu" is the rollup's own
-    // receivable, clamped the same way its `resolveReceivable` clamps it.
+    // max(Tổng dự kiến thu − Đã thu, 0). Our TN giảm and payment-time vouchers
+    // of paid receipts (P2910 `relief`) settle the price like money does, so
+    // they come off too — else a 480k voucher left the tile 480k above the
+    // slip's Còn nợ (R-1381). "Phải thu" is the rollup's own receivable,
+    // clamped the same way its `resolveReceivable` clamps it.
     [
       "Patient:Profile:Money:ExpectedRemaining",
-      Math.max((payment?.totalPrice ?? 0) - (payment?.totalPaid ?? 0), 0),
+      Math.max((payment?.totalPrice ?? 0) - (payment?.totalPaid ?? 0) - (payment?.relief ?? 0), 0),
       <CreditCardOutlined />,
       "red",
     ],
