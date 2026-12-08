@@ -75,10 +75,12 @@ interface PaperLinedInputProps {
   rules?: Rule[];
   required?: boolean;
   maxLength: number;
+  /** Faint text while empty, e.g. the masked value a blank line keeps. */
+  placeholder?: string;
 }
 
 /** "Label: (hint) ……" over two dotted lines: the text starts after the label, then runs full width. */
-export function PaperLinedInput({ label, hint, name, rules, required, maxLength }: PaperLinedInputProps) {
+export function PaperLinedInput({ label, hint, name, rules, required, maxLength, placeholder }: PaperLinedInputProps) {
   const id = useId();
   const labelRef = useRef<HTMLSpanElement>(null);
   const indent = useWidthOf(labelRef);
@@ -88,7 +90,7 @@ export function PaperLinedInput({ label, hint, name, rules, required, maxLength 
         <PaperLabel htmlFor={id} label={`${label}:`} required={required} hint={hint} />
       </span>
       <Form.Item name={name} rules={rules} className="inv-paper__control">
-        <Input.TextArea id={id} variant="borderless" maxLength={maxLength} autoSize={{ minRows: 2, maxRows: 6 }} />
+        <Input.TextArea id={id} variant="borderless" maxLength={maxLength} placeholder={placeholder} autoSize={{ minRows: 2, maxRows: 6 }} />
       </Form.Item>
     </div>
   );

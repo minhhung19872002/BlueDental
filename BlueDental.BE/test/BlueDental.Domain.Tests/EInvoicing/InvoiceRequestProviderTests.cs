@@ -147,6 +147,32 @@ public class InvoiceRequestProviderTests
         Assert.Null((company with { CompanyAddress = "Hà Nội" }).Validated().Email);
     }
 
+    [Fact]
+    public void The_Customer_Edits_Over_The_Qr_Only_While_It_Is_Moi()
+    {
+        var company = new InvoiceRequestDetails(true, "Nguyễn Văn Test", null, null, null, null, "Công ty Thử", "0100109106", "2 Đường Thử, Hà Nội", null, true);
+
+        var moi = Request();
+        Assert.True(moi.CustomerMayEdit);
+        moi.UpdateFromCustomer(company);
+        Assert.True(moi.IsCompany);
+        Assert.Equal("Công ty Thử", moi.CompanyName);
+        Assert.Equal(InvoiceRequestStatus.Pending, moi.Status);
+
+        var cancelled = Processing();
+        cancelled.CancelFromProvider("Hủy trên EasyInvoice");
+        var issued = Processing();
+        issued.CompleteFromProvider("17", At);
+
+        // Chờ xử lý, Đã hủy (staff correct it) and Đã xuất HĐ are the clinic's now.
+        foreach (var done in new[] { Processing(), cancelled, issued })
+        {
+            Assert.False(done.CustomerMayEdit);
+            Assert.Equal(BlueDentalDomainErrorCodes.InvoiceRequest.AlreadyProcessed, CodeOf(() => done.UpdateFromCustomer(company)));
+            Assert.False(done.IsCompany);
+        }
+    }
+
     private static InvoiceRequest Typed(string serviceName = "Tẩy trắng", decimal amount = 1_200_000m) => InvoiceRequest.Create(
         Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, Guid.NewGuid(), "YC0002",
         InvoiceRequestSource.Staff,

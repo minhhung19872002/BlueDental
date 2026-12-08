@@ -1067,6 +1067,8 @@ public static class BlueDentalDomainErrorCodes
         public const string CustomerRequired = "BlueDental:InvoiceRequest:0025";
         /// <summary>The receipt was taken at another branch than the request's.</summary>
         public const string ReceiptOfOtherBranch = "BlueDental:InvoiceRequest:0026";
+        /// <summary>The QR's request was already processed (Xử lý pressed): the customer may no longer change it (R-1380).</summary>
+        public const string AlreadyProcessed = "BlueDental:InvoiceRequest:0027";
     }
 
     /// <summary>PHIẾU THU printed by Phát Hành in the Hóa đơn dialog.</summary>

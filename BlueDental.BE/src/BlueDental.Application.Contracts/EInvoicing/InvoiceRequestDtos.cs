@@ -217,13 +217,22 @@ public class InvoiceRequestReasonDto
 }
 
 /// <summary>
-/// The public form behind the QR. Only the plain name and birth year come back
-/// whole; the contact details are hints (masked) that the customer may keep by
-/// leaving the field blank.
+/// The public form behind the QR. Only the plain name, birth year and the company
+/// lines come back whole; the contact details are hints (masked) that the
+/// customer may keep by leaving the field blank.
 /// </summary>
 public class PublicInvoiceRequestFormDto
 {
     public string ClinicName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The receipt's branch Địa chỉ and Hotline 1 / 2, shown under every
+    /// notice of the QR page so the customer can reach the clinic (R-1380).
+    /// </summary>
+    public string? ClinicAddress { get; set; }
+    public string? ClinicPhone { get; set; }
+    public string? ClinicPhone2 { get; set; }
+
     public string PaymentCode { get; set; } = string.Empty;
     public string ServiceName { get; set; } = string.Empty;
     public decimal Amount { get; set; }
@@ -235,10 +244,34 @@ public class PublicInvoiceRequestFormDto
     public string? EmailHint { get; set; }
     public string? AddressHint { get; set; }
 
-    /// <summary>The form was already sent (from this link or by staff); nothing more to fill.</summary>
+    /// <summary>
+    /// This link's answer went in and its request was then dropped (Đã hủy
+    /// yêu cầu): nothing more to fill.
+    /// </summary>
     public bool Submitted { get; set; }
 
+    /// <summary>
+    /// The receipt's request was already processed — Xử lý pressed, so Chờ xử
+    /// lý, Đã xuất HĐ or Đã hủy: the page only says so (R-1380).
+    /// </summary>
+    public bool Processed { get; set; }
+
     public bool Expired { get; set; }
+
+    /// <summary>
+    /// Mã yêu cầu of the receipt's Mới request, from this QR, staff or the
+    /// iPad: the customer may send the form again over it (R-1380). Null when
+    /// there is none yet. The fields below then come from that request.
+    /// </summary>
+    public string? RequestCode { get; set; }
+
+    public bool IsCompany { get; set; }
+
+    /// <summary>Company lines come back whole — they print on the invoice.</summary>
+    public string? CompanyName { get; set; }
+    public string? TaxCode { get; set; }
+    public string? CompanyAddress { get; set; }
+    public bool? WantsPaperInvoice { get; set; }
 }
 
 /// <summary>What the customer sends; a blank contact field keeps the hinted value on file.</summary>
@@ -249,5 +282,8 @@ public class PublicInvoiceRequestResultDto
 {
     public string Code { get; set; } = string.Empty;
     public DateTimeOffset DueAt { get; set; }
+
+    /// <summary>The form went over the receipt's Mới request instead of making one (R-1380).</summary>
+    public bool Updated { get; set; }
 }
 

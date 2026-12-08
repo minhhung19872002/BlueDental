@@ -9,6 +9,10 @@ import { api } from "@/lib/axios";
  */
 export interface PublicInvoiceRequestFormDto {
   clinicName: string;
+  /** The receipt branch Địa chỉ / Hotline 1 / Hotline 2, under every notice (R-1380). */
+  clinicAddress: string | null;
+  clinicPhone: string | null;
+  clinicPhone2: string | null;
   paymentCode: string;
   serviceName: string;
   amount: number;
@@ -18,8 +22,18 @@ export interface PublicInvoiceRequestFormDto {
   nationalIdHint: string | null;
   emailHint: string | null;
   addressHint: string | null;
+  /** This link's answer went in and was then dropped (Đã hủy yêu cầu). */
   submitted: boolean;
+  /** Xử lý was pressed on the receipt's request: the page only says so (R-1380). */
+  processed: boolean;
   expired: boolean;
+  /** Mã yêu cầu of the receipt's Mới request, which the form then edits (R-1380). */
+  requestCode: string | null;
+  isCompany: boolean;
+  companyName: string | null;
+  taxCode: string | null;
+  companyAddress: string | null;
+  wantsPaperInvoice: boolean | null;
 }
 
 /** The THÔNG TIN XUẤT HÓA ĐƠN answers; a blank contact field keeps the one on file. */
@@ -42,6 +56,8 @@ export interface PublicInvoiceRequestSubmitDto {
 export interface PublicInvoiceRequestResultDto {
   code: string;
   dueAt: string;
+  /** The form went over the receipt's Mới request (R-1380). */
+  updated: boolean;
 }
 
 // ── HTTP ────────────────────────────────────────────────────────────────────
@@ -70,7 +86,7 @@ export function usePublicInvoiceRequestForm(token: string) {
   });
 }
 
-/** The single submit the link allows; the page shows the refusal itself. */
+/** Sends the form, or sends it again over a Mới request; the page shows the refusal itself. */
 export function useSubmitPublicInvoiceRequest() {
   return useMutation({
     mutationFn: publicInvoiceRequestHttp.submit,

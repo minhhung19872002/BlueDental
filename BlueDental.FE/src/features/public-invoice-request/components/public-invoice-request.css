@@ -58,26 +58,6 @@
   margin-top: 24px;
 }
 
-.pir-notice {
-  padding: 24px 0;
-  text-align: center;
-}
-.pir-notice__icon {
-  color: var(--bd-primary);
-  font-size: 44px;
-}
-.pir-notice__title {
-  margin: 12px 0 8px;
-  color: var(--bd-ink);
-  font-size: 18px;
-  font-weight: 700;
-}
-.pir-notice__text {
-  margin: 0;
-  color: var(--bd-sub);
-  font-size: 14px;
-}
-
 @media (max-width: 640px) {
   .pir-page {
     padding: 0;

@@ -1,0 +1,246 @@
+/* ── QR page notices in the BA frame (mockup "Thông báo sau khi quét QR"),
+      recoloured to the gold of the logo — R-1380. Phone first, as drawn at 390px;
+      from 1100px the card turns into two columns. ── */
+
+.pir-qn {
+  --pir-qn-bg: #fbf6ec;
+  --pir-qn-ink: #1a1a1a;
+  --pir-qn-sub: #4a4a4a;
+  --pir-qn-line: #f1e3c4;
+  --pir-qn-gold: var(--bd-gold);
+  --pir-qn-gold-icon: #c68a12;
+  --pir-qn-gold-soft: #fdf1d6;
+  --pir-qn-gold-pale: #fdf8ee;
+  --pir-qn-gold-label: #9a6b0c;
+  --pir-qn-gold-fill: #f2b13c;
+  --pir-qn-on-gold: #2b1d03;
+  --pir-qn-foot: #8a7a5a;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  padding: 32px 24px;
+  background: var(--pir-qn-bg);
+  color: var(--pir-qn-ink);
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+.pir-qn__card {
+  width: 100%;
+  max-width: 440px;
+  padding: 32px 24px 24px;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 12px 40px rgba(26, 26, 26, 0.1);
+}
+
+.pir-qn__message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.pir-qn__logo {
+  display: block;
+  width: 132px;
+  height: auto;
+}
+.pir-qn__divider {
+  width: 100%;
+  margin: 24px 0;
+  border: 0;
+  border-top: 1px solid var(--pir-qn-line);
+}
+.pir-qn__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--pir-qn-gold-soft);
+  color: var(--pir-qn-gold-icon);
+  font-size: 28px;
+}
+.pir-qn__icon svg {
+  width: 28px;
+  height: 28px;
+}
+.pir-qn__title {
+  margin: 16px 0 0;
+  color: var(--pir-qn-ink);
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.pir-qn__text {
+  margin: 12px 0 0;
+  color: var(--pir-qn-sub);
+  font-size: 15px;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.pir-qn__contacts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+.pir-qn__address {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--pir-qn-gold-pale);
+}
+.pir-qn__address > svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--pir-qn-gold-icon);
+}
+.pir-qn__address-label {
+  color: var(--pir-qn-gold-label);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.pir-qn__address-value {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pir-qn__hotline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 16px;
+  text-decoration: none;
+  transition: filter 0.15s ease;
+}
+.pir-qn__hotline > svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.pir-qn__hotline:hover {
+  filter: brightness(0.96);
+}
+.pir-qn__hotline:focus-visible {
+  outline: 2px solid var(--pir-qn-gold);
+  outline-offset: 2px;
+}
+.pir-qn__hotline-body {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.pir-qn__hotline-label {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.pir-qn__hotline-number {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.pir-qn__hotline--primary,
+.pir-qn__hotline--primary:hover {
+  background: var(--pir-qn-gold-fill);
+  color: var(--pir-qn-on-gold);
+}
+.pir-qn__hotline--secondary,
+.pir-qn__hotline--secondary:hover {
+  border: 1.5px solid var(--pir-qn-gold);
+  background: #fff;
+  color: var(--pir-qn-ink);
+}
+.pir-qn__hotline--secondary > svg {
+  color: var(--pir-qn-gold);
+}
+.pir-qn__hotline--secondary .pir-qn__hotline-label {
+  color: var(--pir-qn-sub);
+  opacity: 1;
+}
+
+.pir-qn__thanks {
+  margin: 20px 0 0;
+  color: var(--pir-qn-foot);
+  font-size: 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* PC: message left, contacts right, thanks under both. */
+@media (min-width: 1100px) {
+  .pir-qn {
+    justify-content: center;
+    padding: 48px;
+  }
+  .pir-qn__card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 48px;
+    max-width: 960px;
+    padding: 48px 56px 32px;
+    border-radius: 28px;
+  }
+  .pir-qn__card:not(:has(.pir-qn__contacts)) {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 560px;
+  }
+  .pir-qn__logo {
+    width: 180px;
+  }
+  .pir-qn__divider {
+    margin: 28px 0;
+  }
+  .pir-qn__icon {
+    width: 64px;
+    height: 64px;
+  }
+  .pir-qn__icon svg {
+    width: 32px;
+    height: 32px;
+  }
+  .pir-qn__title {
+    font-size: 26px;
+  }
+  .pir-qn__text {
+    font-size: 16px;
+  }
+  .pir-qn__contacts {
+    justify-content: center;
+    gap: 16px;
+    margin-top: 0;
+    padding-left: 48px;
+    border-left: 1px solid var(--pir-qn-line);
+  }
+  .pir-qn__address {
+    padding: 18px 20px;
+  }
+  .pir-qn__address-value {
+    font-size: 15px;
+  }
+  .pir-qn__hotline {
+    min-height: 60px;
+    padding: 0 20px;
+  }
+  .pir-qn__hotline-number {
+    font-size: 18px;
+  }
+  .pir-qn__thanks {
+    grid-column: 1 / -1;
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid var(--pir-qn-line);
+    font-size: 13px;
+  }
+}

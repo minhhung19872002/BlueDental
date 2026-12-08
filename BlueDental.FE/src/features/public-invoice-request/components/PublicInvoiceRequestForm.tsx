@@ -13,11 +13,17 @@ import { formatMoneyUnit } from "@/utils/format";
 import type { PublicInvoiceRequestFormDto } from "../api/publicInvoiceRequestApi";
 import {
   initialValues,
+  isEditing,
+  keepsAddress,
   publicRules,
   type PublicInvoiceRequestValues,
 } from "./publicInvoiceRequestValues";
 
 const field = (key: string) => t(`Patient:InvoiceRequest:Field:${key}`);
+
+/** Over a Mới request (R-1380) a blank contact line shows the masked value it keeps. */
+const keptHint = (form: PublicInvoiceRequestFormDto, hint: string | null) =>
+  isEditing(form) ? (hint ?? undefined) : undefined;
 
 interface Props {
   form: PublicInvoiceRequestFormDto;
@@ -42,28 +48,29 @@ function PersonalLines({ form, rules }: LinesProps) {
           <InputNumber controls={false} precision={0} inputMode="numeric" />
         </PaperInput>
         <PaperInput label={field("Phone")} name="phone" rules={rules.phone} width="phone">
-          <Input maxLength={15} inputMode="tel" autoComplete="tel" />
+          <Input maxLength={15} inputMode="tel" autoComplete="tel" placeholder={keptHint(form, form.phoneHint)} />
         </PaperInput>
       </PaperRow>
       <PaperRow>
         <PaperInput label={field("NationalId")} name="nationalId" required={!form.nationalIdHint} rules={rules.nationalId}>
-          <Input maxLength={12} inputMode="numeric" />
+          <Input maxLength={12} inputMode="numeric" placeholder={keptHint(form, form.nationalIdHint)} />
         </PaperInput>
       </PaperRow>
       <PaperLinedInput
         label={field("PersonalAddress")}
         hint={t("Patient:InvoiceRequest:AddressHint")}
         name="personalAddress"
-        required
+        required={!keepsAddress(form)}
         rules={rules.personalAddress}
         maxLength={500}
+        placeholder={keptHint(form, form.addressHint)}
       />
     </>
   );
 }
 
 /** Công ty: the company lines and the Email the invoice goes to, if given. */
-function CompanyLines({ rules }: Pick<LinesProps, "rules">) {
+function CompanyLines({ form, rules }: LinesProps) {
   return (
     <>
       <PaperNote>{t("Patient:InvoiceRequest:CompanyNote")}</PaperNote>
@@ -84,7 +91,7 @@ function CompanyLines({ rules }: Pick<LinesProps, "rules">) {
       </PaperRow>
       <PaperRow>
         <PaperInput label={field("Email")} name="email" rules={rules.email} strong>
-          <Input maxLength={256} inputMode="email" autoComplete="email" />
+          <Input maxLength={256} inputMode="email" autoComplete="email" placeholder={keptHint(form, form.emailHint)} />
         </PaperInput>
       </PaperRow>
     </>
@@ -110,7 +117,7 @@ export function PublicInvoiceRequestForm({ form, submitting, onSubmit }: Props) 
     <Form form={antForm} initialValues={initialValues(form)} onFinish={onSubmit} className="pir-form" scrollToFirstError>
       <InvoicePaper title={t("Patient:InvoiceRequest:SheetTitle")}>
         <PaperChoiceInput label={field("InvoiceKind")} name="isCompany" options={kinds} />
-        {isCompany ? <CompanyLines rules={rules} /> : <PersonalLines form={form} rules={rules} />}
+        {isCompany ? <CompanyLines form={form} rules={rules} /> : <PersonalLines form={form} rules={rules} />}
         <PaperRow>
           <PaperText label={field("Service")} value={form.serviceName} strong />
         </PaperRow>
@@ -121,7 +128,7 @@ export function PublicInvoiceRequestForm({ form, submitting, onSubmit }: Props) 
       </InvoicePaper>
 
       <Button type="primary" htmlType="submit" size="large" block loading={submitting} disabled={submitting} className="pir-submit">
-        {t("PublicInvoiceRequest:Submit")}
+        {t(isEditing(form) ? "PublicInvoiceRequest:Update" : "PublicInvoiceRequest:Submit")}
       </Button>
     </Form>
   );

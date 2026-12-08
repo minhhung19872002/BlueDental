@@ -17110,3 +17110,31 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Spec khác: `receipt-ipad` 6/6 (spec bổ sung điền Địa chỉ — test "khách yêu cầu xuất hóa đơn trên iPad" đỏ từ R-1248 do 0018), `data-migration-api`, `payment-from-slip`, `header-navigation` xanh. Domain.Tests EInvoicing 113/113.
 - Chưa kiểm: Xử lý thật trên một yêu cầu không phiếu hợp lệ. Lý do: local có tài khoản EasyInvoice dự phòng trong appsettings, nên nếu chạy sẽ gửi hóa đơn thật. Mới kiểm tới bước bị từ chối trước khi gửi, cùng với unit test phần domain.
 - Mức retest: 2 (+ receipt-ipad, payment-from-slip vì đổi lọc phiếu thu).
+
+## R-1380 — QR Phiếu thu: sửa được khi yêu cầu còn Mới, đã Xử lý thì hiện thông báo (2026-12-08, mức 2: Yêu cầu xuất HĐ)
+- Yêu cầu (BA 2026-12-08, ảnh chat + mockup "Thông báo sau khi quét QR-html.zip"):
+  - Khi yêu cầu xuất HĐ của phiếu thu còn **Mới**, khách quét lại QR thì mở form để sửa. Áp dụng cho yêu cầu tạo từ QR, do nhân viên tạo, hay ký trên iPad.
+  - Khi đã bấm Xử lý (Chờ xử lý / Đã xuất HĐ / Đã hủy), QR hiện thông báo "Hóa đơn đã được xử lý" thay cho form.
+  - Thông báo dựng theo mockup: logo màu `/logo-full.png`, tông vàng, font Be Vietnam Pro (đóng gói kèm, có OFL), địa chỉ và Hotline 1/2 lấy theo chi nhánh của phiếu thu (trống thì ẩn), có view PC. Mọi thông báo của trang QR dùng chung khung này.
+- Thay đổi ở BE:
+  - `InvoiceRequest.CustomerMayEdit` (chỉ Mới), `UpdateFromCustomer`, `EnsureCustomerMayEdit`. Mã lỗi mới 0027 `AlreadyProcessed` (403).
+  - `PublicInvoiceRequestAppService`:
+    - GET form trả `Processed`, `RequestCode`, các dòng công ty, `WantsPaperInvoice` của yêu cầu Mới, cùng `ClinicAddress` / `ClinicPhone` / `ClinicPhone2`.
+    - Họ tên, năm sinh, loại HĐ, các dòng công ty trả đầy đủ. SĐT / CCCD / email / địa chỉ vẫn che; ô để trống giữ giá trị đang lưu (của yêu cầu, không có thì của hồ sơ khách).
+    - POST khi đã có yêu cầu Mới → cập nhật yêu cầu đó (`updated: true`), lưu kèm concurrency stamp nên Xử lý chen vào giữa thì lần gửi bị từ chối, không ghi đè.
+    - Thứ tự: đã xử lý được báo trước hết hạn. Hạn 30 ngày giữ nguyên. Hủy yêu cầu thì QR trở lại form mới như trước; một link chỉ nhận một câu trả lời đã bị hủy. Không migration.
+- Thay đổi ở FE: `QrNotice` + `qrNoticeIcons` + `qr-notice.css` + `be-vietnam-pro.css` (12 woff2 trong `assets/fonts`). Form điền sẵn dữ liệu yêu cầu Mới, có chữ "Cập nhật". Bỏ `.pir-notice*` cũ.
+- E2E (stack riêng: preview :8131 → host :5010 → PostgreSQL, không chặn API):
+  - `invoice-request-api` 5/5. Test mới R-1380 kiểm:
+    - yêu cầu nhân viên tạo: QR mở, che đúng dòng; để trống giữ giá trị nhân viên nhập; gửi sai bị từ chối, không đổi gì; hai máy gửi cùng lúc → 200/409, vẫn một yêu cầu;
+    - đổi loại HĐ hai chiều;
+    - yêu cầu từ iPad sửa được;
+    - Chờ xử lý / Đã xuất HĐ / Đã hủy → `processed`, không lộ dữ liệu, gửi → 0027, không đổi gì;
+    - Hủy yêu cầu → QR là form mới;
+    - hết hạn 30 ngày vẫn chặn; đã xử lý được báo trước hết hạn;
+    - Hủy phiếu → yêu cầu Mới chuyển Đã hủy yêu cầu.
+  - `invoice-request-ui` 2/2. Bước ⑤ kiểm tiêu đề + nội dung thông báo mới, logo, địa chỉ / Hotline `tel:` theo chi nhánh (ẩn khi trống), dòng cảm ơn, view PC 1440×900.
+  - Domain.Tests `InvoiceRequestProviderTests` xanh.
+  - Ảnh 16 view (mobile 390 + PC 1440) gửi owner trước commit.
+- Lưu ý (có sẵn, không do R-1380): Xử lý gửi EasyInvoice trước rồi mới lưu. Nếu khách sửa đúng lúc đang gửi, lần lưu của Xử lý sẽ 409 sau khi hóa đơn đã đi.
+- Mức retest: 2.

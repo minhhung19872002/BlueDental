@@ -19,7 +19,37 @@ import { call, collectOnFirstLine, openNewSlip, writeOnFirstLine } from "./fixtu
 
 const REQUESTS = "/api/v1/app/invoice-requests";
 
+/**
+ * The notice's contact box: Địa chỉ and each hotline shown only when the
+ * branch has it, the hotlines as tel: links; the colour logo on top.
+ */
+async function expectBranchContacts(page: Page, branch: { address: string; phone: string; phone2: string }): Promise<void> {
+  await expect(page.getByRole("img", { name: /Logo Nha khoa Đức Hạnh/ })).toHaveAttribute("src", "/logo-full.png");
+  const address = page.locator(".pir-qn__address");
+  if (branch.address) await expect(address).toContainText(branch.address);
+  else await expect(address).toHaveCount(0);
+  for (const [label, number] of [["Hotline 1", branch.phone], ["Hotline 2", branch.phone2]] as const) {
+    const link = page.getByRole("link", { name: new RegExp(`^${label}`) });
+    if (!number) {
+      await expect(link).toHaveCount(0);
+      continue;
+    }
+    await expect(link).toHaveAttribute("href", `tel:${number.replace(/[^\d+]/g, "")}`);
+  }
+  await expect(page.getByText("Cảm ơn quý khách đã tin tưởng Nha khoa Đức Hạnh")).toBeVisible();
+}
+
 const rowOf = (page: Page, code: string) => page.locator("tr.ant-table-row", { hasText: code });
+
+/** The receipt branch's Địa chỉ, Hotline 1 and Hotline 2 as stored ("" when blank). */
+function branchContacts(paymentId: string): { address: string; phone: string; phone2: string } {
+  expect(paymentId).toMatch(/^[0-9a-f-]{36}$/);
+  const [address = "", phone = "", phone2 = ""] = sqlScalar(
+    `select concat_ws('|', coalesce(trim(b."Address"), ''), coalesce(trim(b."PhoneNumber"), ''), coalesce(trim(b."SecondaryPhoneNumber"), ''))
+       from bd_patient_payments p join bd_clinic_branches b on b."Id" = p."ClinicBranchId" where p."Id" = '${paymentId}'`,
+  ).split("|");
+  return { address, phone, phone2 };
+}
 
 /** Đã hủy / Đã xuất HĐ as EasyInvoice's sync would leave them. The id is the API's. */
 function forceStatus(id: string, set: string): void {
@@ -92,9 +122,33 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
         await expect(phone.getByRole("heading", { name: "Đã gửi thông tin" })).toBeVisible();
         await expect(phone.getByText(qrCode)).toBeVisible();
 
+        // Scanned again while Mới: the same form edits the request (R-1380). The
+        // company lines come back whole, the Email stays hidden behind a masked hint.
         await phone.reload();
-        await expect(phone.getByRole("heading", { name: "Đã gửi trước đó" })).toBeVisible();
+        await expect(phone.locator(".pir-head__intro")).toContainText(`yêu cầu xuất hóa đơn ${qrCode}`);
+        await expect(kind.getByRole("radio", { name: "Công ty" })).toHaveAttribute("aria-checked", "true");
+        await expect(phone.getByLabel("Tên công ty")).toHaveValue("Công ty TNHH E2E QR");
+        await expect(phone.getByLabel("Mã số thuế")).toHaveValue("0101234567");
+        await expect(phone.getByLabel(/^Địa chỉ công ty/)).toHaveValue("1 Đường Thử, Hà Nội");
+        const email = phone.getByLabel(/^Email/);
+        await expect(email).toHaveValue("");
+        await expect(email).toHaveAttribute("placeholder", "e***@example.com");
         await expect(phone.getByRole("button", { name: "Gửi thông tin" })).toHaveCount(0);
+        await phone.getByLabel("Tên công ty").fill("Công ty TNHH E2E QR Sửa");
+        await phone.screenshot({ path: "test-results/r1380-edit-form.png", fullPage: true });
+        const resent = phone.waitForResponse((res) => res.url().includes("/api/v1/public/invoice-requests/") && res.request().method() === "POST");
+        await phone.getByRole("button", { name: "Cập nhật thông tin" }).click();
+        const updated = await resent;
+        expect(updated.status(), await updated.text()).toBe(200);
+        expect(((await updated.json()) as { code: string }).code).toBe(qrCode);
+        await expect(phone.getByRole("heading", { name: "Đã cập nhật thông tin" })).toBeVisible();
+        await expect(phone.getByText(qrCode)).toBeVisible();
+        await phone.screenshot({ path: "test-results/r1380-updated.png", fullPage: true });
+
+        // Kept after a reload — the new name, and the Email left blank kept the old one.
+        await phone.reload();
+        await expect(phone.getByLabel("Tên công ty")).toHaveValue("Công ty TNHH E2E QR Sửa");
+        await expect(phone.getByLabel(/^Email/)).toHaveAttribute("placeholder", "e***@example.com");
 
         await phone.goto(`/invoice-request/${"x".repeat(43)}`);
         await expect(phone.getByRole("heading", { name: "Liên kết không hợp lệ" })).toBeVisible();
@@ -110,7 +164,7 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
       const qrRow = rowOf(page, qrCode);
       await expect(qrRow).toBeVisible();
       await expect(qrRow).toContainText(viaQr.code);
-      await expect(qrRow).toContainText("Công ty TNHH E2E QR");
+      await expect(qrRow).toContainText("Công ty TNHH E2E QR Sửa");
       await expect(qrRow.locator(".ir-status")).toHaveText("Mới");
       // Mới offers only Xử lý (P1811), no Hủy yêu cầu.
       await expect(qrRow.getByRole("button", { name: "Xử lý", exact: true })).toBeVisible();
@@ -175,9 +229,42 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
       await expect(rowOf(page, staffRequest.code).locator(".ir-status")).toHaveText("Mới");
 
       // ── ⑤ EasyInvoice cancelled one and issued the other ─────────────────────
-      forceStatus(qrId, `"Status"=5,"Reason"='EasyInvoice: e2e hủy'`);
+      // The customer has the edit form open on the phone while it happens: their
+      // Cập nhật is refused and the page turns into the "processed" notice (R-1380).
+      const lateContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      try {
+        const late = await lateContext.newPage();
+        await late.goto(publicPath);
+        await expect(late.getByRole("button", { name: "Cập nhật thông tin" })).toBeVisible();
+        forceStatus(qrId, `"Status"=5,"Reason"='EasyInvoice: e2e hủy'`);
+        await late.getByLabel("Tên công ty").fill("Công ty TNHH E2E QR Muộn");
+        const refused = late.waitForResponse((res) => res.url().includes("/api/v1/public/invoice-requests/") && res.request().method() === "POST");
+        await late.getByRole("button", { name: "Cập nhật thông tin" }).click();
+        const refusedRes = await refused;
+        expect(refusedRes.status()).toBe(403);
+        expect(await refusedRes.text()).toContain("BlueDental:InvoiceRequest:0027");
+        // The BA's notice (mockup "Thông báo sau khi quét QR"): colour logo, the
+        // text word for word, then the receipt branch's Địa chỉ and hotlines.
+        await expect(late.getByRole("heading", { name: "Hóa đơn đã được xử lý" })).toBeVisible();
+        await expect(
+          late.getByText("Hóa đơn của quý khách đã được xử lý. Vui lòng liên hệ Nha khoa Đức Hạnh để được xử lý nếu có sai sót."),
+        ).toBeVisible();
+        await expect(late.locator("form")).toHaveCount(0);
+        await expectBranchContacts(late, branchContacts(viaQr.id));
+        await late.screenshot({ path: "test-results/r1380-processed.png", fullPage: true });
+        // Đã hủy stays closed to the customer on a fresh scan too — and on a PC.
+        await late.setViewportSize({ width: 1440, height: 900 });
+        await late.reload();
+        await expect(late.getByRole("heading", { name: "Hóa đơn đã được xử lý" })).toBeVisible();
+        await expect(late.getByRole("button", { name: /Cập nhật thông tin|Gửi thông tin/ })).toHaveCount(0);
+        await late.screenshot({ path: "test-results/r1380-processed-pc.png" });
+      } finally {
+        await lateContext.close();
+      }
       forceStatus(staffRequest.id, `"Status"=4,"InvoiceNo"='0007100',"CompletedAt"=now()`);
       await page.reload();
+      // Nothing of the refused edit reached the request.
+      await expect(rowOf(page, qrCode)).not.toContainText("Muộn");
 
       // Đã hủy is red, with Xử lý lại and Hủy yêu cầu.
       const cancelledTag = rowOf(page, qrCode).locator(".ir-status");
@@ -279,6 +366,20 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
       await expect(rowOf(page, qrCode).locator(".ir-status")).toHaveText("Đã hủy yêu cầu");
       await expect(rowOf(page, staffRequest.code).locator(".ir-status")).toHaveText("Đã xuất HĐ");
       await expect(rowOf(page, pageRequest.code)).toContainText(fromPage.code);
+
+      // The customer's own request withdrawn: the QR says it was sent before (as
+      // before R-1380) — the "processed" notice is only for what Xử lý touched.
+      const afterWithdraw = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      try {
+        const phone = await afterWithdraw.newPage();
+        await phone.goto(publicPath);
+        await expect(phone.getByRole("heading", { name: "Đã gửi trước đó" })).toBeVisible();
+        await expect(phone.getByRole("button", { name: /Cập nhật thông tin|Gửi thông tin/ })).toHaveCount(0);
+        // Same frame as the processed notice, with the branch's contacts.
+        await expectBranchContacts(phone, branchContacts(viaQr.id));
+      } finally {
+        await afterWithdraw.close();
+      }
     } finally {
       for (const id of created) {
         await call(page, `${REQUESTS}/${id}/withdraw`, { method: "POST", json: { reason: "e2e cleanup" } });

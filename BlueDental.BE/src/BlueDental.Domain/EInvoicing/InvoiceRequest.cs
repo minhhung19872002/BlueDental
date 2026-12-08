@@ -147,6 +147,28 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// Whether the customer may still change it through the QR (BA 2026-12-08,
+    /// R-1380): only while it is Mới. Once Xử lý was pressed it is the
+    /// clinic's — Đã hủy included, which staff correct and send again.
+    /// </summary>
+    public bool CustomerMayEdit => Status == InvoiceRequestStatus.Pending;
+
+    /// <summary>The customer sends the QR form again over their Mới request; refused once it was processed.</summary>
+    public void UpdateFromCustomer(InvoiceRequestDetails details)
+    {
+        EnsureCustomerMayEdit();
+        Apply(details);
+    }
+
+    public void EnsureCustomerMayEdit()
+    {
+        if (!CustomerMayEdit)
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.AlreadyProcessed);
+        }
+    }
+
+    /// <summary>
     /// Dịch vụ and Số tiền of a request without a receipt, corrected while it
     /// waits on staff; one made for a receipt takes them from it.
     /// </summary>
