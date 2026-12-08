@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { Form, Select } from "antd";
+import { Form } from "antd";
 import { toast } from "sonner";
 import { AppDialog } from "@/components/AppDialog";
-import { FloatingField } from "@/components/FloatingField";
 import { t } from "@/lib/i18n";
-import { formatDate, formatMoneyUnit } from "@/utils/format";
 import {
   useCreateInvoiceRequest,
   useInvoiceRequestDraft,
@@ -12,20 +10,22 @@ import {
   useUpdateInvoiceRequest,
   type InvoiceRequestDto,
 } from "../../../api/invoiceRequestApi";
+import { InvoiceRequestCreateFields } from "./InvoiceRequestCreateFields";
 import { InvoiceRequestFormFields } from "./InvoiceRequestFormFields";
 import {
   EMPTY_FORM,
-  formRules,
   fromDraft,
   fromRequest,
   toRequestBody,
   type InvoiceRequestFormState,
 } from "./invoiceRequestForm";
-import { SelectLoading } from "@/components/SelectLoading";
 
-/** "+ Tạo yêu cầu xuất HĐ" for a receipt of the patient, or Chỉnh sửa on a request filed. */
+/**
+ * "+ Tạo yêu cầu" for a receipt — of the open patient, or (patientId null, Tài
+ * chính › Hóa đơn đỏ) of a customer picked in the dialog — or Chỉnh sửa on a request filed.
+ */
 export type InvoiceRequestFormTarget =
-  | { kind: "create"; patientId: string }
+  | { kind: "create"; patientId: string | null }
   | { kind: "edit"; request: InvoiceRequestDto };
 
 interface Props {
@@ -35,9 +35,19 @@ interface Props {
 
 export function InvoiceRequestFormDialog({ target, onClose }: Props) {
   const [form] = Form.useForm<InvoiceRequestFormState>();
+  const [patientId, setPatientId] = useState<string | null>(null);
   const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [openedFor, setOpenedFor] = useState<InvoiceRequestFormTarget | null>(null);
+  // Cleared while rendering, not in an effect: an effect runs after the first render of the
+  // reopened dialog, which would still ask for the last receipt's cached draft and fill the
+  // emptied form with the previous customer's name and phone.
+  if (target !== openedFor) {
+    setOpenedFor(target);
+    setPatientId(target?.kind === "create" ? target.patientId : null);
+    setPaymentId(null);
+  }
   const creating = target?.kind === "create";
-  const options = useInvoiceRequestPaymentOptions(creating ? target.patientId : "", creating);
+  const options = useInvoiceRequestPaymentOptions(creating ? (patientId ?? "") : "", creating);
   const draft = useInvoiceRequestDraft(creating ? paymentId : null);
   const create = useCreateInvoiceRequest();
   const update = useUpdateInvoiceRequest();
@@ -45,7 +55,6 @@ export function InvoiceRequestFormDialog({ target, onClose }: Props) {
   useEffect(() => {
     if (!target) return;
     form.resetFields();
-    setPaymentId(null);
     form.setFieldsValue(target.kind === "edit" ? fromRequest(target.request) : EMPTY_FORM);
   }, [target, form]);
 
@@ -54,6 +63,14 @@ export function InvoiceRequestFormDialog({ target, onClose }: Props) {
   useEffect(() => {
     if (draft.data) form.setFieldsValue(fromDraft(draft.data, form.getFieldsValue(true)));
   }, [draft.data, form]);
+
+  // Another customer: their receipts, and nothing of the one picked before.
+  const handleCustomerChange = (next: string | undefined) => {
+    setPatientId(next ?? null);
+    setPaymentId(null);
+    form.resetFields();
+    form.setFieldsValue({ ...EMPTY_FORM, patientId: next });
+  };
 
   const picked = options.data?.find((option) => option.patientPaymentId === paymentId);
   const summary = target?.kind === "edit" ? target.request : picked;
@@ -91,17 +108,14 @@ export function InvoiceRequestFormDialog({ target, onClose }: Props) {
     >
       <Form form={form} layout="vertical" requiredMark={false} onFinish={handleFinish}>
         {creating && (
-          <FloatingField label={t("Patient:InvoiceRequest:Field:Receipt")} name="patientPaymentId" required rules={formRules().patientPaymentId}>
-            <Select
-              loading={options.isLoading}
-              notFoundContent={options.isLoading ? <SelectLoading /> : t("Patient:InvoiceRequest:NoReceipt")}
-              onChange={(value: string) => setPaymentId(value)}
-              options={(options.data ?? []).map((option) => ({
-                value: option.patientPaymentId,
-                label: `${option.paymentCode} · ${formatDate(option.paidAt)} · ${formatMoneyUnit(option.amount)}`,
-              }))}
-            />
-          </FloatingField>
+          <InvoiceRequestCreateFields
+            pickCustomer={target.patientId === null}
+            customerPicked={Boolean(patientId)}
+            receipts={options.data}
+            loadingReceipts={options.isLoading && Boolean(patientId)}
+            onCustomerChange={handleCustomerChange}
+            onReceiptChange={setPaymentId}
+          />
         )}
         <InvoiceRequestFormFields summary={summary} />
       </Form>

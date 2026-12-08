@@ -15,7 +15,7 @@ import type { InvoiceRequestFormTarget } from "./InvoiceRequestFormDialog";
  * Which dialog is open over the request list, and Sao chép link which needs
  * none. Gated like the server: payment create edits and hands out links,
  * payment finalize sends a request (Xử lý) or withdraws it. Without a patient
- * — Tài chính › Hóa đơn đỏ — the list is only worked, never added to.
+ * — Tài chính › Hóa đơn đỏ — the page's own "+ Tạo yêu cầu" adds to the list.
  */
 export function useInvoiceRequestWorkflow(patientId?: string) {
   const ability = useAbility("payment");

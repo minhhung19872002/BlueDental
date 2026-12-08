@@ -17028,3 +17028,12 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Render Gotenberg: có QR + 2 chữ ký (1.250.000), có QR + 2 chữ ký + 987.654.321 + tên dài, không QR + 2 chữ ký, có QR chưa ký → đều 1 trang; chủ dự án đã duyệt ảnh trước commit.
 - Còn mở (có từ trước, không do QR): cả hai dòng "Viết bằng chữ" xuống 2 dòng (987.654.321) thì dòng "Lưu ý" bị cắt ở mép dưới — template ở HEAD không QR cũng y vậy.
 - Mức retest: 2.
+
+## R-1378 — Hóa đơn đỏ: "+ Tạo yêu cầu" có chọn khách, Làm mới chỉ còn icon (2026-12-08, mức 2: Yêu cầu xuất HĐ)
+- Yêu cầu (BA 2026-12-08, ảnh màn Tài chính › Hóa đơn đỏ): nút Làm mới chỉ còn icon, không cần chữ; nút Tạo mới mở dialog tạo yêu cầu xuất hóa đơn. Đảo quyết định P1811 trước đó (trang này không có Tạo yêu cầu).
+- Trang: "+ Tạo yêu cầu" (chỉ hiện khi có quyền tạo thanh toán) mở cùng `InvoiceRequestFormDialog` với target `{ kind: "create", patientId: null }`. Trên đầu có thêm ô **Khách hàng \*** (`PatientSearchSelect`). **Phiếu thu \*** bị khóa tới khi chọn khách. Đổi khách thì phiếu thu và form làm trống lại. Lưu chỉ bấm được khi đã có phiếu thu. Làm mới = icon ↻, tooltip và aria-label "Làm mới".
+- File mới `InvoiceRequestCreateFields.tsx` (ô Khách hàng + Phiếu thu). Key mới `Patient:InvoiceRequest:PickCustomer` ("Vui lòng chọn khách hàng." / "Please pick a customer.").
+- Lỗi bắt được khi BA dùng thử (trước commit): tạo xong rồi mở lại Tạo yêu cầu thì Họ và tên / SĐT vẫn là của khách trước. Nguyên nhân: khách và phiếu thu được xóa trong effect, chạy sau lần render đầu khi mở lại, nên lần render đó vẫn đọc bản nháp (draft) của phiếu cũ từ cache và điền đè vào form vừa trống. Sửa: xóa ngay trong lúc render khi target đổi. Cùng dialog dùng ở tab Hóa đơn của hồ sơ khách nên ở đó cũng hết lỗi này.
+- E2E `invoice-request-ui` (bước ⑥): tạo yêu cầu từ trang (Phiếu thu khóa, Lưu khóa, chọn khách, chọn phiếu, nhập CCCD + địa chỉ, POST 200 đúng khách, dòng "Mới"); mở lại → Khách hàng / Họ và tên / SĐT trống, Phiếu thu khóa; nút Làm mới không có chữ; dòng vẫn còn sau reload. Chạy trên stack riêng (host :5378 + preview :18378, DB thật, không chặn API): code trước khi sửa đỏ đúng chỗ (Họ và tên = tên khách trước), code đã sửa xanh (39 s).
+- Lưu ý chạy: spec này đỏ ở `openNewSlip` khi bệnh nhân đầu danh sách có nhiều phiếu (đỏ có sẵn). Tạo một bệnh nhân mới trước khi chạy.
+- Mức retest: 2.
