@@ -3,24 +3,34 @@ import { FloatingField } from "@/components/FloatingField";
 import { PatientSearchSelect } from "@/components/SearchSelect";
 import { SelectLoading } from "@/components/SelectLoading";
 import { t } from "@/lib/i18n";
-import { formatDate, formatMoneyUnit } from "@/utils/format";
-import type { InvoiceRequestPaymentOptionDto } from "../../../api/invoiceRequestApi";
 import { formRules } from "./invoiceRequestForm";
 
-interface Props {
-  /** Tài chính › Hóa đơn đỏ has no patient open, so the customer is picked first. */
-  pickCustomer: boolean;
-  customerPicked: boolean;
-  receipts: InvoiceRequestPaymentOptionDto[] | undefined;
-  loadingReceipts: boolean;
-  onCustomerChange: (patientId: string | undefined) => void;
-  onReceiptChange: (patientPaymentId: string) => void;
+export interface ReceiptOption {
+  value: string;
+  label: string;
 }
 
-/** Khách hàng (Hóa đơn đỏ only), then the receipt the invoice is for. */
+interface Props {
+  /** The patient's own tab, or Chỉnh sửa: the customer is set and cannot change. */
+  customerLocked: boolean;
+  customerPicked: boolean;
+  /** A request that has its receipt keeps it (Chỉnh sửa only). */
+  receiptLocked: boolean;
+  receipts: ReceiptOption[];
+  loadingReceipts: boolean;
+  onCustomerChange: (patientId: string | undefined) => void;
+  onReceiptChange: (patientPaymentId: string | undefined) => void;
+}
+
+/**
+ * Khách hàng (required) and Phiếu thu (optional) side by side (BA 2026-12-08, R-1379):
+ * only paid receipts with no live request are offered; with none picked, Dịch vụ and
+ * Số tiền are typed on the sheet below.
+ */
 export function InvoiceRequestCreateFields({
-  pickCustomer,
+  customerLocked,
   customerPicked,
+  receiptLocked,
   receipts,
   loadingReceipts,
   onCustomerChange,
@@ -28,24 +38,20 @@ export function InvoiceRequestCreateFields({
 }: Props) {
   const rules = formRules();
   return (
-    <>
-      {pickCustomer && (
-        <FloatingField label={t("Patient:InvoiceRequest:Col:Customer")} name="patientId" required rules={rules.patientId}>
-          <PatientSearchSelect onChange={onCustomerChange} />
-        </FloatingField>
-      )}
-      <FloatingField label={t("Patient:InvoiceRequest:Field:Receipt")} name="patientPaymentId" required rules={rules.patientPaymentId}>
+    <div className="ir-pick-row">
+      <FloatingField label={t("Patient:InvoiceRequest:Col:Customer")} name="patientId" required rules={rules.patientId}>
+        <PatientSearchSelect disabled={customerLocked} onChange={onCustomerChange} />
+      </FloatingField>
+      <FloatingField label={t("Patient:InvoiceRequest:Field:Receipt")} name="patientPaymentId">
         <Select
-          disabled={!customerPicked}
+          allowClear
+          disabled={!customerPicked || receiptLocked}
           loading={loadingReceipts}
           notFoundContent={loadingReceipts ? <SelectLoading /> : t("Patient:InvoiceRequest:NoReceipt")}
           onChange={onReceiptChange}
-          options={(receipts ?? []).map((option) => ({
-            value: option.patientPaymentId,
-            label: `${option.paymentCode} · ${formatDate(option.paidAt)} · ${formatMoneyUnit(option.amount)}`,
-          }))}
+          options={receipts}
         />
       </FloatingField>
-    </>
+    </div>
   );
 }

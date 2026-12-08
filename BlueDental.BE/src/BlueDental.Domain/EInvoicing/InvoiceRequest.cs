@@ -15,6 +15,11 @@ namespace BlueDental.EInvoicing;
 /// so the list reads without joining it. A receipt has at most one live
 /// (not withdrawn) request.
 /// </para>
+/// <para>
+/// The receipt is optional (BA 2026-12-08, R-1379): without one, staff types
+/// Dịch vụ and Số tiền, and Xử lý bills them as one line. A receipt may be
+/// attached later while the request waits on staff; once attached it stays.
+/// </para>
 /// </summary>
 public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
 {
@@ -26,6 +31,9 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
     public const int MaxAddressLength = 500;
     public const int MaxTaxCodeLength = 20;
     public const int MaxServiceNameLength = 1000;
+
+    /// <summary>A typed Dịch vụ becomes the e-invoice's one line name, which EasyInvoice caps.</summary>
+    public const int MaxTypedServiceNameLength = 300;
     public const int MaxInvoiceNoLength = 50;
     public const int MaxReasonLength = 500;
 
@@ -34,7 +42,8 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
 
     public Guid ClinicBranchId { get; private set; }
     public Guid PatientId { get; private set; }
-    public Guid PatientPaymentId { get; private set; }
+    /// <summary>The receipt it is for; null when staff typed Dịch vụ and Số tiền instead (R-1379).</summary>
+    public Guid? PatientPaymentId { get; private set; }
     public Guid? TreatmentPlanId { get; private set; }
 
     /// <summary>Mã yêu cầu, "YC-HD-0001", numbered per branch.</summary>
@@ -55,10 +64,10 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
     /// <summary>"Khách hàng có lấy hoá đơn giấy không"; null when left unticked.</summary>
     public bool? WantsPaperInvoice { get; private set; }
 
-    /// <summary>Dịch vụ — the receipt's services, as the form shows them.</summary>
+    /// <summary>Dịch vụ — the receipt's services, as the form shows them, or what staff typed.</summary>
     public string ServiceName { get; private set; } = string.Empty;
 
-    /// <summary>Số tiền — the receipt's amount.</summary>
+    /// <summary>Số tiền — the receipt's amount, or what staff typed.</summary>
     public decimal Amount { get; private set; }
 
     public DateTimeOffset RequestedAt { get; private set; }
@@ -86,13 +95,16 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
     /// <summary>Waiting on staff — Mới or Đã hủy: counted in "Cần xử lý", and the only states that edit or send.</summary>
     public bool NeedsAction => Status is InvoiceRequestStatus.Pending or InvoiceRequestStatus.Cancelled;
 
+    /// <summary>Made for a receipt, so Dịch vụ and Số tiền are the receipt's.</summary>
+    public bool HasReceipt => PatientPaymentId != null;
+
     protected InvoiceRequest() { }
 
     public static InvoiceRequest Create(
         Guid id,
         Guid clinicBranchId,
         Guid patientId,
-        Guid patientPaymentId,
+        Guid? patientPaymentId,
         Guid? treatmentPlanId,
         string code,
         InvoiceRequestSource source,
@@ -102,6 +114,11 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
         DateTimeOffset requestedAt)
     {
         Check.NotNullOrWhiteSpace(code, nameof(code), MaxCodeLength);
+        if (patientPaymentId == null)
+        {
+            (serviceName, amount) = TypedCharge(serviceName, amount);
+            treatmentPlanId = null;
+        }
 
         var request = new InvoiceRequest
         {
@@ -127,6 +144,45 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
     {
         EnsureNeedsAction();
         Apply(details);
+    }
+
+    /// <summary>
+    /// Dịch vụ and Số tiền of a request without a receipt, corrected while it
+    /// waits on staff; one made for a receipt takes them from it.
+    /// </summary>
+    public void UpdateCharge(string serviceName, decimal amount)
+    {
+        EnsureNeedsAction();
+        if (HasReceipt)
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.ChargeFromReceipt);
+        }
+
+        (ServiceName, Amount) = TypedCharge(serviceName, amount);
+    }
+
+    /// <summary>
+    /// A receipt picked later for a request made without one (R-1379): from
+    /// then on Dịch vụ and Số tiền are the receipt's. Only while it waits on
+    /// staff, and only once — a request never changes receipt.
+    /// </summary>
+    public void AttachReceipt(Guid patientPaymentId, Guid? treatmentPlanId, string serviceName, decimal amount)
+    {
+        EnsureCanAttachReceipt();
+        PatientPaymentId = patientPaymentId;
+        TreatmentPlanId = treatmentPlanId;
+        ServiceName = Truncate(serviceName, MaxServiceNameLength);
+        Amount = amount;
+    }
+
+    /// <summary>Whether <see cref="AttachReceipt"/> would be refused, asked before the receipt is looked up.</summary>
+    public void EnsureCanAttachReceipt()
+    {
+        EnsureNeedsAction();
+        if (HasReceipt)
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.ChargeFromReceipt);
+        }
     }
 
     /// <summary>
@@ -226,6 +282,29 @@ public class InvoiceRequest : FullAuditedAggregateRoot<Guid>
         CompanyAddress = valid.CompanyAddress;
         Email = valid.Email ?? string.Empty;
         WantsPaperInvoice = valid.WantsPaperInvoice;
+    }
+
+    /// <summary>Typed Dịch vụ (required, one invoice line long) and Số tiền (whole đồng, above zero).</summary>
+    private static (string ServiceName, decimal Amount) TypedCharge(string? serviceName, decimal amount)
+    {
+        var name = serviceName?.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.ServiceRequired);
+        }
+
+        if (name.Length > MaxTypedServiceNameLength)
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.ServiceTooLong)
+                .WithData("Max", MaxTypedServiceNameLength);
+        }
+
+        if (amount <= 0m || amount != decimal.Truncate(amount))
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.AmountRequired);
+        }
+
+        return (name, amount);
     }
 
     private static string RequiredReason(string reason)

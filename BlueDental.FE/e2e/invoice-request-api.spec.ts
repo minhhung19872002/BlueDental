@@ -38,8 +38,10 @@ interface InvoiceRequest {
   code: string;
   status: number;
   source: number;
-  patientPaymentId: string;
+  patientPaymentId: string | null;
   paymentCode: string;
+  serviceName: string;
+  amount: number;
   fullName: string;
   birthYear: number | null;
   phone: string;
@@ -437,6 +439,143 @@ test.describe("F-71 Yêu cầu xuất HĐ — real API", () => {
       expect(form.body.serviceName).not.toBe(slip.serviceName);
     } finally {
       await phone.dispose();
+    }
+  });
+
+  // BA 2026-12-08: Khách hàng is required, Phiếu thu is not. Without one, Dịch
+  // vụ and Số tiền are what staff type; with one, they are the receipt's. Only
+  // a paid receipt (Đã thanh toán) is offered, and Chỉnh sửa may give a
+  // receipt-less request one later — never change it.
+  test("R-1379: a request without a receipt, typed charge, attaching a paid receipt later", async ({ page, browser }) => {
+    await login(page);
+    const { patientId } = await openNewSlip(page);
+    await page.getByRole("tab", { name: "Thanh toán", exact: true }).click();
+    const paid = await collectOnFirstLine(page);
+    const unpaid = await writeOnFirstLine(page);
+    const laterPaid = await collectOnFirstLine(page);
+    const created: string[] = [];
+    const create = (body: Record<string, unknown>) => call(page, REQUESTS, { method: "POST", json: body });
+    const update = (id: string, body: Record<string, unknown>) =>
+      call(page, `${REQUESTS}/${id}`, { method: "PUT", json: body });
+    const expectRefused = (res: { status: number; body: Record<string, unknown> }, code: string, why: string) => {
+      expect(res.status, `${why}: ${JSON.stringify(res.body)}`).toBe(403);
+      expect(errorCode(res.body), why).toBe(code);
+    };
+
+    try {
+      // ── ① Only Đã thanh toán is offered; the customer's own details prefill ──
+      const options = await call(page, `${REQUESTS}/payment-options/${patientId}`);
+      const offered = (options.body as unknown as { patientPaymentId: string }[]).map((o) => o.patientPaymentId);
+      expect(offered).toEqual(expect.arrayContaining([paid.id, laterPaid.id]));
+      expect(offered, "Chưa thanh toán is not offered").not.toContain(unpaid.id);
+
+      const customer = await call(page, `${REQUESTS}/draft/customer/${patientId}`);
+      expect(customer.status, JSON.stringify(customer.body)).toBe(200);
+      const fullName = String(customer.body.fullName);
+      expect(fullName.length).toBeGreaterThan(0);
+      expect((await call(page, `${REQUESTS}/draft/customer/${crypto.randomUUID()}`)).status).toBe(404);
+
+      // ── ② Create without a receipt: Khách hàng, Dịch vụ, Số tiền > 0 ─────────
+      const person = { fullName, nationalId: "012345678", personalAddress: "1379 Đường Thử, Hà Nội" };
+      const typed = { ...person, patientId, serviceName: "  Cạo vôi răng E2E R-1379  ", amount: 1_500_000 };
+      expectRefused(await create({ ...typed, patientId: null }), "BlueDental:InvoiceRequest:0025", "no Khách hàng");
+      expectRefused(await create({ ...typed, serviceName: "   " }), "BlueDental:InvoiceRequest:0019", "blank Dịch vụ");
+      expectRefused(await create({ ...typed, serviceName: null }), "BlueDental:InvoiceRequest:0019", "no Dịch vụ");
+      for (const amount of [null, 0, -5, 1.5]) {
+        expectRefused(await create({ ...typed, amount }), "BlueDental:InvoiceRequest:0020", `Số tiền ${amount}`);
+      }
+      expect((await create({ ...typed, serviceName: "x".repeat(301) })).status, "Dịch vụ over 300").toBe(400);
+      const unknownCustomer = await create({ ...typed, patientId: crypto.randomUUID() });
+      expect(unknownCustomer.status).toBe(404);
+
+      // A receipt must be paid, and the customer's.
+      expectRefused(await create({ ...person, patientId, patientPaymentId: unpaid.id }), "BlueDental:InvoiceRequest:0023", "Chưa thanh toán");
+      const patients = await call(page, `/api/v1/app/patients?MaxResultCount=20&ClinicBranchId=${paid.clinicBranchId}`);
+      const otherPatient = (patients.body.items as { id: string }[]).map((p) => p.id).find((id) => id !== patientId);
+      expect(otherPatient, "a second patient in the branch").toBeDefined();
+      expectRefused(
+        await create({ ...person, patientId: otherPatient, patientPaymentId: paid.id }),
+        "BlueDental:InvoiceRequest:0024",
+        "another customer's receipt",
+      );
+
+      const made = await create(typed);
+      expect(made.status, JSON.stringify(made.body)).toBe(200);
+      const typedId = String(made.body.id);
+      created.push(typedId);
+      const read = (await call(page, `${REQUESTS}/${typedId}`)).body as unknown as InvoiceRequest;
+      expect([read.patientPaymentId, read.paymentCode], "no receipt, no code").toEqual([null, ""]);
+      expect([read.serviceName, read.amount], "Dịch vụ trimmed, Số tiền as typed").toEqual(["Cạo vôi răng E2E R-1379", 1_500_000]);
+      expect([read.status, read.source, read.fullName]).toEqual([STATUS.Pending, 2, fullName]);
+      expect(made.body.clinicBranchId, "it belongs to the customer's branch").toBe(paid.clinicBranchId);
+      const listed = await call(page, `${REQUESTS}?patientId=${patientId}&openOnly=true&maxResultCount=50`);
+      expect((listed.body.items as InvoiceRequest[]).map((r) => r.id), "on the Hóa đơn tab").toContain(typedId);
+
+      // Xử lý reads the buyer before anything is sent — a 9-digit CCCD stops it here too.
+      expectRefused(await call(page, `${REQUESTS}/${typedId}/process`, { method: "POST" }), "BlueDental:InvoiceRequest:0017", "Xử lý");
+      expect((await call(page, `${REQUESTS}/${typedId}`)).body.status).toBe(STATUS.Pending);
+
+      // ── ③ Chỉnh sửa corrects the typed charge, with the same rules ──────────
+      expectRefused(await update(typedId, { ...person, serviceName: "Sửa", amount: 0 }), "BlueDental:InvoiceRequest:0020", "edit to 0");
+      expectRefused(await update(typedId, { ...person, serviceName: "", amount: 10 }), "BlueDental:InvoiceRequest:0019", "edit to blank");
+      const corrected = await update(typedId, { ...person, serviceName: "Tẩy trắng E2E R-1379", amount: 2_000_000 });
+      expect(corrected.status, JSON.stringify(corrected.body)).toBe(200);
+      const reread = (await call(page, `${REQUESTS}/${typedId}`)).body;
+      expect([reread.serviceName, reread.amount, reread.patientPaymentId]).toEqual(["Tẩy trắng E2E R-1379", 2_000_000, null]);
+
+      // ── ④ …and may give it a paid receipt of the customer, which then rules ──
+      expectRefused(await update(typedId, { ...person, patientPaymentId: unpaid.id }), "BlueDental:InvoiceRequest:0023", "attach unpaid");
+      const receiptDraft = await call(page, `${REQUESTS}/draft/${paid.id}`);
+      const attached = await update(typedId, { ...person, patientPaymentId: paid.id, serviceName: "Bỏ qua", amount: 1 });
+      expect(attached.status, JSON.stringify(attached.body)).toBe(200);
+      const withReceipt = (await call(page, `${REQUESTS}/${typedId}`)).body as unknown as InvoiceRequest;
+      expect([withReceipt.patientPaymentId, withReceipt.paymentCode]).toEqual([paid.id, paid.code]);
+      expect([withReceipt.serviceName, withReceipt.amount], "the receipt's charge, not the typed one").toEqual([
+        String(receiptDraft.body.serviceName),
+        paid.amount,
+      ]);
+      const after = await call(page, `${REQUESTS}/payment-options/${patientId}`);
+      expect((after.body as unknown as { patientPaymentId: string }[]).map((o) => o.patientPaymentId), "a requested receipt leaves the list")
+        .not.toContain(paid.id);
+      expectRefused(await create({ ...person, patientId, patientPaymentId: paid.id }), "BlueDental:InvoiceRequest:0008", "second request on it");
+
+      // Never changed, nor its charge typed over; an edit that leaves it out keeps it.
+      expectRefused(await update(typedId, { ...person, patientPaymentId: laterPaid.id }), "BlueDental:InvoiceRequest:0022", "change receipt");
+      const kept = await update(typedId, { ...person, serviceName: "Gõ đè", amount: 9 });
+      expect(kept.status, JSON.stringify(kept.body)).toBe(200);
+      expect([kept.body.patientPaymentId, kept.body.amount, kept.body.serviceName]).toEqual([paid.id, paid.amount, withReceipt.serviceName]);
+
+      // ── ⑤ Only while it waits on staff: Chờ xử lý refuses, Đã hủy takes one ──
+      const second = await create({ ...typed, serviceName: "Lấy cao răng E2E R-1379", amount: 300_000 });
+      expect(second.status, JSON.stringify(second.body)).toBe(200);
+      const secondId = String(second.body.id);
+      created.push(secondId);
+      forceStatus(secondId, STATUS.Processing, `,"ProcessedAt"=now()`);
+      expectRefused(await update(secondId, { ...person, patientPaymentId: laterPaid.id }), "BlueDental:InvoiceRequest:0009", "attach on Chờ xử lý");
+      forceStatus(secondId, STATUS.Cancelled, `,"Reason"='EasyInvoice: e2e hủy'`);
+      const onCancelled = await update(secondId, { ...person, patientPaymentId: laterPaid.id });
+      expect(onCancelled.status, JSON.stringify(onCancelled.body)).toBe(200);
+      expect([onCancelled.body.patientPaymentId, onCancelled.body.amount]).toEqual([laterPaid.id, laterPaid.amount]);
+
+      // The attached receipt binds it like any other: Hủy phiếu closes the request (R-915).
+      const cancel = await call(page, `${PAYMENTS_API}/${laterPaid.id}/cancel`, { method: "POST", json: { reasonCode: 4, reason: "e2e R-1379" } });
+      expect(cancel.status, JSON.stringify(cancel.body)).toBeLessThan(300);
+      expect((await call(page, `${REQUESTS}/${secondId}`)).body.status).toBe(STATUS.Withdrawn);
+
+      // ── ⑥ Another branch neither reads the customer nor files for them ──────
+      const other = await browser.newContext();
+      try {
+        const branch2 = await other.newPage();
+        await login(branch2, BRANCH2_USER);
+        expect((await call(branch2, `${REQUESTS}/draft/customer/${patientId}`)).status, "branch 2 reads the customer").toBe(403);
+        const foreign = await call(branch2, REQUESTS, { method: "POST", json: typed });
+        expect(foreign.status, `branch 2 files a typed request: ${JSON.stringify(foreign.body)}`).toBe(403);
+        expect((await call(branch2, `${REQUESTS}/${typedId}`)).status).toBe(403);
+      } finally {
+        await other.close();
+      }
+    } finally {
+      await withdrawAll(page, created);
     }
   });
 });

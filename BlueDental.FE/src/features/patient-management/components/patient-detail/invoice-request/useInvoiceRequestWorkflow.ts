@@ -51,8 +51,9 @@ export function useInvoiceRequestWorkflow(patientId?: string) {
     followDetail(updated);
   };
 
-  const handleCopyLink = (request: InvoiceRequestDto) =>
-    link.mutate(request.patientPaymentId, {
+  const handleCopyLink = ({ patientPaymentId }: InvoiceRequestDto) => {
+    if (!patientPaymentId) return;
+    link.mutate(patientPaymentId, {
       onSuccess: async ({ url, expiresAt }) => {
         try {
           await navigator.clipboard.writeText(url);
@@ -63,6 +64,7 @@ export function useInvoiceRequestWorkflow(patientId?: string) {
         }
       },
     });
+  };
 
   const handleEdit = (request: InvoiceRequestDto) => {
     setDetail(null);

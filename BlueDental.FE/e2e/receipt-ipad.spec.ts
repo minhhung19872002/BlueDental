@@ -339,6 +339,8 @@ test.describe.serial("iPad ký phiếu thu", () => {
       await ipad.getByLabel("Họ và tên").fill(buyer);
       await ipad.getByLabel("Số điện thoại").fill("0901234567");
       await ipad.getByLabel("Số CCCD").fill("079123456789");
+      // A CCCD is the buyer's tax code: the invoice needs their address too (R-1248).
+      await ipad.getByLabel("Địa chỉ").fill("12 Đường Thử, Quận 1, TP.HCM");
       await ipad.getByRole("button", { name: "Lưu" }).click();
       await expect(ipad.getByText("Đã gửi thông tin xuất hóa đơn")).toBeVisible();
 

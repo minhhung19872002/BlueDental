@@ -221,3 +221,34 @@ thì mình hoàn thành, nó hủy mình hủy là dc".
 Tests: `e2e/invoice-request-api.spec.ts` 3/3, `e2e/invoice-request-ui.spec.ts`
 1/1 (states 2/4/5 set in SQL — no real invoice is ever sent),
 `e2e/header-navigation.spec.ts` 10/10.
+
+## R-1379 (BA 2026-12-08) — Khách hàng bắt buộc, Phiếu thu không bắt buộc
+
+- The Tạo yêu cầu / Chỉnh sửa dialog has two boxes on one row: **Khách hàng \***
+  and **Phiếu thu**.
+  - From the patient's Hóa đơn tab the customer is preset and locked.
+  - On `/invoice-requests` staff pick the customer. Picking another customer
+    empties the receipt and the form.
+  - Picking a customer fills Họ và tên / SĐT / CCCD / Địa chỉ / Email
+    (`GET draft/customer/{patientId}`).
+- Only Đã thanh toán receipts are offered (`payment-options` = Completed, no
+  live request). The server refuses an unpaid receipt (0023), another
+  customer's (0024) and another branch's (0026).
+- With no receipt, Dịch vụ (required, max 300, 0019/0021) and Số tiền
+  (required, whole đồng, > 0, 0020) are typed in. With a receipt, both are the
+  receipt's and read-only.
+- Xử lý on a request without a receipt sends one line: Dịch vụ × 1, Số tiền VAT
+  included, at the branch's rate. It goes under the request's own invoice row
+  (`ElectronicInvoice.InvoiceRequestId`, ikey `bd-req-{id}`) and never blocks
+  billing the slip or its receipts.
+- Chỉnh sửa (Mới / Đã hủy) may give a receipt-less request a receipt; the
+  request then takes that receipt's Dịch vụ / Số tiền. A request never changes
+  its receipt (0022), and attaching one while Chờ xử lý is refused (0009). An
+  update that leaves the receipt out keeps it.
+- The QR page and the iPad station are unchanged: they always start from a
+  receipt.
+
+Tests: `e2e/invoice-request-api.spec.ts` 4/4, `e2e/invoice-request-ui.spec.ts`
+2/2, `e2e/receipt-ipad.spec.ts` 6/6. A valid receipt-less Xử lý is not run
+end-to-end, because local falls back to a real EasyInvoice account. It is
+covered up to the pre-send refusal (0017) and by the domain tests.

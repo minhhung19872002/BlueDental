@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { login } from "./fixtures/auth";
 import { sqlScalar } from "./fixtures/chatApi";
-import { call, collectOnFirstLine, openNewSlip } from "./fixtures/ledgerReceipt";
+import { call, collectOnFirstLine, openNewSlip, writeOnFirstLine } from "./fixtures/ledgerReceipt";
 
 /**
  * F-71 Yêu cầu xuất HĐ through the screens (BA 2026-10-12, flow P1811): the
@@ -279,6 +279,149 @@ test.describe("F-71 Yêu cầu xuất HĐ — screens", () => {
       await expect(rowOf(page, qrCode).locator(".ir-status")).toHaveText("Đã hủy yêu cầu");
       await expect(rowOf(page, staffRequest.code).locator(".ir-status")).toHaveText("Đã xuất HĐ");
       await expect(rowOf(page, pageRequest.code)).toContainText(fromPage.code);
+    } finally {
+      for (const id of created) {
+        await call(page, `${REQUESTS}/${id}/withdraw`, { method: "POST", json: { reason: "e2e cleanup" } });
+      }
+    }
+  });
+
+  // BA 2026-12-08: Khách hàng (required) and Phiếu thu (optional) side by side.
+  // From the patient the customer is picked and locked; only Đã thanh toán
+  // receipts are offered; without one Dịch vụ and Số tiền are typed, with one
+  // they are the receipt's. Chỉnh sửa may add the receipt later.
+  test("R-1379: Tạo yêu cầu without a receipt, typed Dịch vụ / Số tiền, receipt added on Chỉnh sửa", async ({ page }) => {
+    await login(page);
+    const { patientId } = await openNewSlip(page);
+    await page.getByRole("tab", { name: "Thanh toán", exact: true }).click();
+    const paid = await collectOnFirstLine(page);
+    const unpaid = await writeOnFirstLine(page);
+    const patients = await call(page, `/api/v1/app/patients?MaxResultCount=20&ClinicBranchId=${paid.clinicBranchId}`);
+    const people = patients.body.items as { id: string; patientCode: string; fullName: string }[];
+    const customer = people.find((p) => p.id === patientId) ?? (await call(page, `/api/v1/app/patients/${patientId}`)).body;
+    const customerCode = String(customer.patientCode);
+    const other = people.find((p) => p.id !== patientId && p.patientCode);
+    expect(other, "a second customer in the branch").toBeDefined();
+    const created: string[] = [];
+
+    try {
+      // ── ① From the patient: the customer is theirs and locked, the receipt optional ──
+      await page.goto(`/patient/${patientId}?tab=invoice`);
+      await page.getByRole("button", { name: "Tạo yêu cầu" }).click();
+      const dialog = page.getByRole("dialog", { name: /Tạo yêu cầu/ });
+      await expect(dialog).toBeVisible();
+      const customerField = dialog.locator(".floating-field").filter({ hasText: "Khách hàng" }).first();
+      await expect(customerField).toContainText(customerCode);
+      await expect(customerField.locator(".ss-wrapper")).toHaveClass(/ss-wrapper--disabled/);
+      const pick = dialog.locator(".ir-pick-row");
+      await expect(customerField.locator(".floating-field-required"), "Khách hàng is required").toHaveText("*");
+      await expect(pick.locator(".floating-field").nth(1).locator(".floating-field-required"), "Phiếu thu is not").toHaveCount(0);
+      const [customerBox, receiptBox] = [await pick.locator(".floating-field").nth(0).boundingBox(), await pick.locator(".floating-field").nth(1).boundingBox()];
+      expect(Math.abs((customerBox?.y ?? 0) - (receiptBox?.y ?? 1)), "Khách hàng and Phiếu thu on one row").toBeLessThan(2);
+      // The customer's own details are there before any receipt.
+      await expect(dialog.getByLabel("Họ và tên")).toHaveValue(String(customer.fullName));
+
+      // Only Đã thanh toán is offered.
+      const receiptPicker = dialog.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "Phiếu thu" }) });
+      await expect(receiptPicker).not.toHaveClass(/ant-select-disabled/);
+      await dialog.getByRole("combobox", { name: "Phiếu thu" }).click();
+      const options = page.locator(".ant-select-dropdown:visible .ant-select-item-option");
+      await expect(options.filter({ hasText: paid.code })).toHaveCount(1);
+      await expect(options.filter({ hasText: unpaid.code }), "Chưa thanh toán is not offered").toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      // ── ② No receipt: Dịch vụ and Số tiền are typed, both required, Số tiền > 0 ──
+      const service = dialog.getByLabel(/^Dịch vụ/);
+      const amount = dialog.getByLabel(/^Số tiền/);
+      await dialog.getByLabel("Căn cước công dân").fill("012345678");
+      await dialog.getByLabel(/^Địa chỉ cá nhân/).fill("1379 Đường Thử, Hà Nội");
+      await dialog.getByRole("button", { name: "Lưu" }).click();
+      await expect(dialog.getByText("Không chọn phiếu thu thì vui lòng nhập Dịch vụ.")).toBeVisible();
+      await expect(dialog.getByText(/Không chọn phiếu thu thì Số tiền phải lớn hơn 0/)).toBeVisible();
+      await amount.fill("0");
+      await service.fill("Nhổ răng khôn E2E R-1379");
+      await dialog.getByRole("button", { name: "Lưu" }).click();
+      await expect(dialog.getByText(/Không chọn phiếu thu thì Số tiền phải lớn hơn 0/)).toBeVisible();
+      await amount.fill("1250000");
+      await expect(amount).toHaveValue("1.250.000");
+      const posted = page.waitForResponse((res) => res.url().endsWith(REQUESTS) && res.request().method() === "POST");
+      await dialog.getByRole("button", { name: "Lưu" }).click();
+      const createdRes = await posted;
+      expect(createdRes.status(), await createdRes.text()).toBe(200);
+      const typed = (await createdRes.json()) as { id: string; code: string; patientPaymentId: string | null; amount: number };
+      created.push(typed.id);
+      expect([typed.patientPaymentId, typed.amount]).toEqual([null, 1_250_000]);
+      await expect(dialog).toBeHidden();
+
+      // The row and its detail carry no receipt (no code, no QR link to copy).
+      const row = rowOf(page, typed.code);
+      await expect(row.locator(".ir-status")).toHaveText("Mới");
+      await expect(row).not.toContainText(paid.code);
+      await row.getByRole("button", { name: "Chi tiết" }).click();
+      const detail = page.getByRole("dialog", { name: "Chi tiết yêu cầu xuất hóa đơn" });
+      await expect(detail.locator(".inv-paper")).toContainText("Nhổ răng khôn E2E R-1379");
+      await expect(detail.locator(".inv-paper")).toContainText("1.250.000");
+      await expect(detail.getByText(/^Phiếu thu:/)).toHaveCount(0);
+      await expect(detail.getByRole("button", { name: "Sao chép link QR" })).toHaveCount(0);
+
+      // ── ③ Chỉnh sửa: pick the paid receipt — its Dịch vụ / Số tiền replace the typed ones ──
+      await detail.getByRole("button", { name: "Chỉnh sửa" }).click();
+      const edit = page.getByRole("dialog", { name: "Sửa yêu cầu xuất hóa đơn" });
+      await expect(edit).toBeVisible();
+      // The closing Chi tiết hands focus back to its row button when its animation ends,
+      // which would shut a dropdown opened before then.
+      await expect(detail).toBeHidden();
+      await expect(edit.getByLabel(/^Dịch vụ/)).toHaveValue("Nhổ răng khôn E2E R-1379");
+      await expect(edit.locator(".floating-field").filter({ hasText: "Khách hàng" }).first().locator(".ss-wrapper")).toHaveClass(/ss-wrapper--disabled/);
+      await edit.getByRole("combobox", { name: "Phiếu thu" }).click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: paid.code }).click();
+      await expect(edit.getByLabel(/^Dịch vụ/), "read from the receipt now").toHaveCount(0);
+      await expect(edit.getByLabel(/^Số tiền/)).toHaveCount(0);
+      await expect(edit.locator(".inv-paper")).toContainText(paid.amount.toLocaleString("vi-VN"));
+      const put = page.waitForResponse((res) => res.url().includes(`${REQUESTS}/${typed.id}`) && res.request().method() === "PUT");
+      await edit.getByRole("button", { name: "Lưu" }).click();
+      const putRes = await put;
+      expect(putRes.status(), await putRes.text()).toBe(200);
+      expect(((await putRes.json()) as { patientPaymentId: string }).patientPaymentId).toBe(paid.id);
+      await expect(edit).toBeHidden();
+
+      // ── ④ Read back after a reload; the receipt can no longer be changed ──
+      await page.reload();
+      await expect(rowOf(page, typed.code)).toContainText(paid.code);
+      await rowOf(page, typed.code).getByRole("button", { name: "Chi tiết" }).click();
+      await expect(detail.getByText(`Phiếu thu: ${paid.code}`)).toBeVisible();
+      await detail.getByRole("button", { name: "Chỉnh sửa" }).click();
+      await expect(edit).toBeVisible();
+      await expect(detail).toBeHidden();
+      await expect(edit.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: "Phiếu thu" }) })).toHaveClass(/ant-select-disabled/);
+      await expect(edit.getByRole("combobox", { name: "Phiếu thu" }).locator("xpath=ancestor::div[contains(@class,'ant-select')][1]")).toContainText(paid.code);
+      await edit.getByRole("button", { name: "Huỷ" }).click();
+      await expect(edit).toBeHidden();
+
+      // ── ⑤ Hóa đơn đỏ: changing the customer starts the form over ────────────
+      await page.goto("/invoice-requests");
+      await page.getByRole("button", { name: "Tạo yêu cầu" }).click();
+      const pageDialog = page.getByRole("dialog", { name: /Tạo yêu cầu/ });
+      const pageCustomer = pageDialog.locator(".floating-field").filter({ hasText: "Khách hàng" }).first();
+      const pickCustomer = async (code: string) => {
+        await pageCustomer.getByRole("combobox").click();
+        await page.locator("#ss-portal-dropdown .ss-search-input").fill(code);
+        await page.locator("#ss-portal-dropdown [role=option]").filter({ hasText: code }).first().click();
+        await expect(pageCustomer).toContainText(code);
+      };
+      await pickCustomer(customerCode);
+      await expect(pageDialog.getByLabel("Họ và tên")).toHaveValue(String(customer.fullName));
+      await pageDialog.getByLabel(/^Dịch vụ/).fill("Sẽ bị xóa");
+      await pageDialog.getByLabel(/^Số tiền/).fill("500000");
+      await pickCustomer(String(other?.patientCode));
+      await expect(pageDialog.getByLabel(/^Dịch vụ/)).toHaveValue("");
+      await expect(pageDialog.getByLabel(/^Số tiền/)).toHaveValue("");
+      await expect(pageDialog.getByLabel("Họ và tên")).toHaveValue(String(other?.fullName));
+      await pageDialog.getByRole("combobox", { name: "Phiếu thu" }).click();
+      await expect(page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: paid.code }), "the first customer's receipts are gone").toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await pageDialog.getByRole("button", { name: "Huỷ" }).click();
+      await expect(pageDialog).toBeHidden();
     } finally {
       for (const id of created) {
         await call(page, `${REQUESTS}/${id}/withdraw`, { method: "POST", json: { reason: "e2e cleanup" } });

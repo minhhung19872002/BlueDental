@@ -17037,3 +17037,25 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - E2E `invoice-request-ui` (bước ⑥): tạo yêu cầu từ trang (Phiếu thu khóa, Lưu khóa, chọn khách, chọn phiếu, nhập CCCD + địa chỉ, POST 200 đúng khách, dòng "Mới"); mở lại → Khách hàng / Họ và tên / SĐT trống, Phiếu thu khóa; nút Làm mới không có chữ; dòng vẫn còn sau reload. Chạy trên stack riêng (host :5378 + preview :18378, DB thật, không chặn API): code trước khi sửa đỏ đúng chỗ (Họ và tên = tên khách trước), code đã sửa xanh (39 s).
 - Lưu ý chạy: spec này đỏ ở `openNewSlip` khi bệnh nhân đầu danh sách có nhiều phiếu (đỏ có sẵn). Tạo một bệnh nhân mới trước khi chạy.
 - Mức retest: 2.
+
+## R-1379 — Tạo yêu cầu xuất HĐ: Khách hàng bắt buộc, Phiếu thu không bắt buộc (2026-12-08, mức 2: Yêu cầu xuất HĐ)
+- Yêu cầu (BA 2026-12-08, 2 ảnh): hai ô chọn trên cùng một hàng, **Khách hàng \*** (bắt buộc) và **Phiếu thu** (không bắt buộc). Mở từ hồ sơ khách thì Khách hàng tự chọn sẵn và bị khóa. Mở từ Tài chính › Hóa đơn đỏ thì người dùng tự chọn khách. Chỉ cho chọn phiếu thu đã thanh toán. Chọn khách xong, thông tin cơ bản của khách tự điền xuống form. Không chọn phiếu thu thì Dịch vụ và Số tiền lấy theo những gì người dùng nhập trên form.
+- Hai điểm đã xác nhận với BA: (1) Xử lý một yêu cầu không có phiếu thu sẽ xuất 1 dòng hóa đơn theo Dịch vụ và Số tiền đã nhập (số tiền đã gồm VAT, theo thuế suất của chi nhánh); (2) Chỉnh sửa được gắn thêm phiếu thu khi yêu cầu đang Mới hoặc Đã hủy. Trang QR và trạm iPad giữ nguyên, không đổi.
+- Thay đổi ở BE:
+  - `InvoiceRequest.PatientPaymentId` cho phép null. Thêm `UpdateCharge` để sửa Dịch vụ/Số tiền đã nhập: tối đa 300 ký tự, số tiền > 0 và là số nguyên đồng. Thêm `AttachReceipt` / `EnsureCanAttachReceipt`: chỉ khi trạng thái Mới hoặc Đã hủy; yêu cầu đã có phiếu thì không đổi được phiếu.
+  - `ElectronicInvoice.InvoiceRequestId`: hóa đơn của yêu cầu không có phiếu thu dùng ikey `bd-req-{id}`. Hóa đơn này không chặn việc xuất HĐ theo phiếu hay theo cả phiếu điều trị. Bước đồng bộ tìm lại đúng YC-HD theo cột này.
+  - Migration `20261208053502_InvoiceRequestOptionalReceiptR1379`.
+  - Endpoint mới `GET invoice-requests/draft/customer/{patientId}` (quyền `payment.read`, kiểm tra chi nhánh).
+  - `payment-options` giờ chỉ trả phiếu thu Completed.
+  - Mã lỗi mới: 0019 thiếu Dịch vụ, 0020 Số tiền không hợp lệ, 0021 Dịch vụ quá dài, 0022 đổi phiếu thu, 0023 phiếu chưa thanh toán, 0024 phiếu của khách khác, 0025 thiếu Khách hàng, 0026 phiếu của chi nhánh khác.
+- Thay đổi ở FE (`InvoiceRequestCreateFields` / `FormDialog` / `FormFields`):
+  - Hàng `.ir-pick-row` chứa 2 ô. Khi đã chọn phiếu thu, Dịch vụ và Số tiền là chữ chỉ đọc lấy theo phiếu. Khi không chọn phiếu, hai ô nhập bắt buộc; Số tiền dùng `CurrencyInput`.
+  - Chỉnh sửa trên yêu cầu đã có phiếu thì ô Phiếu thu bị khóa và hiện mã phiếu.
+  - Danh sách và Chi tiết của yêu cầu không có phiếu không hiện mã phiếu và không có nút "Sao chép link QR".
+- E2E (stack thật: preview :8141 → host :5000 → PostgreSQL, không chặn API):
+  - `invoice-request-api` 4/4. Test mới R-1379 kiểm: options chỉ gồm phiếu đã trả; lỗi 0019/0020/0021(400)/0023/0024/0025, khách lạ 404; tạo yêu cầu không phiếu; Xử lý bị từ chối trước khi gửi (CCCD 9 số → 0017); sửa giá trị đã nhập; gắn phiếu chưa trả → 0023; gắn phiếu đã trả → lấy Dịch vụ/Số tiền theo phiếu, phiếu rời khỏi options; tạo trùng → 0008; đổi phiếu → 0022; Chờ xử lý → 0009; Đã hủy thì gắn được; hủy phiếu thu → yêu cầu chuyển Đã hủy yêu cầu; chi nhánh 2 → 403.
+  - `invoice-request-ui` 2/2. Test mới kiểm: khách bị khóa, dấu `*` chỉ ở Khách hàng, hai ô cùng hàng, tự điền họ tên, options không có phiếu chưa trả, lỗi bắt buộc và Số tiền 0, hiển thị 1.250.000; Chỉnh sửa gắn phiếu → PUT 200; sau reload phiếu bị khóa; trên trang Hóa đơn đỏ đổi khách thì xóa Dịch vụ/Số tiền.
+  - Lỗi test gặp khi viết: dropdown Phiếu thu đóng ngay sau khi mở. Nguyên nhân: Chi tiết đóng xong mới trả focus về nút ở dòng, nên spec phải chờ Chi tiết ẩn hẳn rồi mới bấm. Người dùng thật không bị, vì không ai bấm trong lúc hộp đang đóng.
+  - Spec khác: `receipt-ipad` 6/6 (spec bổ sung điền Địa chỉ — test "khách yêu cầu xuất hóa đơn trên iPad" đỏ từ R-1248 do 0018), `data-migration-api`, `payment-from-slip`, `header-navigation` xanh. Domain.Tests EInvoicing 113/113.
+- Chưa kiểm: Xử lý thật trên một yêu cầu không phiếu hợp lệ. Lý do: local có tài khoản EasyInvoice dự phòng trong appsettings, nên nếu chạy sẽ gửi hóa đơn thật. Mới kiểm tới bước bị từ chối trước khi gửi, cùng với unit test phần domain.
+- Mức retest: 2 (+ receipt-ipad, payment-from-slip vì đổi lọc phiếu thu).

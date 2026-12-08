@@ -70,7 +70,11 @@ public class InvoiceRequestSources(
         return payment;
     }
 
-    /// <summary>The receipt's patient's payments that may get a request and have none live.</summary>
+    /// <summary>
+    /// The patient's paid receipts (Đã thanh toán — BA 2026-12-08, R-1379) that
+    /// may get a request and have none live; Chưa thanh toán and the legacy
+    /// "Đã xuất phiếu" are not offered.
+    /// </summary>
     public async Task<List<PatientPayment>> OpenPaymentsAsync(Guid patientId)
     {
         List<PatientPayment> list;
@@ -78,14 +82,16 @@ public class InvoiceRequestSources(
         {
             var query = await payments.WithDetailsAsync(x => x.Lines);
             list = await executer.ToListAsync(query
-                .Where(x => x.PatientId == patientId && x.Kind == PatientPaymentKind.Payment && !x.IsImported)
+                .Where(x => x.PatientId == patientId && x.Kind == PatientPaymentKind.Payment && !x.IsImported
+                    && x.Status == PatientPaymentStatus.Completed)
                 .OrderByDescending(x => x.PaidAt));
         }
 
         var ids = list.Select(x => x.Id).ToList();
         var taken = (await requests.GetQueryableAsync())
-            .Where(r => ids.Contains(r.PatientPaymentId) && r.Status != InvoiceRequestStatus.Withdrawn)
-            .Select(r => r.PatientPaymentId);
+            .Where(r => r.PatientPaymentId != null && ids.Contains(r.PatientPaymentId.Value)
+                && r.Status != InvoiceRequestStatus.Withdrawn)
+            .Select(r => r.PatientPaymentId!.Value);
         var takenIds = (await executer.ToListAsync(taken)).ToHashSet();
         return list.Where(x => !takenIds.Contains(x.Id)).ToList();
     }

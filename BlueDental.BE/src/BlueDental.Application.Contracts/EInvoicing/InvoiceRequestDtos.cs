@@ -10,7 +10,9 @@ public class InvoiceRequestDto : EntityDto<Guid>
 {
     public Guid ClinicBranchId { get; set; }
     public Guid PatientId { get; set; }
-    public Guid PatientPaymentId { get; set; }
+
+    /// <summary>Null when staff typed Dịch vụ and Số tiền instead of picking a receipt (R-1379).</summary>
+    public Guid? PatientPaymentId { get; set; }
     public Guid? TreatmentPlanId { get; set; }
 
     public string Code { get; set; } = string.Empty;
@@ -23,7 +25,7 @@ public class InvoiceRequestDto : EntityDto<Guid>
     public string PatientCode { get; set; } = string.Empty;
     public string PatientName { get; set; } = string.Empty;
 
-    /// <summary>Mã phiếu thu.</summary>
+    /// <summary>Mã phiếu thu; empty when it has no receipt.</summary>
     public string PaymentCode { get; set; } = string.Empty;
 
     public string FullName { get; set; } = string.Empty;
@@ -91,7 +93,7 @@ public class GetInvoiceRequestStatsInput
     public Guid? ClinicBranchId { get; set; }
 }
 
-/// <summary>A receipt the create dialog may pick: a payment, not a refund, not cancelled, not yet requested.</summary>
+/// <summary>A receipt the create dialog may pick: a paid payment (Đã thanh toán), not a refund, not yet requested.</summary>
 public class InvoiceRequestPaymentOptionDto
 {
     public Guid PatientPaymentId { get; set; }
@@ -110,10 +112,13 @@ public class InvoiceRequestLinkDto
     public DateTimeOffset? SubmittedAt { get; set; }
 }
 
-/// <summary>The create dialog prefilled from the patient and the receipt.</summary>
+/// <summary>
+/// The create dialog prefilled from the patient and, when one is picked, the
+/// receipt; without a receipt the receipt fields stay empty (R-1379).
+/// </summary>
 public class InvoiceRequestDraftDto
 {
-    public Guid PatientPaymentId { get; set; }
+    public Guid? PatientPaymentId { get; set; }
     public string PaymentCode { get; set; } = string.Empty;
     public string ServiceName { get; set; } = string.Empty;
     public decimal Amount { get; set; }
@@ -163,13 +168,45 @@ public class InvoiceRequestFormDto
     public bool? WantsPaperInvoice { get; set; }
 }
 
-/// <summary>"+ Tạo yêu cầu xuất HĐ" — staff keys the form in for a receipt.</summary>
+/// <summary>
+/// "+ Tạo yêu cầu" — staff keys the form in for a customer (Khách hàng), with
+/// a paid receipt or, without one, the Dịch vụ and Số tiền they type (R-1379).
+/// </summary>
 public class CreateInvoiceRequestDto : InvoiceRequestFormDto
 {
-    public Guid PatientPaymentId { get; set; }
+    /// <summary>Khách hàng; required without a receipt, and must be the receipt's patient with one.</summary>
+    public Guid? PatientId { get; set; }
+
+    public Guid? PatientPaymentId { get; set; }
+
+    /// <summary>Dịch vụ without a receipt; ignored with one.</summary>
+    [StringLength(InvoiceRequestFormLimits.MaxTypedServiceNameLength)]
+    public string? ServiceName { get; set; }
+
+    /// <summary>Số tiền without a receipt (whole đồng, above 0); ignored with one.</summary>
+    public decimal? Amount { get; set; }
 }
 
-public class UpdateInvoiceRequestDto : InvoiceRequestFormDto;
+/// <summary>
+/// Chỉnh sửa. A request without a receipt may get one (it then takes the
+/// receipt's Dịch vụ and Số tiền) or have its typed ones corrected; one made
+/// for a receipt keeps it.
+/// </summary>
+public class UpdateInvoiceRequestDto : InvoiceRequestFormDto
+{
+    public Guid? PatientPaymentId { get; set; }
+
+    [StringLength(InvoiceRequestFormLimits.MaxTypedServiceNameLength)]
+    public string? ServiceName { get; set; }
+
+    public decimal? Amount { get; set; }
+}
+
+public static class InvoiceRequestFormLimits
+{
+    /// <summary>Same as the domain's: the typed Dịch vụ becomes the e-invoice line name.</summary>
+    public const int MaxTypedServiceNameLength = 300;
+}
 
 /// <summary>Hủy yêu cầu.</summary>
 public class InvoiceRequestReasonDto

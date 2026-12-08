@@ -2,19 +2,27 @@ import type { Rule } from "antd/es/form";
 import { t } from "@/lib/i18n";
 import { invoiceCompanyRules } from "@/utils/invoiceCompanyRules";
 import type {
-  InvoiceRequestDraftDto,
+  InvoiceRequestCharge,
+  InvoiceRequestCustomerDraftDto,
   InvoiceRequestDto,
   InvoiceRequestFormValues,
 } from "../../../api/invoiceRequestApi";
+
+/** The e-invoice line's name: the server's InvoiceRequestFormLimits. */
+export const MAX_TYPED_SERVICE_LENGTH = 300;
 
 /**
  * What the dialog's AntD form holds; the server checks every field again.
  * Only the lines of the chosen Loại hóa đơn are on screen, so any other may be missing.
  */
 export interface InvoiceRequestFormState {
-  /** Khách hàng, picked on Tài chính › Hóa đơn đỏ only. */
+  /** Khách hàng: picked on Tài chính › Hóa đơn đỏ, locked on the patient's own tab. */
   patientId?: string;
+  /** Phiếu thu, optional (R-1379). */
   patientPaymentId?: string;
+  /** Dịch vụ / Số tiền, typed only while no receipt is picked. */
+  serviceName?: string;
+  amount?: number;
   isCompany: boolean;
   fullName?: string;
   birthYear?: number | null;
@@ -65,7 +73,11 @@ export function formRules() {
       { type: "number", min: 1900, max: new Date().getFullYear(), message: t("BlueDental:InvoiceRequest:0007") },
     ],
     patientId: [{ required: true, message: t("Patient:InvoiceRequest:PickCustomer") }],
-    patientPaymentId: [{ required: true, message: t("Patient:InvoiceRequest:PickReceipt") }],
+    serviceName: [{ required: true, whitespace: true, message: t("BlueDental:InvoiceRequest:0019") }],
+    amount: [
+      { required: true, message: t("BlueDental:InvoiceRequest:0020") },
+      { type: "number", min: 1, message: t("BlueDental:InvoiceRequest:0020") },
+    ],
   } satisfies Record<string, Rule[]>;
 }
 
@@ -89,10 +101,23 @@ export function toRequestBody(values: InvoiceRequestFormState): InvoiceRequestFo
   };
 }
 
+/**
+ * The receipt, or with none the typed Dịch vụ / Số tiền. On Chỉnh sửa a request's
+ * receipt is sent back as it is: it may gain one, never change or lose it.
+ */
+export function toCharge(values: InvoiceRequestFormState, receiptId: string | null): InvoiceRequestCharge {
+  if (receiptId) return { patientPaymentId: receiptId, serviceName: null, amount: null };
+  return { patientPaymentId: null, serviceName: values.serviceName?.trim() ?? "", amount: values.amount ?? 0 };
+}
+
 /** The form opened on a request already filed. */
 export function fromRequest(row: InvoiceRequestDto): InvoiceRequestFormState {
+  const typed = !row.patientPaymentId;
   return {
-    patientPaymentId: row.patientPaymentId,
+    patientId: row.patientId,
+    patientPaymentId: row.patientPaymentId ?? undefined,
+    serviceName: typed ? row.serviceName : undefined,
+    amount: typed ? row.amount : undefined,
     isCompany: row.isCompany,
     fullName: row.fullName,
     birthYear: row.birthYear,
@@ -113,11 +138,11 @@ const DRAFT_FIELDS = ["fullName", "birthYear", "phone", "nationalId", "personalA
 type DraftField = (typeof DRAFT_FIELDS)[number];
 
 /**
- * What the system knows of the customer, filled in once a receipt is picked — only into
- * the blanks: a line the user typed before picking the receipt stays as typed.
+ * What the system knows of the customer, filled in once they are picked — only into
+ * the blanks, so a line already typed stays as typed.
  */
 export function fromDraft(
-  draft: InvoiceRequestDraftDto,
+  draft: InvoiceRequestCustomerDraftDto,
   current: Partial<InvoiceRequestFormState>,
 ): Partial<InvoiceRequestFormState> {
   const known: Pick<InvoiceRequestFormState, DraftField> = {

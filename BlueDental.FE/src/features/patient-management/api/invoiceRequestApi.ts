@@ -30,13 +30,15 @@ export interface InvoiceRequestDto {
   id: string;
   clinicBranchId: string;
   patientId: string;
-  patientPaymentId: string;
+  /** Null when the request was keyed in without a receipt (R-1379). */
+  patientPaymentId: string | null;
   treatmentPlanId: string | null;
   code: string;
   patientCode: string;
   patientName: string;
   source: InvoiceRequestSource;
   requesterName: string | null;
+  /** Empty when there is no receipt. */
   paymentCode: string;
   fullName: string;
   birthYear: number | null;
@@ -82,11 +84,8 @@ export interface InvoiceRequestPaymentOptionDto {
   serviceName: string;
 }
 
-export interface InvoiceRequestDraftDto {
-  patientPaymentId: string;
-  paymentCode: string;
-  serviceName: string;
-  amount: number;
+/** What the clinic already knows of the customer, to prefill the form. */
+export interface InvoiceRequestCustomerDraftDto {
   fullName: string;
   birthYear: number | null;
   phone: string | null;
@@ -116,6 +115,17 @@ export interface InvoiceRequestFormValues {
   companyAddress: string | null;
   email: string | null;
   wantsPaperInvoice: boolean | null;
+}
+
+/**
+ * What the invoice is for (R-1379): a paid receipt — Dịch vụ / Số tiền then come
+ * from it and the typed pair is ignored — or, with no receipt, the Dịch vụ and
+ * Số tiền the user typed. Chỉnh sửa may attach a receipt, never change or drop one.
+ */
+export interface InvoiceRequestCharge {
+  patientPaymentId: string | null;
+  serviceName: string | null;
+  amount: number | null;
 }
 
 /**
@@ -149,13 +159,13 @@ const invoiceRequestHttp = {
     api
       .get<InvoiceRequestPaymentOptionDto[]>(`${BASE}/payment-options/${patientId}`)
       .then((r) => r.data),
-  draft: (patientPaymentId: string) =>
-    api.get<InvoiceRequestDraftDto>(`${BASE}/draft/${patientPaymentId}`).then((r) => r.data),
+  customerDraft: (patientId: string) =>
+    api.get<InvoiceRequestCustomerDraftDto>(`${BASE}/draft/customer/${patientId}`).then((r) => r.data),
   link: (patientPaymentId: string) =>
     api.post<InvoiceRequestLinkDto>(`${BASE}/links/${patientPaymentId}`).then((r) => r.data),
-  create: (body: InvoiceRequestFormValues & { patientPaymentId: string }) =>
+  create: (body: InvoiceRequestFormValues & InvoiceRequestCharge & { patientId: string }) =>
     api.post<InvoiceRequestDto>(BASE, body).then((r) => r.data),
-  update: ({ id, ...body }: InvoiceRequestFormValues & { id: string }) =>
+  update: ({ id, ...body }: InvoiceRequestFormValues & InvoiceRequestCharge & { id: string }) =>
     api.put<InvoiceRequestDto>(`${BASE}/${id}`, body).then((r) => r.data),
   process: (id: string) => api.post<InvoiceRequestDto>(`${BASE}/${id}/process`).then((r) => r.data),
   withdraw: ({ id, reason }: { id: string; reason: string }) =>
@@ -174,7 +184,7 @@ export const invoiceRequestKeys = {
   stats: (scope: InvoiceRequestScope) => [...invoiceRequestKeys.all, "stats", scope] as const,
   paymentOptions: (patientId: string) =>
     [...invoiceRequestKeys.all, "payment-options", patientId] as const,
-  draft: (patientPaymentId: string) => [...invoiceRequestKeys.all, "draft", patientPaymentId] as const,
+  customerDraft: (patientId: string) => [...invoiceRequestKeys.all, "customer-draft", patientId] as const,
 };
 
 export function useInvoiceRequests(params: InvoiceRequestListParams) {
@@ -207,7 +217,7 @@ export function useRefreshInvoiceRequests() {
   return { refresh, refreshing };
 }
 
-/** Receipts the create dialog may pick: payments with no live request. */
+/** Receipts the dialog may pick: paid ones (Đã thanh toán) with no live request. */
 export function useInvoiceRequestPaymentOptions(patientId: string, enabled: boolean) {
   return useQuery({
     queryKey: invoiceRequestKeys.paymentOptions(patientId),
@@ -217,12 +227,12 @@ export function useInvoiceRequestPaymentOptions(patientId: string, enabled: bool
   });
 }
 
-/** The form prefilled from the patient and the picked receipt. */
-export function useInvoiceRequestDraft(patientPaymentId: string | null) {
+/** The customer's name, birth year, SĐT, CCCD, address and Email, once they are picked. */
+export function useInvoiceRequestCustomerDraft(patientId: string | null) {
   return useQuery({
-    queryKey: invoiceRequestKeys.draft(patientPaymentId ?? ""),
-    queryFn: () => invoiceRequestHttp.draft(patientPaymentId ?? ""),
-    enabled: Boolean(patientPaymentId),
+    queryKey: invoiceRequestKeys.customerDraft(patientId ?? ""),
+    queryFn: () => invoiceRequestHttp.customerDraft(patientId ?? ""),
+    enabled: Boolean(patientId),
     staleTime: 0,
   });
 }

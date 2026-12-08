@@ -1051,6 +1051,22 @@ public static class BlueDentalDomainErrorCodes
         public const string NationalIdNotTaxCode = "BlueDental:InvoiceRequest:0017";
         /// <summary>EasyInvoice refuses a buyer with a Mã số thuế and no address.</summary>
         public const string AddressRequired = "BlueDental:InvoiceRequest:0018";
+        /// <summary>No receipt picked: Dịch vụ must be typed (R-1379).</summary>
+        public const string ServiceRequired = "BlueDental:InvoiceRequest:0019";
+        /// <summary>No receipt picked: Số tiền must be a whole number of đồng above zero (R-1379).</summary>
+        public const string AmountRequired = "BlueDental:InvoiceRequest:0020";
+        /// <summary>A typed Dịch vụ is the e-invoice's one line name: at most Max characters. Data: Max.</summary>
+        public const string ServiceTooLong = "BlueDental:InvoiceRequest:0021";
+        /// <summary>The request has a receipt: Dịch vụ and Số tiền are the receipt's, and it keeps that receipt.</summary>
+        public const string ChargeFromReceipt = "BlueDental:InvoiceRequest:0022";
+        /// <summary>Only a receipt confirmed paid (Đã thanh toán) may be picked.</summary>
+        public const string ReceiptNotPaid = "BlueDental:InvoiceRequest:0023";
+        /// <summary>The receipt belongs to another customer than the request's.</summary>
+        public const string ReceiptOfOtherPatient = "BlueDental:InvoiceRequest:0024";
+        /// <summary>No receipt picked and no Khách hàng either.</summary>
+        public const string CustomerRequired = "BlueDental:InvoiceRequest:0025";
+        /// <summary>The receipt was taken at another branch than the request's.</summary>
+        public const string ReceiptOfOtherBranch = "BlueDental:InvoiceRequest:0026";
     }
 
     /// <summary>PHIẾU THU printed by Phát Hành in the Hóa đơn dialog.</summary>

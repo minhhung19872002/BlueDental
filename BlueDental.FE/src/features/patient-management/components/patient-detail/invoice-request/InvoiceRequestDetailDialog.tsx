@@ -14,9 +14,11 @@ function RequestMeta({ request }: { request: InvoiceRequestDto }) {
     <div className="ir-detail-meta">
       <span className="ir-detail-meta__code">{request.code}</span>
       <span>{formatDateTime(request.requestedAt)}</span>
-      <span>
-        {t("Patient:InvoiceRequest:Field:Receipt")}: <b>{request.paymentCode}</b>
-      </span>
+      {request.paymentCode && (
+        <span>
+          {t("Patient:InvoiceRequest:Field:Receipt")}: <b>{request.paymentCode}</b>
+        </span>
+      )}
       <InvoiceRequestStatusTag status={request.status} />
       {request.invoiceNo && <span>{t("Patient:InvoiceRequest:InvoiceNoShort", request.invoiceNo)}</span>}
       {request.reason && (

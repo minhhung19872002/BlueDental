@@ -1,4 +1,5 @@
 import { Form, Input, InputNumber } from "antd";
+import { CurrencyInput } from "@/components/CurrencyInput";
 import {
   InvoicePaper,
   PaperChoiceInput,
@@ -10,13 +11,13 @@ import {
 } from "@/components/InvoicePaper";
 import { t } from "@/lib/i18n";
 import { formatMoneyUnit } from "@/utils/format";
-import { formRules } from "./invoiceRequestForm";
+import { formRules, MAX_TYPED_SERVICE_LENGTH } from "./invoiceRequestForm";
 
 const field = (key: string) => t(`Patient:InvoiceRequest:Field:${key}`);
 
 type Rules = ReturnType<typeof formRules>;
 
-/** Dịch vụ / Số tiền of the receipt; blank lines until one is picked. */
+/** Dịch vụ / Số tiền of the picked receipt. */
 export interface InvoiceRequestSummary {
   serviceName?: string | null;
   amount: number;
@@ -83,12 +84,47 @@ function CompanyLines({ rules }: { rules: Rules }) {
   );
 }
 
+/** Dịch vụ / Số tiền read off the receipt, or typed when there is none (R-1379). */
+function ChargeLines({ receipt, rules }: { receipt: InvoiceRequestSummary | null; rules: Rules }) {
+  if (receipt) {
+    return (
+      <>
+        <PaperRow>
+          <PaperText label={field("Service")} value={receipt.serviceName} strong />
+        </PaperRow>
+        <PaperRow>
+          <PaperText label={field("Amount")} value={formatMoneyUnit(receipt.amount)} strong />
+        </PaperRow>
+      </>
+    );
+  }
+  return (
+    <>
+      <PaperRow>
+        <PaperInput label={field("Service")} name="serviceName" required rules={rules.serviceName} strong>
+          <Input maxLength={MAX_TYPED_SERVICE_LENGTH} />
+        </PaperInput>
+      </PaperRow>
+      <PaperRow>
+        <PaperInput label={field("Amount")} name="amount" required rules={rules.amount} strong>
+          <CurrencyInput inputMode="numeric" />
+        </PaperInput>
+      </PaperRow>
+    </>
+  );
+}
+
+interface Props {
+  /** The picked receipt; null while none is, and Dịch vụ / Số tiền are typed. */
+  receipt: InvoiceRequestSummary | null;
+}
+
 /**
  * The BA's paper THÔNG TIN XUẤT HÓA ĐƠN filled in on screen, minus Cân nặng /
  * Chiều cao (written by hand on the printed sheet). Loại hóa đơn (R-916) shows
  * either the personal lines or the company lines + Email.
  */
-export function InvoiceRequestFormFields({ summary }: { summary?: InvoiceRequestSummary }) {
+export function InvoiceRequestFormFields({ receipt }: Props) {
   const form = Form.useFormInstance();
   const isCompany = Form.useWatch("isCompany", form) ?? false;
   const rules = formRules();
@@ -100,12 +136,7 @@ export function InvoiceRequestFormFields({ summary }: { summary?: InvoiceRequest
     <InvoicePaper title={t("Patient:InvoiceRequest:SheetTitle")}>
       <PaperChoiceInput label={field("InvoiceKind")} name="isCompany" options={kinds} />
       {isCompany ? <CompanyLines rules={rules} /> : <PersonalLines rules={rules} />}
-      <PaperRow>
-        <PaperText label={field("Service")} value={summary?.serviceName} strong />
-      </PaperRow>
-      <PaperRow>
-        <PaperText label={field("Amount")} value={summary && formatMoneyUnit(summary.amount)} strong />
-      </PaperRow>
+      <ChargeLines receipt={receipt} rules={rules} />
       <PaperChoiceInput label={field("PaperInvoice")} name="wantsPaperInvoice" />
     </InvoicePaper>
   );

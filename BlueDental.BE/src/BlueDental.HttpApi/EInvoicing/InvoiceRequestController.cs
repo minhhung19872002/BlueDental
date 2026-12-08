@@ -31,6 +31,10 @@ public sealed class InvoiceRequestController(IInvoiceRequestAppService service) 
     public Task<InvoiceRequestDraftDto> GetDraftAsync(Guid patientPaymentId) =>
         service.GetDraftAsync(patientPaymentId);
 
+    [HttpGet("draft/customer/{patientId:guid}")]
+    public Task<InvoiceRequestDraftDto> GetCustomerDraftAsync(Guid patientId) =>
+        service.GetCustomerDraftAsync(patientId);
+
     [HttpPost("links/{patientPaymentId:guid}")]
     public Task<InvoiceRequestLinkDto> GetLinkAsync(Guid patientPaymentId) => service.GetLinkAsync(patientPaymentId);
 

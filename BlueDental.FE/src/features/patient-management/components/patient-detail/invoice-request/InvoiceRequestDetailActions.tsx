@@ -34,7 +34,8 @@ export function InvoiceRequestDetailActions({ request, onEdit, onCopyLink, onPro
           {t("Common:Edit")}
         </Button>
       )}
-      {onCopyLink && !cancelled && (
+      {/* The QR form is a receipt's: a request typed in without one has no link (R-1379). */}
+      {onCopyLink && !cancelled && request.patientPaymentId && (
         <Button icon={<LinkOutlined />} loading={copying} onClick={onCopyLink}>
           {t("Patient:InvoiceRequest:Action:CopyLink")}
         </Button>

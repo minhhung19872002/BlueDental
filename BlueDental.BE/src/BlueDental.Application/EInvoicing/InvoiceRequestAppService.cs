@@ -104,22 +104,32 @@ public class InvoiceRequestAppService(
     {
         var payment = await sources.EligiblePaymentAsync(patientPaymentId);
         await branchAccess.CheckAsync(payment.ClinicBranchId);
-        var patient = await patients.GetAsync(payment.PatientId);
-
-        return new InvoiceRequestDraftDto
-        {
-            PatientPaymentId = payment.Id,
-            PaymentCode = payment.Code,
-            ServiceName = await sources.ServiceNameAsync(payment),
-            Amount = payment.Amount,
-            FullName = patient.FullName,
-            BirthYear = patient.DateOfBirth?.Year,
-            Phone = patient.Contact?.PhoneNumber,
-            NationalId = patient.NationalId,
-            PersonalAddress = patient.Contact?.Address ?? patient.OldAddress,
-            Email = patient.Contact?.Email
-        };
+        var draft = DraftOf(await patients.GetAsync(payment.PatientId));
+        draft.PatientPaymentId = payment.Id;
+        draft.PaymentCode = payment.Code;
+        draft.ServiceName = await sources.ServiceNameAsync(payment);
+        draft.Amount = payment.Amount;
+        return draft;
     }
+
+    /// <summary>R-1379: the customer's details fill the form as soon as Khách hàng is picked.</summary>
+    [Authorize(BlueDentalAbilityPermissions.Payment.Read)]
+    public async Task<InvoiceRequestDraftDto> GetCustomerDraftAsync(Guid patientId)
+    {
+        var patient = await patients.GetAsync(patientId);
+        await branchAccess.CheckAsync(patient.BranchId);
+        return DraftOf(patient);
+    }
+
+    private static InvoiceRequestDraftDto DraftOf(Patient patient) => new()
+    {
+        FullName = patient.FullName,
+        BirthYear = patient.DateOfBirth?.Year,
+        Phone = patient.Contact?.PhoneNumber,
+        NationalId = patient.NationalId,
+        PersonalAddress = patient.Contact?.Address ?? patient.OldAddress,
+        Email = patient.Contact?.Email
+    };
 
     /// <summary>Whoever may print the PHIẾU THU may hand out the link it carries.</summary>
     [Authorize(BlueDentalAbilityPermissions.Payment.Create)]
@@ -136,38 +146,113 @@ public class InvoiceRequestAppService(
         };
     }
 
+    /// <summary>
+    /// For a customer (Khách hàng), with one of their paid receipts — Dịch vụ
+    /// and Số tiền are then the receipt's — or without, on the Dịch vụ and Số
+    /// tiền typed in (BA 2026-12-08, R-1379). A receipt-less request belongs to
+    /// the customer's branch.
+    /// </summary>
     [Authorize(BlueDentalAbilityPermissions.Payment.Create)]
     public async Task<InvoiceRequestDto> CreateAsync(CreateInvoiceRequestDto input)
     {
-        var payment = await sources.EligiblePaymentAsync(input.PatientPaymentId);
-        await branchAccess.CheckAsync(payment.ClinicBranchId);
-        await sources.EnsureNoLiveRequestAsync(payment.Id);
-
-        var patient = await patients.GetAsync(payment.PatientId);
-        var request = InvoiceRequest.Create(
-            GuidGenerator.Create(),
-            payment.ClinicBranchId,
-            payment.PatientId,
-            payment.Id,
-            payment.TreatmentPlanId,
-            await sources.NextCodeAsync(payment.ClinicBranchId),
-            InvoiceRequestSource.Staff,
-            // A phone hidden from this account comes back masked: keep the one on file.
-            DetailsOf(input, PatientPhoneMask.IsMasked(input.Phone) ? patient.Contact?.PhoneNumber : input.Phone, patient.FullName),
-            await sources.ServiceNameAsync(payment),
-            payment.Amount,
-            DateTimeOffset.UtcNow);
+        InvoiceRequest request;
+        if (input.PatientPaymentId is { } paymentId)
+        {
+            var payment = await PaidReceiptAsync(paymentId, input.PatientId);
+            var patient = await patients.GetAsync(payment.PatientId);
+            request = InvoiceRequest.Create(
+                GuidGenerator.Create(),
+                payment.ClinicBranchId,
+                payment.PatientId,
+                payment.Id,
+                payment.TreatmentPlanId,
+                await sources.NextCodeAsync(payment.ClinicBranchId),
+                InvoiceRequestSource.Staff,
+                DetailsOf(input, PhoneOf(input, patient.Contact?.PhoneNumber), patient.FullName),
+                await sources.ServiceNameAsync(payment),
+                payment.Amount,
+                DateTimeOffset.UtcNow);
+        }
+        else
+        {
+            var patientId = input.PatientId
+                ?? throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.CustomerRequired);
+            var patient = await patients.GetAsync(patientId);
+            await branchAccess.CheckAsync(patient.BranchId);
+            request = InvoiceRequest.Create(
+                GuidGenerator.Create(),
+                patient.BranchId,
+                patient.Id,
+                null,
+                null,
+                await sources.NextCodeAsync(patient.BranchId),
+                InvoiceRequestSource.Staff,
+                DetailsOf(input, PhoneOf(input, patient.Contact?.PhoneNumber), patient.FullName),
+                input.ServiceName ?? string.Empty,
+                input.Amount ?? 0m,
+                DateTimeOffset.UtcNow);
+        }
 
         await requests.InsertAsync(request, autoSave: true);
         return await MapAsync(request);
     }
 
+    /// <summary>
+    /// Chỉnh sửa (Mới / Đã hủy). A request without a receipt may be given one
+    /// — of its customer and branch, paid, not requested yet — and then takes
+    /// its Dịch vụ and Số tiền; otherwise its typed ones are corrected. A
+    /// request never changes or loses its receipt.
+    /// </summary>
     [Authorize(BlueDentalAbilityPermissions.Payment.Create)]
     public async Task<InvoiceRequestDto> UpdateAsync(Guid id, UpdateInvoiceRequestDto input)
     {
         var request = await LoadAsync(id);
-        request.UpdateDetails(DetailsOf(input, PatientPhoneMask.IsMasked(input.Phone) ? request.Phone : input.Phone, request.FullName));
+        if (input.PatientPaymentId is { } paymentId && paymentId != request.PatientPaymentId)
+        {
+            request.EnsureCanAttachReceipt();
+            var payment = await PaidReceiptAsync(paymentId, request.PatientId);
+            if (payment.ClinicBranchId != request.ClinicBranchId)
+            {
+                throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.ReceiptOfOtherBranch);
+            }
+
+            request.AttachReceipt(
+                payment.Id, payment.TreatmentPlanId, await sources.ServiceNameAsync(payment), payment.Amount);
+        }
+        else if (!request.HasReceipt)
+        {
+            request.UpdateCharge(input.ServiceName ?? string.Empty, input.Amount ?? 0m);
+        }
+
+        request.UpdateDetails(DetailsOf(input, PhoneOf(input, request.Phone), request.FullName));
         return await SaveAsync(request);
+    }
+
+    /// <summary>A phone hidden from this account comes back masked: keep <paramref name="onFile"/>.</summary>
+    private static string? PhoneOf(InvoiceRequestFormDto input, string? onFile) =>
+        PatientPhoneMask.IsMasked(input.Phone) ? onFile : input.Phone;
+
+    /// <summary>
+    /// A receipt staff may pick: invoiceable, in a branch the caller sees,
+    /// confirmed paid (R-1379), of <paramref name="patientId"/> when given,
+    /// and with no live request yet.
+    /// </summary>
+    private async Task<BlueDental.Billing.PatientPayment> PaidReceiptAsync(Guid patientPaymentId, Guid? patientId)
+    {
+        var payment = await sources.EligiblePaymentAsync(patientPaymentId);
+        await branchAccess.CheckAsync(payment.ClinicBranchId);
+        if (patientId is { } customer && customer != payment.PatientId)
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.ReceiptOfOtherPatient);
+        }
+
+        if (!payment.IsCompleted)
+        {
+            throw new BusinessException(BlueDentalDomainErrorCodes.InvoiceRequest.ReceiptNotPaid);
+        }
+
+        await sources.EnsureNoLiveRequestAsync(payment.Id);
+        return payment;
     }
 
     [Authorize(BlueDentalAbilityPermissions.Payment.Finalize)]
@@ -180,7 +265,15 @@ public class InvoiceRequestAppService(
         }
 
         var patient = await patients.GetAsync(request.PatientId);
-        await electronicInvoices.SendForRequestAsync(request.PatientPaymentId, BuyerOf(request, patient));
+        var buyer = BuyerOf(request, patient);
+        if (request.PatientPaymentId is { } paymentId)
+        {
+            await electronicInvoices.SendForRequestAsync(paymentId, buyer);
+        }
+        else
+        {
+            await electronicInvoices.SendForTypedRequestAsync(request, buyer);
+        }
 
         // The send moved it to Chờ xử lý already (same unit of work); this
         // only covers a request the invoice row could not link to.
@@ -283,7 +376,7 @@ public class InvoiceRequestAppService(
         var names = (await users.GetListAsync(u => userIds.Contains(u.Id)))
             .ToDictionary(u => u.Id, DisplayName);
 
-        var paymentCodes = await sources.PaymentCodesAsync(rows.Select(r => r.PatientPaymentId).Distinct().ToList());
+        var paymentCodes = await sources.PaymentCodesAsync(rows.Select(r => r.PatientPaymentId).OfType<Guid>().Distinct().ToList());
         var patientIds = rows.Select(r => r.PatientId).Distinct().ToList();
         var patientsById = (await patients.GetListAsync(p => patientIds.Contains(p.Id)))
             .ToDictionary(p => p.Id);
@@ -302,7 +395,7 @@ public class InvoiceRequestAppService(
                 : null,
             PatientCode = patientsById.GetValueOrDefault(r.PatientId)?.PatientCode ?? string.Empty,
             PatientName = patientsById.GetValueOrDefault(r.PatientId)?.FullName ?? string.Empty,
-            PaymentCode = paymentCodes.GetValueOrDefault(r.PatientPaymentId, string.Empty),
+            PaymentCode = r.PatientPaymentId is { } paymentId ? paymentCodes.GetValueOrDefault(paymentId, string.Empty) : string.Empty,
             FullName = r.FullName,
             BirthYear = r.BirthYear,
             Phone = r.Phone,
