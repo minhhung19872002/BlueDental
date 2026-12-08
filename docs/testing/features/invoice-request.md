@@ -252,3 +252,22 @@ Tests: `e2e/invoice-request-api.spec.ts` 4/4, `e2e/invoice-request-ui.spec.ts`
 2/2, `e2e/receipt-ipad.spec.ts` 6/6. A valid receipt-less Xử lý is not run
 end-to-end, because local falls back to a real EasyInvoice account. It is
 covered up to the pre-send refusal (0017) and by the domain tests.
+
+## R-1380 (BA 2026-12-08) — QR sửa được khi Mới, đã Xử lý thì báo
+
+- While the receipt's request is Mới, the QR opens the form on it, whoever made
+  it (QR, staff, iPad). Sending again updates that request (`updated: true`).
+  - Name, birth year, Loại HĐ and the company lines come back whole. SĐT, CCCD,
+    email and address stay masked; a blank one keeps the stored value.
+  - Saved with the row's concurrency stamp: a Xử lý that lands first refuses
+    the customer's write.
+- Once Xử lý was pressed (Chờ xử lý / Đã xuất HĐ / Đã hủy), the page shows
+  "Hóa đơn đã được xử lý"; a send is refused with 0027. Processed is said
+  before expired. The 30 days from print still bind. No migration.
+- Every QR notice uses one frame (`QrNotice`): colour logo, gold tone, Be
+  Vietnam Pro (bundled), the receipt branch's address and Hotline 1/2 (hidden
+  when empty), 2 columns from 1100 px.
+
+Tests: `e2e/invoice-request-api.spec.ts` 5/5, `e2e/invoice-request-ui.spec.ts`
+2/2. Known, older: Xử lý sends before it saves, so a customer edit committed
+during the send makes Xử lý's save 409 after the invoice went out.

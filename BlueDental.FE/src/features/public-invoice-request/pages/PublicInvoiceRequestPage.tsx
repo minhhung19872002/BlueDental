@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Alert, Spin } from "antd";
-import { CheckCircleFilled, ClockCircleOutlined, CloseCircleOutlined, FileDoneOutlined, DisconnectOutlined } from "@ant-design/icons";
+import { ClockCircleOutlined, CloseCircleOutlined, DisconnectOutlined, FileDoneOutlined } from "@ant-design/icons";
 import { useParams } from "react-router-dom";
 import { describeApiError } from "@/lib/apiError";
 import { t } from "@/lib/i18n";
@@ -11,6 +11,8 @@ import {
   type PublicInvoiceRequestResultDto,
 } from "../api/publicInvoiceRequestApi";
 import { PublicInvoiceRequestForm } from "../components/PublicInvoiceRequestForm";
+import { QrNotice } from "../components/QrNotice";
+import { CheckIcon } from "../components/qrNoticeIcons";
 import { toSubmitBody, type PublicInvoiceRequestValues } from "../components/publicInvoiceRequestValues";
 import "../components/public-invoice-request.css";
 
@@ -25,28 +27,21 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** A closed door: broken link, link run out, already answered, or just sent. */
-function Notice({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
-  return (
-    <Shell>
-      <div className="pir-notice">
-        <span className="pir-notice__icon">{icon}</span>
-        <h1 className="pir-notice__title">{title}</h1>
-        <p className="pir-notice__text">{text}</p>
-      </div>
-    </Shell>
-  );
-}
-
-/** The page the QR on a PHIẾU THU opens. No sign-in: the token is the key. */
+/**
+ * The page the QR on a PHIẾU THU opens. No sign-in: the token is the key.
+ * While the receipt's request is Mới the form edits it; once Xử lý was
+ * pressed the page only says so, in the BA's notice frame (BA 2026-12-08, R-1380).
+ */
 export function PublicInvoiceRequestPage() {
   const { token = "" } = useParams<{ token: string }>();
   const query = usePublicInvoiceRequestForm(token);
   const submit = useSubmitPublicInvoiceRequest();
   const [result, setResult] = useState<PublicInvoiceRequestResultDto | null>(null);
 
+  // A refusal is read again from the server: Xử lý may have landed meanwhile,
+  // and the page then shows the notice instead of the form.
   const handleSubmit = (values: PublicInvoiceRequestValues) =>
-    submit.mutate({ token, body: toSubmitBody(values) }, { onSuccess: setResult });
+    submit.mutate({ token, body: toSubmitBody(values) }, { onSuccess: setResult, onError: () => void query.refetch() });
 
   if (query.isLoading) {
     return (
@@ -57,27 +52,31 @@ export function PublicInvoiceRequestPage() {
       </Shell>
     );
   }
+  const form = query.data;
   if (result) {
     return (
-      <Notice
-        icon={<CheckCircleFilled />}
-        title={t("PublicInvoiceRequest:SuccessTitle")}
+      <QrNotice
+        icon={<CheckIcon />}
+        contacts={form}
+        title={t(result.updated ? "PublicInvoiceRequest:UpdatedTitle" : "PublicInvoiceRequest:SuccessTitle")}
         text={t("PublicInvoiceRequest:SuccessText", result.code, formatDateTime(result.dueAt))}
       />
     );
   }
   if (query.isError && describeApiError(query.error).code === RECEIPT_CANCELLED) {
-    return <Notice icon={<CloseCircleOutlined />} title={t("PublicInvoiceRequest:CancelledTitle")} text={t(RECEIPT_CANCELLED)} />;
+    return <QrNotice icon={<CloseCircleOutlined />} title={t("PublicInvoiceRequest:CancelledTitle")} text={t(RECEIPT_CANCELLED)} />;
   }
-  const form = query.data;
   if (!form) {
-    return <Notice icon={<DisconnectOutlined />} title={t("PublicInvoiceRequest:InvalidTitle")} text={t("PublicInvoiceRequest:InvalidText")} />;
+    return <QrNotice icon={<DisconnectOutlined />} title={t("PublicInvoiceRequest:InvalidTitle")} text={t("PublicInvoiceRequest:InvalidText")} />;
+  }
+  if (form.processed) {
+    return <QrNotice icon={<CheckIcon />} title={t("PublicInvoiceRequest:ProcessedTitle")} text={t("PublicInvoiceRequest:ProcessedText")} contacts={form} />;
   }
   if (form.submitted) {
-    return <Notice icon={<FileDoneOutlined />} title={t("PublicInvoiceRequest:SubmittedTitle")} text={t("BlueDental:InvoiceRequest:0013")} />;
+    return <QrNotice icon={<FileDoneOutlined />} title={t("PublicInvoiceRequest:SubmittedTitle")} text={t("BlueDental:InvoiceRequest:0013")} contacts={form} />;
   }
   if (form.expired) {
-    return <Notice icon={<ClockCircleOutlined />} title={t("PublicInvoiceRequest:ExpiredTitle")} text={t("BlueDental:InvoiceRequest:0012")} />;
+    return <QrNotice icon={<ClockCircleOutlined />} title={t("PublicInvoiceRequest:ExpiredTitle")} text={t("BlueDental:InvoiceRequest:0012")} contacts={form} />;
   }
 
   return (
@@ -87,7 +86,9 @@ export function PublicInvoiceRequestPage() {
         <p className="pir-head__receipt">
           {t("Patient:InvoiceRequest:Field:Receipt")}: <b>{form.paymentCode}</b>
         </p>
-        <p className="pir-head__intro">{t("PublicInvoiceRequest:Intro")}</p>
+        <p className="pir-head__intro">
+          {form.requestCode ? t("PublicInvoiceRequest:EditIntro", form.requestCode) : t("PublicInvoiceRequest:Intro")}
+        </p>
       </header>
       {submit.isError && (
         <Alert type="error" showIcon className="pir-error" message={describeApiError(submit.error).message} />

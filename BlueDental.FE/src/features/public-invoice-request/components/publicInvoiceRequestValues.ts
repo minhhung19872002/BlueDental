@@ -21,23 +21,35 @@ export interface PublicInvoiceRequestValues {
   wantsPaperInvoice: boolean;
 }
 
-/** Cá nhân is ticked first (BA, R-916). */
+/**
+ * Cá nhân is ticked first (BA, R-916). Over a Mới request (R-1380) the form
+ * opens on what it holds: Loại hóa đơn, the company lines and Hóa đơn giấy;
+ * phone, CCCD, email and address stay blank (masked) and are kept when left so.
+ */
 export function initialValues(form: PublicInvoiceRequestFormDto): PublicInvoiceRequestValues {
   return {
-    isCompany: false,
+    isCompany: form.isCompany,
     fullName: form.fullName,
     birthYear: form.birthYear,
-    wantsPaperInvoice: false,
+    companyName: form.companyName ?? undefined,
+    taxCode: form.taxCode ?? undefined,
+    companyAddress: form.companyAddress ?? undefined,
+    wantsPaperInvoice: form.wantsPaperInvoice ?? false,
   };
 }
+
+/** The form goes over the receipt's Mới request instead of making one (R-1380). */
+export const isEditing = (form: PublicInvoiceRequestFormDto) => form.requestCode != null;
 
 /**
  * Built per render so the messages follow the language. Cá nhân needs name
  * and CCCD; Công ty needs company name, MST and address (P1811); SĐT and Email
  * are checked only when given. A CCCD the clinic already holds (it has a hint)
- * may be left blank; the server keeps it.
+ * may be left blank; the server keeps it. So may the address of a Mới request
+ * being edited (R-1380).
  */
 export function publicRules(form: PublicInvoiceRequestFormDto) {
+  const company = invoiceCompanyRules();
   return {
     fullName: [{ required: true, whitespace: true, message: t("BlueDental:InvoiceRequest:0001") }],
     birthYear: [
@@ -53,9 +65,13 @@ export function publicRules(form: PublicInvoiceRequestFormDto) {
     email: [
       { type: "email", message: t("BlueDental:InvoiceRequest:0003") },
     ],
-    ...invoiceCompanyRules(),
+    ...company,
+    personalAddress: keepsAddress(form) ? [] : company.personalAddress,
   } satisfies Record<string, Rule[]>;
 }
+
+/** An edited Mới request that already holds an address keeps it when the line is left blank. */
+export const keepsAddress = (form: PublicInvoiceRequestFormDto) => isEditing(form) && Boolean(form.addressHint);
 
 const blankToNull = (value: string | undefined) => (value?.trim() ? value.trim() : null);
 

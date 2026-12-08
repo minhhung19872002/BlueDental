@@ -100,7 +100,7 @@ async function withdrawAll(page: Page, ids: string[]) {
 test.describe("F-71 Yêu cầu xuất HĐ — real API", () => {
   test.setTimeout(180_000);
 
-  test("QR form → request → P1811 flow, with masking, single submit and branch scope", async ({ page, browser, baseURL }) => {
+  test("QR form → request → P1811 flow, with masking, edit while Mới and branch scope", async ({ page, browser, baseURL }) => {
     await login(page);
     await openNewSlip(page);
     await page.getByRole("tab", { name: "Thanh toán", exact: true }).click();
@@ -176,10 +176,20 @@ test.describe("F-71 Yêu cầu xuất HĐ — real API", () => {
         expect(sent.status, JSON.stringify(sent.body)).toBe(200);
         expect(String(sent.body.code)).toMatch(/^YC-HD-\d{4}$/);
 
-        const twice = await json(await phone.post(`${PUBLIC}/${tokenOf(url)}`, { data: { fullName: "Lần hai" } }));
-        expect(twice.status, "one answer per QR").toBe(403);
-        expect(errorCode(twice.body)).toBe("BlueDental:InvoiceRequest:0013");
-        expect((await json(await phone.get(`${PUBLIC}/${tokenOf(url)}`))).body.submitted).toBe(true);
+        // Scanned again while Mới (R-1380): the form opens on the request, company lines whole.
+        const reopened = (await json(await phone.get(`${PUBLIC}/${tokenOf(url)}`))).body;
+        expect([reopened.submitted, reopened.processed, reopened.expired]).toEqual([false, false, false]);
+        expect([reopened.requestCode, reopened.isCompany, reopened.companyName, reopened.taxCode, reopened.wantsPaperInvoice])
+          .toEqual([sent.body.code, true, "Công ty TNHH E2E", "0101234567", true]);
+        expect(reopened.companyAddress).toBe("1 Đường Thử, Hà Nội");
+        expect(String(reopened.emailHint), "the email stays a hint").toBe("e***@example.com");
+
+        // Sent again, it goes over the same request; the Email left blank keeps the one given.
+        const twice = await json(await phone.post(`${PUBLIC}/${tokenOf(url)}`, {
+          data: { ...company, companyAddress: "1 Đường Thử, Hà Nội", wantsPaperInvoice: true },
+        }));
+        expect(twice.status, JSON.stringify(twice.body)).toBe(200);
+        expect([twice.body.code, twice.body.updated], "one request per receipt, edited in place").toEqual([sent.body.code, true]);
       } finally {
         await phone.dispose();
       }
@@ -575,6 +585,194 @@ test.describe("F-71 Yêu cầu xuất HĐ — real API", () => {
         await other.close();
       }
     } finally {
+      await withdrawAll(page, created);
+    }
+  });
+
+  // BA 2026-12-08: scanned again while the receipt's request is Mới — sent from
+  // this QR, keyed by staff or signed on the iPad — the form edits it; once Xử
+  // lý was pressed (Chờ xử lý, Đã xuất HĐ, Đã hủy) the page only says so. The
+  // 30 days from print still bind, Hủy yêu cầu and Hủy phiếu behave as before.
+  test("R-1380: the QR edits a Mới request and only says so once it was processed", async ({ page, baseURL }) => {
+    await login(page);
+    await openNewSlip(page);
+    await page.getByRole("tab", { name: "Thanh toán", exact: true }).click();
+    const keyedFirst = await collectOnFirstLine(page, { redInvoice: true });
+    const scannedFirst = await collectOnFirstLine(page, { redInvoice: true });
+    const created: string[] = [];
+    const phone = await anonymous(baseURL ?? "http://127.0.0.1:8080");
+    const tokenFor = async (receipt: Receipt) => {
+      const link = await call(page, `${REQUESTS}/links/${receipt.id}`, { method: "POST" });
+      expect(link.status, JSON.stringify(link.body)).toBe(200);
+      return tokenOf(String(link.body.url));
+    };
+    const form = async (token: string) => (await json(await phone.get(`${PUBLIC}/${token}`))).body;
+    const send = async (token: string, data: Record<string, unknown>) => json(await phone.post(`${PUBLIC}/${token}`, { data }));
+    const detail = async (id: string) => (await call(page, `${REQUESTS}/${id}`)).body;
+    const refusedWith = (res: { status: number; body: Record<string, unknown> }, code: string) =>
+      expect([res.status, errorCode(res.body)], JSON.stringify(res.body)).toEqual([403, `BlueDental:InvoiceRequest:${code}`]);
+    /** The receipt's live request (not Đã hủy yêu cầu), read from PostgreSQL. */
+    const liveOf = (receipt: Receipt) =>
+      sqlScalar(`select string_agg("Id"::text, ',') from bd_invoice_requests where "PatientPaymentId"='${receipt.id}' and "Status"<>${STATUS.Withdrawn}`);
+    const personal = {
+      isCompany: false,
+      fullName: "Khách Sửa QR E2E",
+      nationalId: "001080001381",
+      personalAddress: "5 Đường Thử, Hà Nội",
+    };
+
+    try {
+      // ── ① Staff keyed it (Mới): the QR opens on it, contact lines masked ─────
+      const draft = await call(page, `${REQUESTS}/draft/${keyedFirst.id}`);
+      const keyed = await call(page, REQUESTS, {
+        method: "POST",
+        json: {
+          patientPaymentId: keyedFirst.id,
+          fullName: String(draft.body.fullName),
+          birthYear: 1980,
+          phone: "0900001380",
+          nationalId: "001080001380",
+          personalAddress: "1380 Đường Thử, Hà Nội",
+        },
+      });
+      expect(keyed.status, JSON.stringify(keyed.body)).toBe(200);
+      const keyedId = String(keyed.body.id);
+      created.push(keyedId);
+      const keyedToken = await tokenFor(keyedFirst);
+
+      const opened = await form(keyedToken);
+      expect([opened.requestCode, opened.submitted, opened.processed, opened.expired, opened.isCompany])
+        .toEqual([keyed.body.code, false, false, false, false]);
+      expect([opened.fullName, opened.birthYear]).toEqual([String(draft.body.fullName), 1980]);
+      expect([opened.phoneHint, opened.nationalIdHint, opened.addressHint]).toEqual(["090****380", "*********380", "***, Hà Nội"]);
+
+      // Left blank, SĐT / CCCD / Địa chỉ keep what staff keyed; name and year are the customer's.
+      const edited = await send(keyedToken, { isCompany: false, fullName: "Khách Sửa QR E2E", birthYear: 1981 });
+      expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+      expect([edited.body.code, edited.body.updated]).toEqual([keyed.body.code, true]);
+      const afterEdit = await detail(keyedId);
+      expect([afterEdit.fullName, afterEdit.birthYear, afterEdit.phone, afterEdit.nationalId, afterEdit.personalAddress])
+        .toEqual(["Khách Sửa QR E2E", 1981, "0900001380", "001080001380", "1380 Đường Thử, Hà Nội"]);
+      expect([afterEdit.source, afterEdit.status], "still staff's, still Mới").toEqual([2, STATUS.Pending]);
+      expect((await form(keyedToken)).fullName, "the form reopens on the edited name").toBe("Khách Sửa QR E2E");
+
+      // A bad edit is refused as a first send would be, and moves nothing.
+      refusedWith(await send(keyedToken, { isCompany: true, companyName: "Công ty E2E", companyAddress: "1 Đường Thử" }), "0004");
+      expect((await detail(keyedId)).isCompany).toBe(false);
+
+      // Two phones sending at once still leave one request (the row's concurrency stamp).
+      const both = await Promise.all([
+        send(keyedToken, { ...personal, fullName: "Điện thoại A" }),
+        send(keyedToken, { ...personal, fullName: "Điện thoại B" }),
+      ]);
+      for (const res of both) expect([200, 409], JSON.stringify(res.body)).toContain(res.status);
+      expect(both.some((res) => res.status === 200)).toBe(true);
+      expect(liveOf(keyedFirst), "never a second request").toBe(keyedId);
+      expect(["Điện thoại A", "Điện thoại B"]).toContain((await detail(keyedId)).fullName);
+
+      // ── ② Loại hóa đơn switches both ways ────────────────────────────────────
+      const toCompany = await send(keyedToken, {
+        isCompany: true,
+        companyName: "Công ty TNHH Sửa QR",
+        taxCode: "0101234567",
+        companyAddress: "2 Đường Công Ty, Hà Nội",
+        email: "ketoan.e2e@example.com",
+        wantsPaperInvoice: true,
+      });
+      expect(toCompany.status, JSON.stringify(toCompany.body)).toBe(200);
+      const asCompany = await detail(keyedId);
+      expect([asCompany.isCompany, asCompany.companyName, asCompany.phone, asCompany.nationalId, asCompany.email])
+        .toEqual([true, "Công ty TNHH Sửa QR", "", null, "ketoan.e2e@example.com"]);
+      const companyForm = await form(keyedToken);
+      expect([companyForm.isCompany, companyForm.companyName, companyForm.taxCode, companyForm.companyAddress, companyForm.wantsPaperInvoice])
+        .toEqual([true, "Công ty TNHH Sửa QR", "0101234567", "2 Đường Công Ty, Hà Nội", true]);
+      expect(companyForm.emailHint, "the email stays a hint").toBe("k***@example.com");
+      const blankEmail = await send(keyedToken, { isCompany: true, companyName: "Công ty TNHH Sửa QR", taxCode: "0101234567", companyAddress: "3 Đường Công Ty, Hà Nội" });
+      expect(blankEmail.status, JSON.stringify(blankEmail.body)).toBe(200);
+      expect([(await detail(keyedId)).email, (await detail(keyedId)).companyAddress]).toEqual(["ketoan.e2e@example.com", "3 Đường Công Ty, Hà Nội"]);
+
+      // Back to Cá nhân: a company request holds no CCCD, so a blank one falls back to the patient's file.
+      const patientCccd = sqlScalar(`select coalesce("NationalId",'') from bd_patients where "Id"='${keyedFirst.patientId}'`);
+      const backToPersonal = await send(keyedToken, { isCompany: false, fullName: "Khách Sửa QR E2E", personalAddress: "4 Đường Thử, Hà Nội" });
+      if (patientCccd) {
+        expect(backToPersonal.status, JSON.stringify(backToPersonal.body)).toBe(200);
+        expect((await detail(keyedId)).nationalId).toBe(patientCccd);
+      } else {
+        refusedWith(backToPersonal, "0016");
+      }
+      expect((await send(keyedToken, personal)).status).toBe(200);
+      const asPersonal = await detail(keyedId);
+      expect([asPersonal.isCompany, asPersonal.companyName, asPersonal.taxCode, asPersonal.nationalId])
+        .toEqual([false, null, null, "001080001381"]);
+
+      // ── ③ Signed on the iPad: Mới whatever made it ───────────────────────────
+      sqlScalar(`update bd_invoice_requests set "Source"=3 where "Id"='${keyedId}'`);
+      const fromIpad = await send(keyedToken, { ...personal, birthYear: 1982 });
+      expect([fromIpad.status, fromIpad.body.updated], JSON.stringify(fromIpad.body)).toEqual([200, true]);
+      expect([(await detail(keyedId)).birthYear, (await detail(keyedId)).source]).toEqual([1982, 3]);
+
+      // ── ④ Xử lý lands after the customer opened the page: the send is refused ──
+      expect((await form(keyedToken)).processed).toBe(false);
+      forceStatus(keyedId, STATUS.Processing, `,"ProcessedAt"=now()`);
+      refusedWith(await send(keyedToken, { ...personal, fullName: "Quá muộn" }), "0027");
+
+      // Chờ xử lý, Đã xuất HĐ, Đã hủy: the notice, nothing of the request leaks, nothing moves.
+      const processedStates: [number, string][] = [
+        [STATUS.Processing, ""],
+        [STATUS.Issued, `,"InvoiceNo"='0001380',"CompletedAt"=now()`],
+        [STATUS.Cancelled, `,"InvoiceNo"=null,"CompletedAt"=null,"Reason"='EasyInvoice: e2e hủy'`],
+      ];
+      for (const [status, extra] of processedStates) {
+        forceStatus(keyedId, status, extra);
+        const shown = await form(keyedToken);
+        expect([shown.processed, shown.submitted, shown.expired, shown.requestCode, shown.companyName], `status ${status}`)
+          .toEqual([true, false, false, null, null]);
+        refusedWith(await send(keyedToken, { ...personal, fullName: "Quá muộn" }), "0027");
+        const unchanged = await detail(keyedId);
+        expect([unchanged.status, unchanged.fullName, unchanged.birthYear], `status ${status}`).toEqual([status, "Khách Sửa QR E2E", 1982]);
+      }
+
+      // ── ⑤ Hủy yêu cầu frees the receipt: the QR is a fresh form again, as before ──
+      expect((await call(page, `${REQUESTS}/${keyedId}/withdraw`, { method: "POST", json: { reason: "e2e R-1380" } })).status).toBe(200);
+      const fresh = await form(keyedToken);
+      expect([fresh.requestCode, fresh.submitted, fresh.processed, fresh.expired]).toEqual([null, false, false, false]);
+      const anew = await send(keyedToken, personal);
+      expect([anew.status, anew.body.updated], JSON.stringify(anew.body)).toEqual([200, false]);
+      expect(anew.body.code).not.toBe(keyed.body.code);
+      const anewId = liveOf(keyedFirst);
+      created.push(anewId);
+      expect((await detail(anewId)).source, "sent from the QR").toBe(1);
+      // This link's own answer dropped: one answer per link, as before R-1380.
+      expect((await call(page, `${REQUESTS}/${anewId}/withdraw`, { method: "POST", json: { reason: "e2e R-1380" } })).status).toBe(200);
+      expect((await form(keyedToken)).submitted).toBe(true);
+      refusedWith(await send(keyedToken, personal), "0013");
+
+      // ── ⑥ The 30 days from print still bind; processed is said before expired ──
+      const scannedToken = await tokenFor(scannedFirst);
+      expect((await send(scannedToken, personal)).status).toBe(200);
+      const scannedId = liveOf(scannedFirst);
+      created.push(scannedId);
+      sqlScalar(`update bd_invoice_request_links set "ExpiresAt"=now() - interval '1 minute' where "PatientPaymentId"='${scannedFirst.id}'`);
+      const expired = await form(scannedToken);
+      expect([expired.expired, expired.processed, expired.submitted]).toEqual([true, false, false]);
+      refusedWith(await send(scannedToken, { ...personal, fullName: "Hết hạn" }), "0012");
+      forceStatus(scannedId, STATUS.Processing, `,"ProcessedAt"=now()`);
+      const expiredProcessed = await form(scannedToken);
+      expect([expiredProcessed.processed, expiredProcessed.expired]).toEqual([true, false]);
+      refusedWith(await send(scannedToken, personal), "0027");
+      expect((await detail(scannedId)).fullName).toBe("Khách Sửa QR E2E");
+
+      // ── ⑦ Hủy phiếu: the Mới request dies with its receipt and the QR says so ──
+      forceStatus(scannedId, STATUS.Pending, `,"ProcessedAt"=null`);
+      sqlScalar(`update bd_invoice_request_links set "ExpiresAt"=now() + interval '30 days' where "PatientPaymentId"='${scannedFirst.id}'`);
+      expect((await form(scannedToken)).requestCode, "editable again before the receipt goes").toBeTruthy();
+      const cancel = await call(page, `${PAYMENTS_API}/${scannedFirst.id}/cancel`, { method: "POST", json: { reasonCode: 4, reason: "e2e R-1380" } });
+      expect(cancel.status, JSON.stringify(cancel.body)).toBeLessThan(300);
+      expect((await detail(scannedId)).status).toBe(STATUS.Withdrawn);
+      refusedWith(await json(await phone.get(`${PUBLIC}/${scannedToken}`)), "0015");
+      refusedWith(await send(scannedToken, personal), "0015");
+    } finally {
+      await phone.dispose();
       await withdrawAll(page, created);
     }
   });
