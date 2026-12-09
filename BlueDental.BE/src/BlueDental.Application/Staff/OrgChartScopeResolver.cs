@@ -17,12 +17,14 @@ namespace BlueDental.Staff;
 /// việc / Chấm công they may see (F-67). It narrows what the permissions
 /// already allow and never widens it.
 /// </summary>
+#pragma warning disable CS9113 // TEMP-NO-COST-SCOPE: costAccess is read only by the commented-out VisibleSlipsAsync
 public class OrgChartScopeResolver(
     IRepository<OrgUnit, Guid> unitRepository,
     IRepository<OrgUnitMember, Guid> memberRepository,
     IIdentityUserRepository userRepository,
     ICurrentUser currentUser,
     TreatmentCostAccess costAccess) : ITransientDependency
+#pragma warning restore CS9113
 {
     /// <returns><c>null</c> when nothing is hidden from the caller.</returns>
     public virtual Task<IReadOnlySet<Guid>?> VisibleScheduleStaffAsync() =>
