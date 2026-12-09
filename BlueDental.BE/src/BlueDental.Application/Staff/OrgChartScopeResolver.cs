@@ -38,27 +38,38 @@ public class OrgChartScopeResolver(
     /// and its slip pages — <see cref="OrgChartScope.VisibleSlips"/>.
     /// </summary>
     /// <returns><c>null</c> when nothing is hidden from the caller.</returns>
-    public virtual async Task<SlipScope?> VisibleSlipsAsync()
-    {
-        if (currentUser.Id is not { } viewerId)
-        {
-            return new SlipScope(new HashSet<Guid>());
-        }
+    /// <remarks>
+    /// TEMP-NO-COST-SCOPE (BA 2026-12-09, R-1382): nothing is hidden for now —
+    /// every account sees every slip of the patient on Kế hoạch điều trị, opens
+    /// any slip and its Bảo hành by link, and reads all the money (Hồ sơ tiles,
+    /// /patient). A dentist who takes over another's patient must follow the
+    /// slip. To come back with the per-dentist cost rule; the old body is kept
+    /// below. Goes with <c>TreatmentCostAccess.SeesCostsAsync</c>.
+    /// </remarks>
+    public virtual Task<SlipScope?> VisibleSlipsAsync() => Task.FromResult<SlipScope?>(null);
 
-        if (currentUser.IsInRole(BlueDentalAbilitySeedContributor.AdminRoleName))
-        {
-            return null;
-        }
-
-        var seesCosts = await costAccess.SeesCostsAsync();
-        if (!seesCosts || !await IsDentistAsync(viewerId))
-        {
-            return OrgChartScope.VisibleSlips(viewerId, viewerIsAdmin: false, seesCosts, viewerIsDentist: false, [], []);
-        }
-
-        var (units, members) = await LoadChartAsync();
-        return OrgChartScope.VisibleSlips(viewerId, viewerIsAdmin: false, seesCosts, viewerIsDentist: true, units, members);
-    }
+    // TEMP-NO-COST-SCOPE — restore this and drop the line above:
+    // public virtual async Task<SlipScope?> VisibleSlipsAsync()
+    // {
+    //     if (currentUser.Id is not { } viewerId)
+    //     {
+    //         return new SlipScope(new HashSet<Guid>());
+    //     }
+    //
+    //     if (currentUser.IsInRole(BlueDentalAbilitySeedContributor.AdminRoleName))
+    //     {
+    //         return null;
+    //     }
+    //
+    //     var seesCosts = await costAccess.SeesCostsAsync();
+    //     if (!seesCosts || !await IsDentistAsync(viewerId))
+    //     {
+    //         return OrgChartScope.VisibleSlips(viewerId, viewerIsAdmin: false, seesCosts, viewerIsDentist: false, [], []);
+    //     }
+    //
+    //     var (units, members) = await LoadChartAsync();
+    //     return OrgChartScope.VisibleSlips(viewerId, viewerIsAdmin: false, seesCosts, viewerIsDentist: true, units, members);
+    // }
 
     /// <summary>
     /// Whom the caller sees and may manage on the Lịch làm việc board —

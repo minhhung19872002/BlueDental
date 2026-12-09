@@ -128,8 +128,9 @@ async function expectProfile(page: Page, slip: Slip, canCreate: boolean) {
   await expect(row.getByRole("button", { name: "Tạo phiếu thanh toán" })).toHaveCount(
     canCreate ? 1 : 0,
   );
+  // The toolbar "Thanh toán" is hidden for everyone since R-1099 (owner: hide, do not delete).
   const toolbarPay = page.locator(".pd-btn-outline").filter({ hasText: /^Thanh toán$/ });
-  await expect(toolbarPay).toHaveCount(canCreate ? 1 : 0);
+  await expect(toolbarPay).toHaveCount(0);
 }
 
 /** Chi tiết phiếu's "Thanh toán" — the dialog on Hồ sơ or the slip page's inline panel. */
@@ -193,14 +194,15 @@ async function expectPlanDetail(page: Page, slip: Slip, canRead: boolean, canPay
   const tabs = page.getByRole("tablist", { name: "Kế hoạch điều trị" }).getByRole("tab");
   await expect(tabs.first()).toBeVisible({ timeout: 20_000 });
   if (canRead) {
-    await expect(tabs).toHaveText(["Chi tiết điều trị", "Thanh toán", "Hoàn tiền", "Dư nợ"]);
+    // Bảo hành (with its count) closes every slip's tab row (P3110 REQ-B1).
+    await expect(tabs).toHaveText(["Chi tiết điều trị", "Thanh toán", "Hoàn tiền", "Dư nợ", /^Bảo hành/]);
     await expect(page.getByRole("tab", { name: "Thanh toán" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
   } else {
     // A link straight to a money tab lands on Chi tiết điều trị instead.
-    await expect(tabs).toHaveText(["Chi tiết điều trị"]);
+    await expect(tabs).toHaveText(["Chi tiết điều trị", /^Bảo hành/]);
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
   }
 
