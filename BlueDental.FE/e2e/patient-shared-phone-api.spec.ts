@@ -16,7 +16,8 @@ import { call } from "./fixtures/timekeepingStaff";
  *   whose CCCD another hồ sơ carries is offered, and refused at Lưu (0012);
  * - one number however it is typed: a Vietnamese one without its 0 or with
  *   84 / +84 in front is the same phone, a foreign one is its E.164 form;
- * - a masked account (Ẩn SĐT) keeps the old refusal, and money follows "Chi phí › Xem".
+ * - a masked account (Ẩn SĐT) keeps the old refusal; the group's money shows to every account
+ *   (TEMP-NO-COST-SCOPE, BA 2026-12-09 R-1382 — it followed "Chi phí › Xem" before).
  *
  * Every call is a real HTTP request from inside the logged-in page (cookie
  * session + antiforgery header). Nothing is intercepted; the database is real.
@@ -438,7 +439,7 @@ test.describe("Several hồ sơ on one phone (real API)", () => {
     expect((await register(page, person(id, "Bạn Úc", `+61 ${national}`))).body.error?.code).toBe(CODE.linkRequired);
   });
 
-  test("a masked account keeps the old refusal, money follows Chi phí, and another branch sees nothing", async ({ page, browser }) => {
+  test("a masked account keeps the old refusal, sees the group's money without Chi phí, and another branch sees nothing", async ({ page, browser }) => {
     const id = runId();
     const phone = phoneOf(id);
     const owner = await registered(page, person(id, "Chủ Số", phone));
@@ -464,10 +465,10 @@ test.describe("Several hồ sơ on one phone (real API)", () => {
       expect(refused.status).toBe(403);
       expect(refused.body.error?.code).toBe(CODE.duplicatePhone);
 
-      // No "Chi phí › Xem": the group is listed, its money is not.
+      // No "Chi phí › Xem", yet the money is not hidden (TEMP-NO-COST-SCOPE, R-1382); nobody owes yet.
       const people = await linkedPeople(masked.page, owner.id);
       expect(people.status).toBe(200);
-      expect(people.body).toMatchObject({ moneyHidden: true, canAddSharedPhone: false, groupDebt: 0 });
+      expect(people.body).toMatchObject({ moneyHidden: false, canAddSharedPhone: false, groupDebt: 0 });
       expect(people.body.sharedPhone.every((m) => m.totalDebt === 0)).toBe(true);
     } finally {
       await masked.context.close();

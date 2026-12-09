@@ -6,34 +6,30 @@ import { call, createRunStaff, deleteStaff, RUN_STAFF_PASSWORD, type RunStaff } 
 import { openSlipFor, type TreatingSlip as Slip } from "./fixtures/treatingSlip";
 
 /**
- * Which slips, and whose money, a user sees on a patient (R-961, reshaped by BA
- * P2010 "Tài chính / Kế toán › Chi phí › Xem"):
+ * Which slips, and whose money, a user sees on a patient — TEMP-NO-COST-SCOPE
+ * (BA 2026-12-09, R-1382): "Tài chính / Kế toán › Chi phí › Xem" (BA P2010,
+ * R-961, bugs 40/41, R-1174) is switched off until the per-dentist cost rule
+ * is redesigned. Every account now:
  *
- *  - the "Kế hoạch điều trị" tab, and a slip's page by its link: without
- *    "Chi phí › Xem" only the slips the user received (Bác sĩ tiếp nhận), even
- *    as a team head; with it a dentist sees their part of the Sơ đồ tổ chức (a
- *    head their own and their team's, their own first) and anyone else every
- *    slip; an admin every slip. Payment, labo and Hồ sơ's table keep every slip;
- *  - a slip received outside that part still shows when one of its lines is
- *    assigned inside it — Bác sĩ điều trị, Bác sĩ tư vấn (the slip's when the
- *    line names none) or Bác sĩ tư vấn 2, never Bác sĩ chẩn đoán. With
- *    "Chi phí › Xem" only those lines' money shows; without it none does, their
- *    own lines' included ("Dc assign mà ko có quyền xem thì masking lại hết").
- *    Masked figures read "*********" (the API sends 0); the slip offers no
- *    money tab, invoice, print, Thêm dịch vụ phát sinh or action on the other
- *    lines, and a masked own line no pencil or Chuyển đổi (BA bug 40);
- *  - the seven money tiles on Hồ sơ add up the same slips, with their payments;
- *    Tạm ứng belongs to no slip and reads 0 once narrowed;
- *  - /patient's Số tiền / Thực thu / Công nợ read "*********" without it, on
- *    screen and in the Excel file; with it they add up the same slips and
- *    lines as the record's Hồ sơ tab — a member's, a head's team's, everyone's
- *    for an admin or a non-dentist (BA bug 41);
- *  - Phân quyền lists Thanh toán and the new Chi phí under "Tài chính / Kế
- *    toán", the last group.
+ *  - sees every slip of the patient on "Kế hoạch điều trị" and opens any of
+ *    them by its link — no 403 (BlueDental:Treatment:0052) any more; a team
+ *    head's own slips still lead the tab;
+ *  - reads every figure in full: no slip is "seen through lines", no line's
+ *    money is masked, the seven Hồ sơ tiles (Tạm ứng included) add up every
+ *    slip, /patient's Số tiền / Thực thu / Công nợ read the real figures on
+ *    screen and in the Excel file, and the CSKH preview fills {so_tien_con_lai};
+ *  - gets the slip's buttons from their function rights alone: Phiếu thu, In
+ *    Hóa Đơn, Xoá phiếu and a line's Xoá with the action leaves, Thêm dịch vụ
+ *    phát sinh / pencil / Chuyển đổi with treatmentConsultation.update.
  *
- * And the line's pencil on the slip's "Chi tiết điều trị" opens the "Thêm dịch
- * vụ" dialog again on that line ("Chỉnh sửa dịch vụ"), saving quantity and
- * discount onto it.
+ * Phân quyền still lists Thanh toán and Chi phí under "Tài chính / Kế toán",
+ * the last group — the permission stays, it just gates nothing for now. And
+ * the line's pencil on the slip's "Chi tiết điều trị" opens the "Thêm dịch vụ"
+ * dialog again on that line ("Chỉnh sửa dịch vụ").
+ *
+ * The fixtures are the masked era's on purpose (heads, members, an outsider
+ * team, accounts with and without Chi phí, lines assigned across teams), so
+ * the run proves each former restriction is gone.
  *
  * Real stack only: the patient, run staff, roles, teams, slips and money are
  * made through the real API; every account signs in through the login screen;
@@ -44,12 +40,15 @@ const PLANS = "/api/v1/app/patient-treatments";
 const PAYMENTS = "/api/v1/app/patient-payments";
 const PATIENTS = "/api/v1/app/patients";
 const ORG = "/api/v1/app/org-chart";
+const PREVIEW = "/api/v1/app/message-templates/preview";
 const BRANCH_ONE = "11111111-1111-1111-1111-111111111111";
 const ROOT_ID = "0f9a0000-0000-4000-8000-000000000001";
 const DOCTOR_TEAM = 3;
 const PERCENTAGE = 2;
 const KIND = { Payment: 1, Prepaid: 3 } as const;
 const CASH = 1;
+/** MessageChannelType.Sms. */
+const SMS = 0;
 /** PatientPaymentStatus "Chưa thanh toán" — how a Thanh toán receipt is written (P2610). */
 const PENDING = 1;
 const PAID = 100_000;
@@ -70,18 +69,29 @@ const ACTION_LEAVES = [
   "BlueDental.treatmentConsultation.delete",
   "BlueDental.treatmentConsultation.deletePlan",
 ];
+/** CSKH › Template tin nhắn, for the {so_tien_con_lai} preview — the member's and the clerk's, neither holding Chi phí. */
+const CSKH_LEAF = "BlueDental.cskhTemplate.read";
 
 type Owner = "head" | "member" | "outsider" | "chief";
 type Who = Owner | "clerk" | "accountant" | "deputy";
 
+/** The main patient's slips in the order they are opened. */
+const OPENED: Owner[] = ["head", "member", "outsider", "chief"];
+/** The tab's order for anyone heading no team: newest first. */
+const NEWEST_FIRST: Owner[] = [...OPENED].reverse();
+/** A team head's own slip leads, the rest newest first (owner 2026-10-15). */
+const leadsWith = (own: Owner): Owner[] => [own, ...NEWEST_FIRST.filter((key) => key !== own)];
+
 /**
  * Bug 40's slips, two lines each, on a patient of their own: X received by the
- * chief, Y and Z by the outsider (team B).
+ * chief, Y and Z by the outsider (team B), lines assigned into team A.
  */
 type Far = "x" | "y" | "z";
+const FARS: Far[] = ["x", "y", "z"];
 type LineNo = 0 | 1;
-/** Paid per line: on X's first line, which no one of team A is assigned, and on Y's second, the head's. */
+/** Paid per line: on X's first line and on Y's second. */
 const FAR_PAID: Record<Far, [number, number]> = { x: [30_000, 0], y: [0, 100_000], z: [0, 0] };
+const FAR_PAID_TOTAL = Object.values(FAR_PAID).flat().reduce((sum, paid) => sum + paid, 0);
 
 /**
  * head heads team A (member, clerk, deputy) and holds Chi phí; chief heads team
@@ -136,6 +146,17 @@ async function listedCodes(page: Page, patientId: string): Promise<string[]> {
   return page.locator(".tp-table tr.ant-table-row .tp-code").allInnerTexts();
 }
 
+/** The tab's own request: what "Kế hoạch điều trị" is sent. */
+async function treatingList(page: Page, patientId: string) {
+  const listed = await call<{ items: ScopedSlip[] }>(
+    page,
+    `${PLANS}?patientId=${patientId}&clinicBranchId=${BRANCH_ONE}&treatingScope=true&maxResultCount=100`,
+    { branchId: BRANCH_ONE },
+  );
+  expect(listed.status).toBe(200);
+  return listed.body.items;
+}
+
 async function summaryOf(page: Page, patientId: string): Promise<Summary> {
   const account = await call<{ payment: Summary }>(page, `${PAYMENTS}/account?patientId=${patientId}&clinicBranchId=${BRANCH_ONE}`, { branchId: BRANCH_ONE });
   expect(account.status).toBe(200);
@@ -153,10 +174,11 @@ async function listRowOf(page: Page, patientCode: string): Promise<ListRow> {
 /** "1.234.567 đ", as the tiles print it. */
 const tile = (value: number) => `${value.toLocaleString("vi")} đ`;
 
-const LIST_MONEY = ["Số tiền", "Thực thu", "Công nợ"];
+/** A Hồ sơ money tile's figure, by its caption. */
+const moneyTile = (page: Page, caption: string) =>
+  page.locator(".pd-money", { has: page.locator("small", { hasText: new RegExp(`^${caption}$`) }) }).locator("strong");
 
-/** A /patient money cell as printed: a figure in vi format, or the mask as is. */
-const onScreen = (value: number | string) => (typeof value === "number" ? value.toLocaleString("vi") : value);
+const LIST_MONEY = ["Số tiền", "Thực thu", "Công nợ"];
 
 /** /patient's three money cells on the row of `patientCode`. */
 const moneyCells = (page: Page, patientCode: string) =>
@@ -181,7 +203,7 @@ async function listFileOf(page: Page, filter: string) {
   };
 }
 
-test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo Bác sĩ tiếp nhận, quyền Chi phí và Sơ đồ tổ chức", () => {
+test.describe.serial("Kế hoạch điều trị và Chi phí — TEMP-NO-COST-SCOPE: mọi phiếu, mọi số tiền, cho mọi tài khoản", () => {
   test.setTimeout(240_000);
   const run = `ts${runId()}`;
   let admin: Page;
@@ -283,13 +305,14 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
     const base = await createRole(`E2E phieu BS ${run}`, LEAVES);
     const costs = await createRole(`E2E chi phi ${run}`, [COST_LEAF]);
     const acts = await createRole(`E2E thao tac ${run}`, ACTION_LEAVES);
+    const cskh = await createRole(`E2E cskh ${run}`, [CSKH_LEAF]);
     const make = (who: Who, name: string, isDentist: boolean, roleNames: string[]) =>
       createRunStaff(admin, BRANCH_ONE, `${run}${LOGIN[who]}`, { name, isDentist, roleNames });
     staff.head = await make("head", `BS Truong ${run}`, true, [base, costs]);
-    staff.member = await make("member", `BS Thanh vien ${run}`, true, [base, acts]);
+    staff.member = await make("member", `BS Thanh vien ${run}`, true, [base, acts, cskh]);
     staff.outsider = await make("outsider", `BS Ngoai ${run}`, true, [base]);
     staff.chief = await make("chief", `BS Truong B ${run}`, true, [base, acts]);
-    staff.clerk = await make("clerk", `NV Le tan ${run}`, false, [base]);
+    staff.clerk = await make("clerk", `NV Le tan ${run}`, false, [base, cskh]);
     staff.accountant = await make("accountant", `NV Ke toan ${run}`, false, [base, costs]);
     staff.deputy = await make("deputy", `BS Pho ${run}`, true, [base, costs]);
     await createTeam(`E2E Team DT ${run}`, staff.head.id, [staff.member.id, staff.clerk.id, staff.deputy.id]);
@@ -300,7 +323,7 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
     patientId = patient.id;
     patientCode = patient.patientCode;
 
-    for (const owner of ["head", "member", "outsider", "chief"] as const) {
+    for (const owner of OPENED) {
       slips[owner] = await openSlipFor(admin, BRANCH_ONE, patientId, staff[owner].id);
     }
     // Money on the head's slip, and a top-up that belongs to no slip.
@@ -319,11 +342,11 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
     far.z = await openSlipFor(admin, BRANCH_ONE, farPatientId, staff.outsider.id, { consultantStaffId: staff.member.id });
     // X: the member treats the second line.
     await addLine("x", { dentistId: staff.member.id });
-    // Y: the head consults the second line; the member only diagnoses it, which does not count.
+    // Y: the head consults the second line; the member only diagnoses it.
     await addLine("y", { consultantStaffId: staff.head.id, diagnoserStaffId: staff.member.id });
     // Z: the first line names no consultant and takes the slip's, the member; the second names the outsider.
     await addLine("z", { consultantStaffId: staff.outsider.id });
-    for (const key of ["x", "y", "z"] as const) {
+    for (const key of FARS) {
       for (const no of [0, 1] as const) {
         const amount = FAR_PAID[key][no];
         if (!amount) continue;
@@ -357,235 +380,155 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
     await admin.context().close();
   });
 
-  const cases: { who: Who; sees: Owner[]; prepaid: boolean }[] = [
-    { who: "member", sees: ["member"], prepaid: false },
-    { who: "head", sees: ["head", "member"], prepaid: false },
-    // Heading team B is not enough without Chi phí: the outsider's slip stays hidden.
-    { who: "chief", sees: ["chief"], prepaid: false },
-    { who: "outsider", sees: ["outsider"], prepaid: false },
-    { who: "clerk", sees: [], prepaid: false },
-    { who: "accountant", sees: ["head", "member", "outsider", "chief"], prepaid: true },
+  // Formerly: the member their slip only, the head team A's, the chief their own (no Chi phí),
+  // the clerk none — now each lists all four, a head's own slip first.
+  const cases: { who: Who; order: Owner[] }[] = [
+    { who: "member", order: NEWEST_FIRST },
+    { who: "head", order: leadsWith("head") },
+    { who: "chief", order: leadsWith("chief") },
+    { who: "outsider", order: NEWEST_FIRST },
+    { who: "clerk", order: NEWEST_FIRST },
+    { who: "accountant", order: NEWEST_FIRST },
   ];
 
-  for (const { who, sees, prepaid } of cases) {
-    test(`${who} sees ${sees.length ? sees.join(" + ") : "no"} slip(s) on the tab and in the money tiles`, async ({ browser }) => {
+  for (const { who, order } of cases) {
+    test(`${who} sees all four slips on the tab and all the money in the tiles`, async ({ browser }) => {
       const { context, page } = await signIn(browser, who, run);
       try {
-        const ours = Object.values(slips).map((slip) => slip.code);
-        const codes = (await listedCodes(page, patientId)).filter((code) => ours.includes(code));
-        expect([...codes].sort()).toEqual(sees.map((key) => slips[key].code).sort());
-        // A head's own slips lead — the member's slip is newer, yet comes second.
-        if (who === "head") expect(codes).toEqual([slips.head.code, slips.member.code]);
-        // Nothing of anyone else's: every listed slip is in scope.
-        const listed = await call<{ items: Slip[] }>(page, `${PLANS}?patientId=${patientId}&clinicBranchId=${BRANCH_ONE}&treatingScope=true&maxResultCount=100`, { branchId: BRANCH_ONE });
-        expect(listed.status).toBe(200);
-        expect(listed.body.items.map((slip) => slip.id).sort()).toEqual(sees.map((key) => slips[key].id).sort());
+        const codes = await listedCodes(page, patientId);
+        expect(codes).toEqual(order.map((key) => slips[key].code));
+        const listed = await treatingList(page, patientId);
+        expect(listed.map((slip) => slip.id)).toEqual(order.map((key) => slips[key].id));
+        // Nothing narrowed or masked on any slip.
+        expect(listed.map((slip) => [slip.seenThroughLines, slip.moneyHidden])).toEqual(order.map(() => [false, false]));
 
-        // Without the flag (payment, labo, Hồ sơ) the list is not narrowed.
+        // The list without the flag (payment, labo, Hồ sơ) was never narrowed.
         const whole = await call<{ items: Slip[] }>(page, `${PLANS}?patientId=${patientId}&clinicBranchId=${BRANCH_ONE}&maxResultCount=100`, { branchId: BRANCH_ONE });
         expect(whole.body.items.map((slip) => slip.id).sort()).toEqual(Object.values(slips).map((slip) => slip.id).sort());
 
-        // The money adds up the same slips: the head's receipt only where the head's slip shows.
-        const expected: Pick<Summary, "totalPrice" | "totalPaid" | "prepaid"> = {
-          totalPrice: perSlip * sees.length,
-          totalPaid: sees.includes("head") ? PAID : 0,
-          prepaid: prepaid ? TOPPED_UP : 0,
-        };
+        // Every slip's money, the head's receipt and the top-up that belongs to no slip.
+        const expected = { totalPrice: perSlip * 4, totalPaid: PAID, prepaid: TOPPED_UP };
         const summary = await summaryOf(page, patientId);
         expect({ totalPrice: summary.totalPrice, totalPaid: summary.totalPaid, prepaid: summary.prepaid }).toEqual(expected);
 
         await page.goto(`/patient/${patientId}?tab=profile&branch=BD-001`);
-        const money = (label: string) =>
-          page.locator(".pd-money", { has: page.locator("small", { hasText: new RegExp(`^${label}$`) }) }).locator("strong");
         await expect(page.locator(".pd-money")).toHaveCount(7);
-        await expect(money("Tổng dự kiến thu")).toHaveText(tile(expected.totalPrice));
-        await expect(money("Đã thu")).toHaveText(tile(expected.totalPaid));
-        await expect(money("Tạm ứng")).toHaveText(tile(expected.prepaid));
+        await expect(moneyTile(page, "Tổng dự kiến thu")).toHaveText(tile(expected.totalPrice));
+        await expect(moneyTile(page, "Đã thu")).toHaveText(tile(expected.totalPaid));
+        await expect(moneyTile(page, "Tạm ứng")).toHaveText(tile(expected.prepaid));
 
         // Survives a reload.
-        const again = await listedCodes(page, patientId);
-        expect(again.filter((code) => ours.includes(code))).toEqual(codes);
+        expect(await listedCodes(page, patientId)).toEqual(codes);
       } finally {
         await context.close();
       }
     });
   }
 
-  /**
-   * Bug 40, per account: `whole` slips are received inside the account's part
-   * of the Sơ đồ tổ chức and show all their money; `through` lists, per slip
-   * received outside it, the lines assigned inside it — the slip shows, with
-   * those lines' money only, or with none at all when `masked` (no Chi phí).
-   */
-  const farCases: { who: Who; whole: Far[]; through: Partial<Record<Far, LineNo[]>>; masked: boolean }[] = [
-    // No Chi phí: their own lines — X's they treat, Z's they consult through the slip; not Y's they diagnose — every figure masked.
-    { who: "member", whole: [], through: { x: [1], z: [0] }, masked: true },
-    // With Chi phí the head counts the member's lines too, and their own consulting one on Y, with their money.
-    { who: "head", whole: [], through: { x: [1], y: [1], z: [0] }, masked: false },
-    { who: "chief", whole: ["x"], through: {}, masked: false },
-    { who: "outsider", whole: ["y", "z"], through: {}, masked: false },
-    { who: "clerk", whole: [], through: {}, masked: false },
-    { who: "accountant", whole: ["x", "y", "z"], through: {}, masked: false },
-  ];
-
-  for (const { who, whole, through, masked } of farCases) {
-    const lineOnly = Object.keys(through) as Far[];
-    // The lines whose money the account sees.
-    const seen: [Far, LineNo][] = [
-      ...whole.flatMap((key) => [[key, 0], [key, 1]] as [Far, LineNo][]),
-      ...(masked ? [] : lineOnly.flatMap((key) => through[key]!.map((no) => [key, no] as [Far, LineNo]))),
-    ];
-    const label = [...whole.map((key) => `${key} whole`), ...lineOnly.map((key) => `${key} through its lines`)];
-
-    test(`bug 40: ${who} sees ${label.length ? label.join(", ") : "no slip"}`, async ({ browser }) => {
+  // Formerly bug 40: slips received outside the account's part of the Sơ đồ tổ chức showed only
+  // through assigned lines, money masked without Chi phí; the clerk saw none. Now all three whole.
+  for (const who of ["member", "head", "chief", "outsider", "clerk", "accountant"] as const) {
+    test(`bug 40 off: ${who} sees X, Y and Z whole, every line's money`, async ({ browser }) => {
       const { context, page } = await signIn(browser, who, run);
       try {
-        const listed = await call<{ items: ScopedSlip[] }>(page, `${PLANS}?patientId=${farPatientId}&clinicBranchId=${BRANCH_ONE}&treatingScope=true&maxResultCount=100`, { branchId: BRANCH_ONE });
-        expect(listed.status).toBe(200);
-        const byId = new Map(listed.body.items.map((slip) => [slip.id, slip]));
-        expect([...byId.keys()].sort()).toEqual([...whole, ...lineOnly].map((key) => far[key].id).sort());
+        const listed = await treatingList(page, farPatientId);
+        const byId = new Map(listed.map((slip) => [slip.id, slip]));
+        expect([...byId.keys()].sort()).toEqual(FARS.map((key) => far[key].id).sort());
 
         const truth = (key: Far, no: LineNo) => far[key].services.find((line) => line.id === farLines[key][no])!;
-        const lineOf = (slip: ScopedSlip, key: Far, no: LineNo) => slip.services.find((l) => l.id === farLines[key][no])!;
-        const figures = (slip: ScopedSlip, key: Far) =>
-          ([0, 1] as const).map((no) => {
-            const line = lineOf(slip, key, no);
-            return [line.moneyHidden, line.effectiveAmount, line.paidAmount];
-          });
-        const assigned = (slip: ScopedSlip, key: Far) => ([0, 1] as const).filter((no) => lineOf(slip, key, no).assignedToViewer);
-        for (const key of whole) {
+        for (const key of FARS) {
           const slip = byId.get(far[key].id)!;
-          expect([slip.seenThroughLines, slip.moneyHidden]).toEqual([false, false]);
-          expect(figures(slip, key)).toEqual(([0, 1] as const).map((no) => [false, truth(key, no).effectiveAmount, FAR_PAID[key][no]]));
-          expect(slip.payment).toMatchObject({ totalPrice: perLine * 2, totalPaid: FAR_PAID[key][0] + FAR_PAID[key][1] });
+          expect([slip.seenThroughLines, slip.moneyHidden], `${key} narrowed`).toEqual([false, false]);
+          const figures = ([0, 1] as const).map((no) => {
+            const line = slip.services.find((l) => l.id === farLines[key][no])!;
+            return [line.moneyHidden, line.assignedToViewer, line.effectiveAmount, line.paidAmount];
+          });
           // A slip seen whole marks no line: every one is the viewer's to act on.
-          expect(assigned(slip, key)).toEqual([]);
-        }
-        for (const key of lineOnly) {
-          const own = through[key]!;
-          const shown = masked ? [] : own;
-          const slip = byId.get(far[key].id)!;
-          expect([slip.seenThroughLines, slip.moneyHidden]).toEqual([true, masked]);
-          expect(assigned(slip, key)).toEqual(own);
-          // A masked line's figures never leave the API: 0 and the flag.
-          expect(figures(slip, key)).toEqual(
-            ([0, 1] as const).map((no) => (shown.includes(no) ? [false, truth(key, no).effectiveAmount, FAR_PAID[key][no]] : [true, 0, 0])),
-          );
-          expect(slip.payment).toMatchObject({
-            totalPrice: perLine * shown.length,
-            totalPaid: shown.reduce<number>((sum, no) => sum + FAR_PAID[key][no], 0),
-          });
+          expect(figures, `${key}'s lines`).toEqual(([0, 1] as const).map((no) => [false, false, truth(key, no).effectiveAmount, FAR_PAID[key][no]]));
+          expect(slip.payment).toMatchObject({ totalPrice: perLine * 2, totalPaid: FAR_PAID[key][0] + FAR_PAID[key][1] });
         }
 
-        // The patient's money adds up the same lines, on the API and the Hồ sơ tiles.
-        const expected = { totalPrice: perLine * seen.length, totalPaid: seen.reduce<number>((sum, [key, no]) => sum + FAR_PAID[key][no], 0) };
+        const expected = { totalPrice: perLine * 6, totalPaid: FAR_PAID_TOTAL };
         const summary = await summaryOf(page, farPatientId);
         expect({ totalPrice: summary.totalPrice, totalPaid: summary.totalPaid }).toEqual(expected);
         await page.goto(`/patient/${farPatientId}?tab=profile&branch=BD-001`);
-        const money = (name: string) =>
-          page.locator(".pd-money", { has: page.locator("small", { hasText: new RegExp(`^${name}$`) }) }).locator("strong");
-        await expect(money("Tổng dự kiến thu")).toHaveText(tile(expected.totalPrice));
-        await expect(money("Đã thu")).toHaveText(tile(expected.totalPaid));
+        await expect(moneyTile(page, "Tổng dự kiến thu")).toHaveText(tile(expected.totalPrice));
+        await expect(moneyTile(page, "Đã thu")).toHaveText(tile(expected.totalPaid));
 
-        // The tab lists the same slips, and still does after a reload.
         const codes = (await listedCodes(page, farPatientId)).sort();
-        expect(codes).toEqual([...whole, ...lineOnly].map((key) => far[key].code).sort());
+        expect(codes).toEqual(FARS.map((key) => far[key].code).sort());
         await page.reload();
-        await expect(page.locator(".tp-table tr.ant-table-row .tp-code")).toHaveCount(codes.length);
+        await expect(page.locator(".tp-table tr.ant-table-row .tp-code")).toHaveCount(3);
       } finally {
         await context.close();
       }
     });
   }
 
-  test("bug 40: on a slip seen through a line the masked money and the slip's actions are gone", async ({ browser }) => {
-    // The member and the chief hold the same rights, the head Chi phí and no action leaf; only the chief received X.
+  test("bug 40 off: slip X shows its money to all, the actions follow the function rights only", async ({ browser }) => {
+    // The member and the chief hold the action leaves, the head does not; only the chief received X.
     const slip = far.x;
-    const views = [
-      // No Chi phí: every figure masked, their own line's too, which keeps its status menu and Xoá but no pencil or Chuyển đổi.
-      { who: "member", through: true, masked: true },
-      // With Chi phí the member's line, theirs to look after, shows its money and its pencil.
-      { who: "head", through: true, masked: false },
-      { who: "chief", through: false, masked: false },
-    ] as const;
     // Đơn giá, Giảm giá and Thành tiền on the slip page; Tổng tiền, Giảm giá and Thanh toán in the detail dialog.
-    const LINE_MONEY = 3;
-    // Every one of the twelve default columns shows, seven of them money.
-    const SLIP_MONEY = 7;
-    for (const { who, through, masked } of views) {
-      // Whose money is masked: the other line on a slip seen through lines, the own one too without Chi phí.
-      const hidden = { others: through, own: masked };
-      const deletes = who !== "head";
+    for (const who of ["member", "head", "chief"] as const) {
+      const acts = who !== "head";
       const { context, page } = await signIn(browser, who, run);
       try {
-        // Waits on the tab's real list request.
         await listedCodes(page, farPatientId);
         const row = page.locator(".tp-table tr.ant-table-row", { hasText: slip.code });
         await expect(row).toHaveCount(1);
-        await expect(row.locator(".tp-money-hidden")).toHaveCount(masked ? SLIP_MONEY : 0);
-        if (masked) await expect(row.locator(".tp-money-hidden").first()).toHaveText(MASK);
-        await expect(row.getByRole("button", { name: `Phiếu thu ${slip.code}` })).toHaveCount(through ? 0 : 1);
-        await expect(row.getByRole("button", { name: `Xoá phiếu điều trị ${slip.code}` })).toHaveCount(through ? 0 : 1);
+        await expect(row.locator(".tp-money-hidden")).toHaveCount(0);
+        await expect(row).not.toContainText(MASK);
+        await expect(row.getByRole("button", { name: `Phiếu thu ${slip.code}` })).toHaveCount(acts ? 1 : 0);
+        await expect(row.getByRole("button", { name: `Xoá phiếu điều trị ${slip.code}` })).toHaveCount(acts ? 1 : 0);
 
-        // The row's eye lists both lines, two money cells each.
+        // The row's eye lists both lines, none masked.
         await row.getByRole("button", { name: `Danh sách dịch vụ - ${slip.code}` }).click();
         const list = page.locator(".tp-services-table");
         await expect(list.locator("tr.ant-table-row")).toHaveCount(2);
-        await expect(list.locator(".tp-money-hidden")).toHaveCount(2 * (Number(hidden.others) + Number(hidden.own)));
-        if (through) await expect(list.locator(".tp-money-hidden").first()).toHaveText(MASK);
+        await expect(list.locator(".tp-money-hidden")).toHaveCount(0);
         await page.keyboard.press("Escape");
         await expect(list).toHaveCount(0);
 
-        // Asked for Thanh toán: a slip seen through lines has Chi tiết điều trị and Bảo hành only — no money
-        // tab and no money summary. Bảo hành holds no money, so every viewer of the slip has it (P3110 REQ-B1).
+        // Asked for Thanh toán: every viewer gets the five tabs and the money summary.
         const answered = page.waitForResponse((res) => res.url().includes(`${PLANS}/${slip.id}/treating`));
         await page.goto(`/patient/${farPatientId}/treatment-plan/${slip.id}?branch=BD-001&planTab=payment-v2`);
         expect((await answered).status()).toBe(200);
         const tabs = page.locator(".pdt-header-aside").getByRole("tab");
-        if (through) {
-          // Bảo hành carries its card count after the name.
-          await expect(tabs).toHaveText(["Chi tiết điều trị", /^Bảo hành\d*$/]);
-          await expect(page.locator(".pdt-stats")).toHaveCount(0);
-        } else {
-          await expect(tabs).toHaveCount(5);
-          await expect(page.locator(".pdt-stats")).toBeVisible();
-          await tabs.filter({ hasText: "Chi tiết điều trị" }).click();
-        }
+        await expect(tabs).toHaveCount(5);
+        await expect(page.locator(".pdt-stats")).toBeVisible();
+        await expect(page.locator(".pdt-stats")).not.toContainText(MASK);
+        await tabs.filter({ hasText: "Chi tiết điều trị" }).click();
 
         const rows = page.locator(".pdt-table tbody tr.ant-table-row");
         await expect(rows).toHaveCount(2);
         const toolbar = page.locator(".pdt-toolbar");
-        await expect(toolbar.getByRole("button", { name: "Thêm dịch vụ phát sinh" })).toHaveCount(through ? 0 : 1);
-        await expect(toolbar.getByRole("button", { name: "In Hóa Đơn" })).toHaveCount(through ? 0 : 1);
-        await expect(toolbar.getByRole("button", { name: "In phiếu điều trị" })).toHaveCount(through ? 0 : 1);
+        await expect(toolbar.getByRole("button", { name: "Thêm dịch vụ phát sinh" })).toHaveCount(1);
+        await expect(toolbar.getByRole("button", { name: "In Hóa Đơn" })).toHaveCount(acts ? 1 : 0);
+        await expect(toolbar.getByRole("button", { name: "In phiếu điều trị" })).toHaveCount(1);
 
         const lineOn = (tooth: string) => rows.filter({ has: page.getByRole("cell", { name: tooth, exact: true }) });
-        const lines = { others: lineOn("16"), own: lineOn("26") };
-        const { others, own } = lines;
-        for (const key of ["others", "own"] as const) {
-          await expect(lines[key].locator(".tp-money-hidden")).toHaveCount(hidden[key] ? LINE_MONEY : 0);
-          if (hidden[key]) await expect(lines[key].locator(".tp-money-hidden").first()).toHaveText(MASK);
+        // Tooth 16: the chief's line, paid on; tooth 26: the line the member treats.
+        const lines = { paid: lineOn("16"), treated: lineOn("26") };
+        for (const key of ["paid", "treated"] as const) {
+          await expect(lines[key].locator(".tp-money-hidden")).toHaveCount(0);
+          await expect(lines[key].getByRole("button", { name: /^Đổi trạng thái/ })).toHaveCount(1);
+          await expect(lines[key].getByRole("button", { name: "Xoá" })).toHaveCount(acts ? 1 : 0);
         }
-        await expect(others.getByRole("button", { name: /^Đổi trạng thái/ })).toHaveCount(through ? 0 : 1);
-        await expect(others.getByRole("button", { name: "Xoá" })).toHaveCount(through ? 0 : 1);
-        // Paid on for real, so no pencil for anyone — though the member is sent 0.
-        await expect(others.getByRole("button", { name: "Chỉnh sửa" })).toHaveCount(0);
-        await expect(own.getByRole("button", { name: /^Đổi trạng thái/ })).toHaveCount(1);
-        await expect(own.getByRole("button", { name: "Xoá" })).toHaveCount(deletes ? 1 : 0);
-        // A masked line's 0 would be saved as its price, and Chuyển đổi is all about what was paid on it.
-        await expect(own.getByRole("button", { name: "Chỉnh sửa" })).toHaveCount(masked ? 0 : 1);
-        await own.getByRole("button", { name: /^Đổi trạng thái/ }).click();
+        // Paid on, so no pencil for anyone; the unpaid line's pencil for all.
+        await expect(lines.paid.getByRole("button", { name: "Chỉnh sửa" })).toHaveCount(0);
+        await expect(lines.treated.getByRole("button", { name: "Chỉnh sửa" })).toHaveCount(1);
+        await lines.treated.getByRole("button", { name: /^Đổi trạng thái/ }).click();
         const menu = page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item");
-        await expect(menu).toHaveText(masked ? ["Hoàn thành", "Hủy dịch vụ"] : ["Hoàn thành", "Chuyển đổi", "Hủy dịch vụ"]);
+        await expect(menu).toHaveText(["Hoàn thành", "Chuyển đổi", "Hủy dịch vụ"]);
         await page.keyboard.press("Escape");
         await expect(menu).toHaveCount(0);
 
         const detail = page.getByRole("dialog", { name: "Chi tiết dịch vụ" });
-        for (const key of ["others", "own"] as const) {
+        for (const key of ["paid", "treated"] as const) {
           await lines[key].getByRole("button", { name: "Xem chi tiết" }).click();
           await expect(detail).toBeVisible();
-          await expect(detail.locator(".tp-money-hidden")).toHaveCount(hidden[key] ? LINE_MONEY : 0);
-          if (key === "others" && !through) await expect(detail).toContainText(FAR_PAID.x[0].toLocaleString("vi"));
+          await expect(detail.locator(".tp-money-hidden")).toHaveCount(0);
+          if (key === "paid") await expect(detail).toContainText(FAR_PAID.x[0].toLocaleString("vi"));
           // The footer's — the corner X carries the same name.
           await detail.locator(".pdt-confirm-foot").getByRole("button", { name: "Đóng" }).click();
           await expect(detail).toBeHidden();
@@ -594,9 +537,7 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
         // Survives a reload.
         await page.reload();
         await expect(rows).toHaveCount(2);
-        for (const key of ["others", "own"] as const) {
-          await expect(lines[key].locator(".tp-money-hidden")).toHaveCount(hidden[key] ? LINE_MONEY : 0);
-        }
+        await expect(page.locator(".pdt-table .tp-money-hidden")).toHaveCount(0);
       } finally {
         await context.close();
       }
@@ -609,77 +550,64 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
     expect(await summaryOf(admin, patientId)).toMatchObject({ totalPrice: perSlip * 4, totalPaid: PAID, prepaid: TOPPED_UP });
   });
 
-  test("a slip hidden from the tab cannot be opened by its link either", async ({ browser }) => {
-    const denied: { who: Who; slip: Slip }[] = [
-      { who: "outsider", slip: slips.member },
-      { who: "clerk", slip: slips.member },
-      // A head without Chi phí does not open their own team member's slip.
-      { who: "chief", slip: slips.outsider },
-      // Bug 40: diagnosing a line is no assignment, nor is heading the one who treats it.
-      { who: "member", slip: far.y },
-      { who: "clerk", slip: far.x },
+  test("every slip opens by its link — the pairs once refused 0052 now read it", async ({ browser }) => {
+    const opened: { who: Who; slip: () => Slip }[] = [
+      { who: "outsider", slip: () => slips.member },
+      { who: "clerk", slip: () => slips.member },
+      // A head without Chi phí, on their own team member's slip.
+      { who: "chief", slip: () => slips.outsider },
+      // Diagnosing a line, or heading the one who treats it.
+      { who: "member", slip: () => far.y },
+      { who: "clerk", slip: () => far.x },
+      { who: "head", slip: () => slips.member },
     ];
 
-    for (const { who, slip } of denied) {
+    for (const { who, slip: pick } of opened) {
+      const slip = pick();
       const detailUrl = `/patient/${slip.patientId}/treatment-plan/${slip.id}?branch=BD-001`;
       const { context, page } = await signIn(browser, who, run);
       try {
-        for (const planTab of ["detail", "payment-v2", "debt"]) {
+        for (const planTab of ["payment-v2", "debt", "detail"]) {
           const answered = page.waitForResponse((res) => res.url().includes(`${PLANS}/${slip.id}/treating`));
           await page.goto(`${detailUrl}&planTab=${planTab}`);
-          expect((await answered).status()).toBe(403);
-          await expect(page.getByText("Bạn không có quyền xem phiếu điều trị này", { exact: false }).first()).toBeVisible();
-          await expect(page.getByRole("tab", { name: "Chi tiết điều trị" })).toHaveCount(0);
-          await expect(page.locator(".pdt-table")).toHaveCount(0);
+          expect((await answered).status(), `${who} on ${slip.code} (${planTab})`).toBe(200);
+          await expect(page.getByRole("tab", { name: "Chi tiết điều trị" })).toBeVisible();
+          await expect(page.getByText("Bạn không có quyền xem phiếu điều trị này", { exact: false })).toHaveCount(0);
         }
-        const refused = await call(page, `${PLANS}/${slip.id}/treating`, { branchId: BRANCH_ONE });
-        expect(refused.status).toBe(403);
-        expect(refused.body.error?.code).toBe("BlueDental:Treatment:0052");
-      } finally {
-        await context.close();
-      }
-    }
-
-    // The head with Chi phí looks after the member, the accountant after everyone.
-    for (const who of ["head", "accountant"] as const) {
-      const { context, page } = await signIn(browser, who, run);
-      try {
-        await page.goto(`/patient/${patientId}/treatment-plan/${slips.member.id}?branch=BD-001&planTab=detail`);
-        await expect(page.getByRole("tab", { name: "Chi tiết điều trị" })).toBeVisible();
-        await expect(page.locator(".pdt-table tbody tr.ant-table-row")).toHaveCount(1);
+        await expect(page.locator(".pdt-table tbody tr.ant-table-row")).toHaveCount(slip.services.length);
+        const read = await call<ScopedSlip>(page, `${PLANS}/${slip.id}/treating`, { branchId: BRANCH_ONE });
+        expect(read.status).toBe(200);
+        expect([read.body.seenThroughLines, read.body.moneyHidden]).toEqual([false, false]);
+        expect(read.body.services.every((line) => !line.moneyHidden)).toBe(true);
       } finally {
         await context.close();
       }
     }
   });
 
-  test("/patient masks Số tiền, Thực thu and Công nợ without Chi phí, on screen and in the file", async ({ browser }) => {
+  test("/patient shows Số tiền, Thực thu and Công nợ to every account, on screen and in the file", async ({ browser }) => {
     const truth = await listRowOf(admin, patientCode);
     expect(truth.moneyHidden).toBe(false);
     expect(truth.totalAmount).toBeGreaterThan(0);
+    const figures = [truth.totalAmount, truth.totalRevenue, truth.totalDebt];
 
-    for (const who of ["member", "accountant"] as const) {
-      const hidden = who === "member";
+    // The member and the clerk once read "*********" here.
+    for (const who of ["member", "clerk", "accountant"] as const) {
       const { context, page } = await signIn(browser, who, run);
       try {
-        // The figures never leave the API for the member: 0 and the flag.
         const row = await listRowOf(page, patientCode);
-        expect(row.moneyHidden).toBe(hidden);
-        expect([row.totalAmount, row.totalRevenue, row.totalDebt]).toEqual(
-          hidden ? [0, 0, 0] : [truth.totalAmount, truth.totalRevenue, truth.totalDebt],
-        );
+        expect(row.moneyHidden, who).toBe(false);
+        expect([row.totalAmount, row.totalRevenue, row.totalDebt], who).toEqual(figures);
 
         await page.goto("/patient?branch=BD-001");
         await assertRealApiTraffic(page, PATIENTS);
         const cells = moneyCells(page, patientCode);
         await expect(cells).toHaveCount(3);
-        await expect(cells).toHaveText(
-          hidden ? [MASK, MASK, MASK] : [truth.totalAmount, truth.totalRevenue, truth.totalDebt].map((v) => v.toLocaleString("vi")),
-        );
+        await expect(cells).toHaveText(figures.map((v) => v.toLocaleString("vi")));
 
         // The Excel file reads the same.
         const file = await listFileOf(page, patientCode);
-        expect(file(patientCode)).toEqual(hidden ? [MASK, MASK, MASK] : [truth.totalAmount, truth.totalRevenue, truth.totalDebt]);
+        expect(file(patientCode)).toEqual(figures);
       } finally {
         await context.close();
       }
@@ -687,50 +615,34 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
   });
 
   /**
-   * Bug 41, per account: a /patient row adds up the money the record's Hồ sơ
-   * tab shows that account. Per patient, how many slips' (or lines') price it
-   * counts, what was paid on them, and whether anything is owed — only on team
-   * B's finished slip of the third patient. A patient whose slips all lie
-   * outside the account's scope reads masked, not 0 (R-1174).
+   * Formerly bug 41: a /patient row added up only the money the record's Hồ sơ
+   * tab showed that account, and read masked when none of it lay in scope
+   * (R-1174). Now every account reads every patient's whole figures — still
+   * the same as its Hồ sơ cards.
    */
-  test("bug 41: /patient counts only the money the account sees, as Hồ sơ does — on the API, on screen and in the file", async ({ browser }) => {
+  test("bug 41 off: /patient counts every slip's money for every account, as Hồ sơ does — on the API, on screen and in the file", async ({ browser }) => {
     type Patient = "main" | "far" | "aside";
-    type Seen = [number, number, boolean] | "masked";
     const patients: Record<Patient, { id: string; code: string }> = {
       main: { id: patientId, code: patientCode },
       far: { id: farPatientId, code: farPatientCode },
       aside: { id: asidePatientId, code: asidePatientCode },
     };
-    const farPaid = Object.values(FAR_PAID).flat().reduce((sum, paid) => sum + paid, 0);
-    const everything: Record<Patient, Seen> = {
+    // Per patient: how many slips' (or lines') price, what was paid on them, whether anything is owed.
+    const everything: Record<Patient, [number, number, boolean]> = {
       main: [4, PAID, false],
-      far: [6, farPaid, false],
+      far: [6, FAR_PAID_TOTAL, false],
       aside: [2, PART_PAID, true],
     };
-    const views: { who: Who | "admin"; sees: Record<Patient, Seen> }[] = [
-      { who: "admin", sees: everything },
-      { who: "accountant", sees: everything },
-      // Team A's: their slip and the member's, the far lines of theirs and the member's, the deputy's slip — never team B's.
-      { who: "head", sees: { main: [2, PAID, false], far: [3, FAR_PAID.y[1], false], aside: [1, 0, false] } },
-      // A member with Chi phí: the slip they received; the patients holding only their head's or a teammate's read masked.
-      { who: "deputy", sees: { main: "masked", far: "masked", aside: [1, 0, false] } },
-    ];
 
-    for (const { who, sees } of views) {
+    for (const who of ["admin", "accountant", "head", "deputy", "member", "clerk"] as const) {
       const session = who === "admin" ? null : await signIn(browser, who, run);
       const page = session?.page ?? admin;
       try {
-        const shown = {} as Record<Patient, (number | string)[]>;
+        const shown = {} as Record<Patient, number[]>;
         for (const key of Object.keys(patients) as Patient[]) {
-          const seen = sees[key];
+          const [count, paid, owes] = everything[key];
           const row = await listRowOf(page, patients[key].code);
-          expect(row.moneyHidden, `${who} masked on ${key}`).toBe(seen === "masked");
-          if (seen === "masked") {
-            expect([row.totalAmount, row.totalRevenue, row.totalDebt], `${who} on ${key}`).toEqual([0, 0, 0]);
-            shown[key] = [MASK, MASK, MASK];
-            continue;
-          }
-          const [count, paid, owes] = seen;
+          expect(row.moneyHidden, `${who} masked on ${key}`).toBe(false);
           expect([row.totalAmount, row.totalRevenue], `${who} on ${key}`).toEqual([perSlip * count, paid]);
           expect(row.totalDebt > 0, `${who} owed on ${key}`).toBe(owes);
           // The Hồ sơ cards: Tổng dự kiến thu, Đã thu less Đã hoàn, Phải thu.
@@ -754,16 +666,44 @@ test.describe.serial("Kế hoạch điều trị và Chi phí — phiếu theo B
         await searchRun();
         const file = await listFileOf(page, run);
         for (const key of Object.keys(patients) as Patient[]) {
-          await expect(moneyCells(page, patients[key].code)).toHaveText(shown[key].map(onScreen));
+          await expect(moneyCells(page, patients[key].code)).toHaveText(shown[key].map((v) => v.toLocaleString("vi")));
           expect(file(patients[key].code), `${who}'s file on ${key}`).toEqual(shown[key]);
         }
 
         await page.reload();
         await searchRun();
-        await expect(moneyCells(page, patients.aside.code)).toHaveText(shown.aside.map(onScreen));
-        await expect(moneyCells(page, patients.main.code)).toHaveText(shown.main.map(onScreen));
+        await expect(moneyCells(page, patients.aside.code)).toHaveText(shown.aside.map((v) => v.toLocaleString("vi")));
+        await expect(moneyCells(page, patients.main.code)).toHaveText(shown.main.map((v) => v.toLocaleString("vi")));
       } finally {
         await session?.context.close();
+      }
+    }
+  });
+
+  test("CSKH preview fills {so_tien_con_lai} with the real debt for accounts without Chi phí", async ({ browser }) => {
+    const owed = await listRowOf(admin, asidePatientCode);
+    expect(owed.totalDebt).toBeGreaterThan(0);
+    const preview = (page: Page) =>
+      call<{ text: string; isSample: boolean; missing: string[] }>(page, PREVIEW, {
+        method: "POST",
+        branchId: BRANCH_ONE,
+        json: { channel: SMS, content: "Con no {so_tien_con_lai}", patientId: asidePatientId },
+      });
+    const truth = await preview(admin);
+    expect(truth.status, JSON.stringify(truth.body)).toBe(200);
+    expect(truth.body.isSample).toBe(false);
+    expect(truth.body.text).toMatch(/^Con no .*\d/);
+    expect(truth.body.text).not.toContain(MASK);
+
+    // A dentist and a non-dentist, neither holding Chi phí — both once read "*********".
+    for (const who of ["member", "clerk"] as const) {
+      const { context, page } = await signIn(browser, who, run);
+      try {
+        const seen = await preview(page);
+        expect(seen.status, `${who}: ${JSON.stringify(seen.body)}`).toBe(200);
+        expect(seen.body.text, who).toBe(truth.body.text);
+      } finally {
+        await context.close();
       }
     }
   });

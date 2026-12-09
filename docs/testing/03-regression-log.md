@@ -17109,3 +17109,30 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - `patient` "the money row carries all seven totals" xanh.
 - Còn để ngỏ (có sẵn, không đổi): thẻ này không cộng lại tiền đã hoàn (R-388), còn "Công nợ" của phiếu thì có. Hai số sẽ lệch nhau khi có hoàn tiền.
 - Mức retest: 2.
+
+## R-1382 — TẠM TẮT quyền "Chi phí › Xem": mọi bác sĩ thấy mọi phiếu, tiền hiện ở mọi nơi (BA 2026-12-09, mức 3: F-75 phạm vi phiếu + che tiền)
+- Yêu cầu (BA Huỳnh Văn Định, AnTran, chat 2026-12-09): bỏ hết giới hạn của F-75. Bác sĩ thấy tất cả phiếu điều trị, kể cả phiếu của bác sĩ khác. Tiền hiện ở mọi chỗ, kể cả /patient và Excel. "comment lại thui": comment code, không xoá, vì sau này có thể quay lại luật theo bác sĩ. Owner xác nhận bỏ luôn phần che tiền ở Zalo panel và biến CSKH {Công nợ}, áp dụng cho cả main và develop.
+- Sửa (chỉ BE, tag `TEMP-NO-COST-SCOPE`, grep để khôi phục):
+  - `TreatmentCostAccess.SeesCostsAsync()` luôn `true`. Ảnh hưởng: che tiền ở /patient và Excel (`*********`), `MoneyHidden` của người liên kết, `MessageValueMasker` ({so_tien_con_lai} của CSKH), `ZaloInboxReader.SeesMoney`.
+  - `OrgChartScopeResolver.VisibleSlipsAsync()` luôn `null`. Ảnh hưởng: danh sách tab KHĐT (`treatingScope`), lỗi 403 `Treatment:0052` khi mở phiếu bằng link, thu hẹp theo dòng (`seenThroughLines` / `moneyHidden` / `assignedToViewer`), tab Bảo hành, 7 thẻ tiền ở Hồ sơ, tổng hợp /patient (R-1174).
+  - Thân cũ của cả hai hàm giữ nguyên dạng comment ngay bên dưới. Thứ tự "phiếu của trưởng nhóm lên đầu" (`HeadsAUnitAsync`) giữ nguyên. Quyền "Chi phí › Xem" vẫn hiện trên màn Phân quyền nhưng không còn tác dụng.
+  - FE chỉ đọc các cờ BE trả về nên không sửa FE. Không có migration, chỉ cần deploy lại BE.
+- E2E (stack riêng: preview :8187 → host :5010 build từ working tree → PostgreSQL, không chặn API):
+  - `plan-treating-scope` viết lại, 20/20. Mỗi tài khoản (member, head, chief, outsider, clerk, accountant, admin) đều thấy:
+    - 4/4 phiếu theo đúng thứ tự (head/chief lên đầu), tiền đủ trên API, trên thẻ Hồ sơ và sau khi tải lại;
+    - bug 40 tắt: phiếu X/Y/Z thấy nguyên phiếu, mỗi dòng có tiền thật;
+    - phiếu X trên UI không che gì; nút chỉ theo quyền chức năng (Phiếu thu, Xoá phiếu, In Hóa Đơn, Xoá dòng cần quyền);
+    - 6 cặp tài khoản mở phiếu của người khác bằng link → 200 ở cả 3 tab tiền;
+    - /patient có số thật trên API, màn hình và Excel; bug 41 tắt với 6 tài khoản;
+    - CSKH preview "{so_tien_con_lai}" của member/clerk bằng của admin.
+  - Kiểm ngược trên host cũ :5000 (build trước khi sửa): đỏ đúng chỗ ở cả 4 nhóm:
+    - member chỉ thấy DT02;
+    - CSKH ra "Con no *********";
+    - /patient `moneyHidden` = true;
+    - outsider mở DT02 bị 403.
+  - `patient-shared-phone-api`: kỳ vọng đổi sang `moneyHidden: false`.
+  - Hồi quy mức 3 (19 spec): 82 xanh, 17 skip có điều kiện, 1 đỏ.
+    - Skip: `zalo-inbox` và case ZNS của `cskh-message-template` cần `E2E_ZALO_STUB`; hai case khác thiếu dữ liệu.
+    - Đỏ: `payment-permission-buttons` (có sẵn từ trước). Spec chưa theo kịp hai thay đổi cũ: tab Bảo hành có trên mọi phiếu từ c3e1911a (P3110, 2026-11-01), và nút "Thanh toán" trên thanh công cụ Hồ sơ bị ẩn từ R-1099 (5add6ce9). Đã cập nhật kỳ vọng → 2/2 xanh.
+- Còn để ngỏ: Zalo panel bỏ che tiền qua cùng công tắc nhưng chưa có e2e chạy (cần Zalo stub). Muốn bật lại luật cũ: bỏ comment hai thân hàm, lấy lại hai spec từ trước R-1382, rồi retest mức 3 theo dòng F-75 trong impact map.
+- Mức retest: 3.

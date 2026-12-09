@@ -8,6 +8,17 @@ theo cùng phạm vi đó: R-1007.
 
 Status: xem `01-feature-verification-registry.md` dòng F-75.
 
+> **TẠM TẮT — TEMP-NO-COST-SCOPE (BA 2026-12-09, R-1382).** BA (Huỳnh Văn
+> Định, AnTran) bỏ hết: mọi bác sĩ thấy mọi phiếu (kể cả của bác sĩ khác), tiền
+> hiện ở mọi nơi (/patient + Excel, Hồ sơ, phiếu, Zalo panel, biến CSKH
+> {Công nợ}). Code **comment lại, không xoá**, để bật lại khi cần:
+> `TreatmentCostAccess.SeesCostsAsync()` luôn `true`,
+> `OrgChartScopeResolver.VisibleSlipsAsync()` luôn `null` (thân cũ nằm ngay
+> dưới, dạng comment). Grep `TEMP-NO-COST-SCOPE` để khôi phục. Quyền
+> "Chi phí › Xem" vẫn còn trên màn Phân quyền nhưng không còn tác dụng. Thứ tự
+> "phiếu của trưởng nhóm lên đầu" giữ nguyên. Các nút trên phiếu chỉ còn theo
+> quyền chức năng. Mọi mô tả bên dưới là luật cũ, chỉ áp dụng khi bật lại.
+
 ## Yêu cầu BA
 
 1. **Màn Phân quyền**
