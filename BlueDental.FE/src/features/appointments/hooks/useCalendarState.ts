@@ -8,8 +8,11 @@ export type CalendarTab = "customer" | "work";
 export function useCalendarState() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const topTab: CalendarTab =
-    searchParams.get("tab") === "timekeeping" ? "work" : "customer";
+  // PROD-HIDE-LICH-NGHI (BA 2026-12-10, main only): an old ?tab=timekeeping link
+  // opens Lịch khách hàng instead of the hidden Lịch nghỉ board.
+  const topTab: CalendarTab = "customer";
+  // const topTab: CalendarTab =
+  //   searchParams.get("tab") === "timekeeping" ? "work" : "customer";
 
   const setTopTab = (key: CalendarTab) => {
     setSearchParams((params) => {

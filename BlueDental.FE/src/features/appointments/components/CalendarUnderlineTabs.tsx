@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PillTabs } from "@/components/PillTabs";
 import type { CalendarTab } from "../hooks/useCalendarState";
 import { t } from "@/lib/i18n";
-import { useAbility } from "@/hooks/useAbility";
+// PROD-HIDE-LICH-NGHI: import { useAbility } from "@/hooks/useAbility";
 
 interface Props {
   activeTab: CalendarTab;
@@ -12,11 +12,13 @@ interface Props {
 }
 
 export function CalendarUnderlineTabs({ activeTab, onChange, extra }: Props) {
-  const workScheduleAbility = useAbility("workSchedule");
+  // PROD-HIDE-LICH-NGHI (BA 2026-12-10, main only): the Lịch nghỉ tab is hidden on
+  // production. Kept as a comment so it can come back; develop/staging still show it.
+  // const workScheduleAbility = useAbility("workSchedule");
 
   const items = [
     { key: "customer", label: t("Appointment:Tab:CustomerCalendar") },
-    ...(workScheduleAbility.canRead ? [{ key: "work", label: t("Appointment:Tab:WorkSchedule") }] : []),
+    // ...(workScheduleAbility.canRead ? [{ key: "work", label: t("Appointment:Tab:WorkSchedule") }] : []),
   ];
 
   return (
