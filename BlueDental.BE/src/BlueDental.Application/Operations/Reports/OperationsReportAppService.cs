@@ -11,6 +11,7 @@ using BlueDental.Permissions;
 using BlueDental.TreatmentManagement;
 using BlueDental.Appointments;
 using Microsoft.AspNetCore.Authorization;
+using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Application.Services;
 using Volo.Abp.Authorization;
@@ -184,6 +185,7 @@ public class OperationsReportAppService(
 
     private async Task<Dictionary<Guid, string>> CatalogNamesAsync()
     {
+        using var _ = DataFilter.Disable<ISoftDelete>();
         var entries = await catalogRepository.GetListAsync();
         return entries.ToDictionary(e => e.Id, e => e.Name);
     }
@@ -191,6 +193,7 @@ public class OperationsReportAppService(
     /// <summary>Which group each catalog entry belongs to — the "BE:Field:ServiceGroups" column.</summary>
     private async Task<Dictionary<Guid, (string Name, Guid GroupId, string GroupName)>> CatalogGroupsAsync()
     {
+        using var _ = DataFilter.Disable<ISoftDelete>();
         var entries = await catalogRepository.GetListAsync();
         var taxonomies = (await taxonomyRepository.GetListAsync())
             .ToDictionary(t => t.Id, t => t.Name);

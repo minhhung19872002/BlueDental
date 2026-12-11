@@ -129,8 +129,12 @@ public class PaymentReceiptContents(
     private async Task<Dictionary<Guid, string>> ServiceNamesAsync(TreatmentPlan plan)
     {
         var catalogIds = plan.Services.Select(s => s.ServiceId).Distinct().ToList();
-        var catalogNames = (await catalog.GetListAsync(c => catalogIds.Contains(c.Id)))
-            .ToDictionary(c => c.Id, c => c.Name);
+        Dictionary<Guid, string> catalogNames;
+        using (dataFilter.Disable<ISoftDelete>())
+        {
+            catalogNames = (await catalog.GetListAsync(c => catalogIds.Contains(c.Id)))
+                .ToDictionary(c => c.Id, c => c.Name);
+        }
         return plan.Services.ToDictionary(s => s.Id, s => catalogNames.GetValueOrDefault(s.ServiceId) ?? s.Code);
     }
 

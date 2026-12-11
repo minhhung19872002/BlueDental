@@ -229,6 +229,15 @@ public class PatientAdviseAppService : ApplicationService, IPatientAdviseAppServ
     {
         var clinicBranchId = _branchResolver.GetRequiredClinicBranchId();
 
+        // A service Danh mục has deleted is not offered again (BA 2026-12-11) —
+        // the soft-delete filter is on here, so a deleted one is not found.
+        if (!await _catalogRepository.AnyAsync(c => c.Id == input.ServiceId))
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Catalogs.CatalogEntryNotFound,
+                "That service is not in the catalog.");
+        }
+
         // A line raised from a diagnosis row names it and it has to hold up; a
         // line raised straight off a service names none at all.
         if (input.PatientDiagnosisId.HasValue)

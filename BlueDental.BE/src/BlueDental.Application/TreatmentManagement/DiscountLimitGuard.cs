@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using BlueDental.Catalogs;
 using BlueDental.Data;
+using Volo.Abp;
 using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
@@ -21,7 +22,8 @@ namespace BlueDental.TreatmentManagement;
 public class DiscountLimitGuard(
     ICurrentUser currentUser,
     IdentityUserManager userManager,
-    IRepository<CatalogEntry, Guid> catalogRepository) : IScopedDependency
+    IRepository<CatalogEntry, Guid> catalogRepository,
+    IDataFilter dataFilter) : IScopedDependency
 {
     private DiscountLimit? _limit;
 
@@ -55,6 +57,8 @@ public class DiscountLimitGuard(
     {
         if (serviceId is null) return fallback;
 
+        // An existing line of a deleted service is measured as before the delete.
+        using var _ = dataFilter.Disable<ISoftDelete>();
         var query = await catalogRepository.WithDetailsAsync(c => c.ServiceConfig!);
         var entry = query.FirstOrDefault(c => c.Id == serviceId.Value);
         if (entry?.Price is not { } price) return fallback;

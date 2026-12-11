@@ -17187,3 +17187,25 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - Đỏ: `payment-permission-buttons` (có sẵn từ trước). Spec chưa theo kịp hai thay đổi cũ: tab Bảo hành có trên mọi phiếu từ c3e1911a (P3110, 2026-11-01), và nút "Thanh toán" trên thanh công cụ Hồ sơ bị ẩn từ R-1099 (5add6ce9). Đã cập nhật kỳ vọng → 2/2 xanh.
 - Còn để ngỏ: Zalo panel bỏ che tiền qua cùng công tắc nhưng chưa có e2e chạy (cần Zalo stub). Muốn bật lại luật cũ: bỏ comment hai thân hàm, lấy lại hai spec từ trước R-1382, rồi retest mức 3 theo dòng F-75 trong impact map.
 - Mức retest: 3.
+
+## R-1383 — Danh mục > Dịch vụ: cho xoá dịch vụ đang được sử dụng (BA 2026-12-11, thay luật R-749)
+- Yêu cầu (BA, chat 2026-12-11, kèm ảnh toast "Dịch vụ đang được sử dụng, không thể xóa"): "Này cho xóa dịch vụ được nha. Xóa cho không chọn dịch vụ này lần sau nữa."
+- Sửa BE (không migration, không sửa dữ liệu):
+  - `CatalogEntryAppService`: bỏ `EnsureServiceNotInUseAsync` ở cả hai cửa xoá (DELETE thùng rác và PUT `isDeleted` từ dialog). Vẫn là xoá mềm, vẫn gỡ khỏi combo còn sống (R-771), vẫn khôi phục được. Mã `Catalogs:0033` để lại, đánh dấu "retired".
+  - Dòng phiếu (`TreatmentService`) và dòng tư vấn (`PatientAdvise`) chỉ giữ `ServiceId` + giá, tên đọc từ Danh mục. Mọi chỗ đặt tên / đọc cấu hình cho dòng **đã có** nay tắt bộ lọc xoá mềm:
+    - phiếu điều trị `MapManyAsync`, `StampTaxRatesAsync` (mở phiếu từ tư vấn cũ);
+    - sổ thu `PaymentLedger`, phiếu thu `PaymentReceiptContents`, yêu cầu HĐĐT `InvoiceRequestSources`, HĐĐT `ElectronicInvoiceAppService`;
+    - báo cáo `ClinicReportAppService` (5 chỗ, gộp thành `ServiceNamesAsync`), `OperationsReportAppService`;
+    - CSKH (lọc theo nhóm dịch vụ, tên công đoạn, tên dịch vụ), biến tin nhắn `MessageVariableResolver`, Zalo `ZaloInboxReader`;
+    - /patient (lọc nhóm dịch vụ, tên dịch vụ), tái khám, Labo, bảo hành (tên + số ngày bảo hành), công đoạn (tên + "bắt buộc ảnh"), `DiscountLimitGuard.ReferencePriceAsync`.
+  - Tạo tư vấn mới (`PatientAdviseAppService.CreateAsync`) nay từ chối dịch vụ không còn trong Danh mục (`Catalogs:0013`). Thêm dòng phiếu đã từ chối sẵn qua `CatalogPriceAsync` (0013). Picker FE vốn gửi `isDeleted: false`.
+- Trước đây (trước R-749) dịch vụ đã xoá mà còn trên phiếu thì hiện **tên trống** ở phiếu/báo cáo. Sau bản này các dòng đó hiện lại tên; bảo hành của dòng đó lấy lại số ngày bảo hành của dịch vụ.
+- Dữ liệu prod: không đổi gì. Script chỉ đọc `deploy/db/check-deleted-services-in-use.sql` liệt kê dịch vụ đã xoá còn trên phiếu/tư vấn, chạy trước và sau deploy để đối chiếu (số dòng phải giữ nguyên).
+- E2E (preview :8080 build production → API docker :5000 → PostgreSQL, không chặn API):
+  - `taxonomy-service-in-use` viết lại, 4/4: xoá bằng thùng rác và bằng "Đã xoá" đều được; phiếu cũ vẫn trả đúng tên; picker không còn; thêm dòng phiếu / tư vấn mới → 0013; khôi phục thì chọn lại được; combo đã chọn vào phiếu xoá được, phiếu giữ tên.
+  - Kiểm bằng mắt: phiếu DT01 hiện tên "DUNG-TEST Combo dùng …", "DUNG-TEST Dịch vụ dùng 2 …" sau khi xoá.
+  - Hồi quy mục 17 (taxonomy* + payment-qr + branch-*): 94 xanh, 3 đỏ, 7 không chạy — không đỏ nào do thay đổi này:
+    - `taxonomy-dialogs` "Khác": `getByLabel("Khác")` trùng nút "Khách đã đến" (arrival dock) — lỗi locator của spec.
+    - `taxonomy-import-api` 403: có sẵn (R-747/R-749, vai trò dentist local có đủ quyền).
+    - `taxonomy-service-sync`: handshake sandbox đồng bộ trả `failed` (môi trường), 7 test sau trong `describe.serial` không chạy.
+- Mức retest: 3 (đổi tra cứu Danh mục dùng chung nhiều tính năng).

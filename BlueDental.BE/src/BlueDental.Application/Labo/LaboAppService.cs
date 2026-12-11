@@ -266,10 +266,13 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
         var services = new Dictionary<Guid, string>();
         if (serviceIds.Count > 0)
         {
-            var catalogQuery = await _catalogRepository.GetQueryableAsync();
-            services = (await AsyncExecuter.ToListAsync(
-                    catalogQuery.Where(x => serviceIds.Contains(x.Id))))
-                .ToDictionary(x => x.Id, x => x.Name);
+            using (DataFilter.Disable<ISoftDelete>())
+            {
+                var catalogQuery = await _catalogRepository.GetQueryableAsync();
+                services = (await AsyncExecuter.ToListAsync(
+                        catalogQuery.Where(x => serviceIds.Contains(x.Id))))
+                    .ToDictionary(x => x.Id, x => x.Name);
+            }
         }
 
         // The plan's doctor and whoever saved each Nhận hàng are named the

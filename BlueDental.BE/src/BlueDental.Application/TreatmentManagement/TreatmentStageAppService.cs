@@ -327,8 +327,7 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
 
         var stageById = stages.ToDictionary(x => x.Id);
         var serviceIds = stages.Select(x => x.ServiceId).Distinct().ToList();
-        var catalogQuery = await _catalogRepository.WithDetailsAsync(c => c.Stages);
-        var entries = catalogQuery.Where(c => serviceIds.Contains(c.Id)).ToList();
+        var entries = await ServicesWithStagesAsync(serviceIds);
         var serviceNames = entries.ToDictionary(c => c.Id, c => c.Name);
 
         var names = new Dictionary<Guid, string>();
@@ -773,11 +772,24 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
     /// </summary>
     private async Task<bool> ServiceRequiresImageAsync(Guid serviceId)
     {
+        // A line of a service Danh mục has since deleted keeps its rule.
+        using var _ = DataFilter.Disable<ISoftDelete>();
         var query = await _catalogRepository.GetQueryableAsync();
         return query
             .Where(x => x.Id == serviceId)
             .Select(x => x.ServiceConfig != null && x.ServiceConfig.RequireImage)
             .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The services the công đoạn belong to, with their step names — a
+    /// service Danh mục has since deleted included, so its công đoạn stay named.
+    /// </summary>
+    private async Task<List<CatalogEntry>> ServicesWithStagesAsync(List<Guid> serviceIds)
+    {
+        using var _ = DataFilter.Disable<ISoftDelete>();
+        var catalogQuery = await _catalogRepository.WithDetailsAsync(c => c.Stages);
+        return await AsyncExecuter.ToListAsync(catalogQuery.Where(c => serviceIds.Contains(c.Id)));
     }
 
     private async Task<StageLookups> BuildLookupsAsync(IReadOnlyCollection<TreatmentStage> items)
@@ -792,8 +804,7 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
             .Distinct()
             .ToList();
 
-        var catalogQuery = await _catalogRepository.WithDetailsAsync(c => c.Stages);
-        var entries = catalogQuery.Where(c => serviceIds.Contains(c.Id)).ToList();
+        var entries = await ServicesWithStagesAsync(serviceIds);
         var serviceNames = entries.ToDictionary(c => c.Id, c => c.Name);
         // "BE:Treatment:StageList" is named by the service, not copied onto the
         // công đoạn, so a rename in Danh mục shows through everywhere at once.
