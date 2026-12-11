@@ -528,7 +528,11 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
 
         var charged = source.Plan.Services.Where(s => source.Plan.ChargedAmountOf(s) > 0m).ToList();
         var serviceIds = charged.Select(s => s.ServiceId).Distinct().ToList();
-        var names = (await _catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id, c => c.Name);
+        Dictionary<Guid, string> names;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            names = (await _catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id, c => c.Name);
+        }
         return charged.Select(s => names.GetValueOrDefault(s.ServiceId) ?? s.Code).ToList();
     }
 
@@ -982,7 +986,11 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
         }
 
         var serviceIds = parts.Select(p => p.Service.ServiceId).Distinct().ToList();
-        var entries = (await _catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id);
+        Dictionary<Guid, CatalogEntry> entries;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            entries = (await _catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id);
+        }
         var unit = L["Treatment:EInvoice:DefaultUnit"].Value;
 
         return parts.Select(p =>

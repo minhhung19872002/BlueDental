@@ -619,11 +619,15 @@ public class PatientAppService : BlueDentalAppService, IPatientAppService
 
         if (serviceTaxonomyId.HasValue)
         {
-            var catalog = await _catalogRepository.GetQueryableAsync();
-            var serviceIds = catalog
-                .Where(c => c.TaxonomyId == serviceTaxonomyId.Value)
-                .Select(c => c.Id)
-                .ToHashSet();
+            HashSet<Guid> serviceIds;
+            using (DataFilter.Disable<ISoftDelete>())
+            {
+                var catalog = await _catalogRepository.GetQueryableAsync();
+                serviceIds = catalog
+                    .Where(c => c.TaxonomyId == serviceTaxonomyId.Value)
+                    .Select(c => c.Id)
+                    .ToHashSet();
+            }
 
             scoped = scoped.Where(p => p.Services.Any(s => serviceIds.Contains(s.ServiceId)));
         }
@@ -723,6 +727,7 @@ public class PatientAppService : BlueDentalAppService, IPatientAppService
     {
         if (ids.Count == 0) return new Dictionary<Guid, string>();
 
+        using var _ = DataFilter.Disable<ISoftDelete>();
         var query = await _catalogRepository.GetQueryableAsync();
         return query
             .Where(c => ids.Contains(c.Id))

@@ -717,9 +717,15 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
     private async Task StampTaxRatesAsync(IReadOnlyCollection<TreatmentService> lines)
     {
         var serviceIds = lines.Select(l => l.ServiceId).Distinct().ToList();
-        var query = await _catalogRepository.WithDetailsAsync(c => c.ServiceConfig);
-        var rates = (await AsyncExecuter.ToListAsync(query.Where(c => serviceIds.Contains(c.Id))))
-            .ToDictionary(c => c.Id, c => c.ServiceConfig?.TaxRate ?? ServiceTaxRate.NotTaxable);
+        Dictionary<Guid, ServiceTaxRate> rates;
+        // A consultation taken before its service was deleted still opens a
+        // slip at the service's rate.
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var query = await _catalogRepository.WithDetailsAsync(c => c.ServiceConfig);
+            rates = (await AsyncExecuter.ToListAsync(query.Where(c => serviceIds.Contains(c.Id))))
+                .ToDictionary(c => c.Id, c => c.ServiceConfig?.TaxRate ?? ServiceTaxRate.NotTaxable);
+        }
 
         foreach (var line in lines)
         {
@@ -1060,12 +1066,18 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
         // column silently reads zero: this used to be a projection, which loaded
         // ServiceConfig implicitly, and including only Stages made every line
         // report warrantyDays 0 — no line offered Bảo hành any more (R-282).
-        var catalogQuery = await _catalogRepository.WithDetailsAsync(
-            c => c.Stages,
-            c => c.ServiceConfig);
-        var catalogRows = catalogQuery
-            .Where(c => serviceIds.Contains(c.Id))
-            .ToList();
+        // Deleted services included: a slip line keeps naming the service it
+        // was sold as after Danh mục deletes it.
+        List<CatalogEntry> catalogRows;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var catalogQuery = await _catalogRepository.WithDetailsAsync(
+                c => c.Stages,
+                c => c.ServiceConfig);
+            catalogRows = catalogQuery
+                .Where(c => serviceIds.Contains(c.Id))
+                .ToList();
+        }
         var serviceNames = catalogRows.ToDictionary(c => c.Id, c => c.Name);
         var catalogPrices = catalogRows.ToDictionary(c => c.Id, c => c.Price);
         var serviceUnits = catalogRows.ToDictionary(c => c.Id, c => c.Unit);

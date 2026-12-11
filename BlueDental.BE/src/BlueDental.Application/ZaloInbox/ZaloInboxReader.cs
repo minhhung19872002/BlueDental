@@ -9,6 +9,8 @@ using BlueDental.CustomerCare.Messaging;
 using BlueDental.PatientManagement;
 using BlueDental.Tools;
 using BlueDental.TreatmentManagement;
+using Volo.Abp;
+using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Identity;
@@ -32,7 +34,8 @@ public class ZaloInboxReader(
     IIdentityUserRepository users,
     PatientMoneyCalculator money,
     TreatmentCostAccess costAccess,
-    IAsyncQueryableExecuter asyncExecuter) : ITransientDependency
+    IAsyncQueryableExecuter asyncExecuter,
+    IDataFilter dataFilter) : ITransientDependency
 {
     /// <summary>The chat shows this many latest messages; older ones stay stored.</summary>
     public const int MaxTimeline = 300;
@@ -204,9 +207,14 @@ public class ZaloInboxReader(
             .SelectMany(p => p.Services.Where(s => Treating.Contains(s.Status)).Select(s => (Plan: p, Line: s)))
             .ToList();
         var serviceIds = treating.Select(t => t.Line.ServiceId).Distinct().ToList();
-        var serviceNames = serviceIds.Count == 0
-            ? []
-            : (await catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id, c => c.Name);
+        Dictionary<Guid, string> serviceNames = [];
+        if (serviceIds.Count > 0)
+        {
+            using (dataFilter.Disable<ISoftDelete>())
+            {
+                serviceNames = (await catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id, c => c.Name);
+            }
+        }
         var dentistId = treating.Select(t => t.Line.DentistId ?? t.Plan.DentistId).FirstOrDefault();
         var dentist = (await UserNamesAsync([dentistId == Guid.Empty ? null : dentistId])).Values.FirstOrDefault();
 

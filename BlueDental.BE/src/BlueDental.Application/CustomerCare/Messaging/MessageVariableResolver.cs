@@ -10,6 +10,8 @@ using BlueDental.Organizations;
 using BlueDental.PatientManagement;
 using BlueDental.Tools;
 using BlueDental.TreatmentManagement;
+using Volo.Abp;
+using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Identity;
@@ -55,6 +57,7 @@ public class MessageVariableResolver : ITransientDependency
     private readonly IIdentityUserRepository _users;
     private readonly PatientMoneyCalculator _money;
     private readonly IClock _clock;
+    private readonly IDataFilter _dataFilter;
 
     public MessageVariableResolver(
         IRepository<Appointment, Guid> appointments,
@@ -65,7 +68,8 @@ public class MessageVariableResolver : ITransientDependency
         IRepository<ClinicBranch, Guid> branches,
         IIdentityUserRepository users,
         PatientMoneyCalculator money,
-        IClock clock)
+        IClock clock,
+        IDataFilter dataFilter)
     {
         _appointments = appointments;
         _stages = stages;
@@ -76,6 +80,7 @@ public class MessageVariableResolver : ITransientDependency
         _users = users;
         _money = money;
         _clock = clock;
+        _dataFilter = dataFilter;
     }
 
     /// <summary>
@@ -286,6 +291,7 @@ public class MessageVariableResolver : ITransientDependency
             return new Dictionary<Guid, string>();
         }
 
+        using var _ = _dataFilter.Disable<ISoftDelete>();
         var query = await _catalog.GetQueryableAsync();
         return query
             .Where(c => ids.Contains(c.Id))

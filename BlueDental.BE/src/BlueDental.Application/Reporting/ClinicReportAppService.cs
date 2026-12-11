@@ -135,10 +135,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             .ToDictionary(p => p.Id, p => new { p.PatientCode, Name = $"{p.LastName} {p.FirstName}" });
 
         var serviceIds = plans.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
-        var catalogQuery = await _catalogRepository.GetQueryableAsync();
-        var serviceNames = catalogQuery
-            .Where(c => serviceIds.Contains(c.Id))
-            .ToDictionary(c => c.Id, c => c.Name);
+        var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = plans.Select(p => p.DentistId).Distinct().ToList();
         var users = await _userRepository.GetListByIdsAsync(staffIds);
@@ -237,6 +234,15 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             .ToList();
     }
 
+    /// <summary>The services' names, a service Danh mục has since deleted included.</summary>
+    private async Task<Dictionary<Guid, string>> ServiceNamesAsync(List<Guid> serviceIds)
+    {
+        using var _ = _softDeleteFilter.Disable();
+        var catalogQuery = await _catalogRepository.GetQueryableAsync();
+        return catalogQuery.Where(c => serviceIds.Contains(c.Id))
+            .ToDictionary(c => c.Id, c => c.Name);
+    }
+
     private async Task<IReadOnlyDictionary<Guid, string>> CategoryNamesAsync(IEnumerable<Guid> ids)
     {
         var wanted = ids.Distinct().ToList();
@@ -314,9 +320,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             .ToDictionary(p => p.Id, p => new { p.PatientCode, Name = $"{p.LastName} {p.FirstName}" });
 
         var serviceIds = plans.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
-        var catalogQuery = await _catalogRepository.GetQueryableAsync();
-        var serviceNames = catalogQuery.Where(c => serviceIds.Contains(c.Id))
-            .ToDictionary(c => c.Id, c => c.Name);
+        var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = plans.Select(p => p.DentistId).Distinct().ToList();
         var allStaffIds = staffIds.Concat(
@@ -396,9 +400,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var plans = planQuery.Where(p => planIds.Contains(p.Id)).ToDictionary(p => p.Id);
 
         var serviceIds = plans.Values.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
-        var catalogQuery = await _catalogRepository.GetQueryableAsync();
-        var serviceNames = catalogQuery.Where(c => serviceIds.Contains(c.Id))
-            .ToDictionary(c => c.Id, c => c.Name);
+        var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = payments.Select(p => p.StaffId).Distinct().ToList();
         var users = await _userRepository.GetListByIdsAsync(staffIds);
@@ -463,9 +465,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var plans = planQuery.Where(p => planIds.Contains(p.Id)).ToDictionary(p => p.Id);
 
         var serviceIds = plans.Values.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
-        var catalogQuery = await _catalogRepository.GetQueryableAsync();
-        var serviceNames = catalogQuery.Where(c => serviceIds.Contains(c.Id))
-            .ToDictionary(c => c.Id, c => c.Name);
+        var serviceNames = await ServiceNamesAsync(serviceIds);
 
         return refunds.Select(r =>
         {
@@ -505,9 +505,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             .ToDictionary(p => p.Id, p => new { p.PatientCode, Name = $"{p.LastName} {p.FirstName}" });
 
         var serviceIds = plans.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
-        var catalogQuery = await _catalogRepository.GetQueryableAsync();
-        var serviceNames = catalogQuery.Where(c => serviceIds.Contains(c.Id))
-            .ToDictionary(c => c.Id, c => c.Name);
+        var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = plans.Select(p => p.DentistId)
             .Concat(plans.SelectMany(p => p.Services).Where(s => s.ConsultantStaffId.HasValue).Select(s => s.ConsultantStaffId!.Value))

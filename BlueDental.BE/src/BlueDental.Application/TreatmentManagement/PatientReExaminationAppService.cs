@@ -150,8 +150,12 @@ public class PatientReExaminationAppService : ApplicationService, IPatientReExam
         }
 
         var serviceIds = items.Select(x => x.ServiceId).Distinct().ToList();
-        var serviceNames = (await _catalogRepository.GetListAsync(x => serviceIds.Contains(x.Id)))
-            .ToDictionary(x => x.Id, x => x.Name);
+        Dictionary<Guid, string> serviceNames;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            serviceNames = (await _catalogRepository.GetListAsync(x => serviceIds.Contains(x.Id)))
+                .ToDictionary(x => x.Id, x => x.Name);
+        }
 
         var staffIds = items
             .SelectMany(x => new[] { x.StaffId, x.SubStaffId ?? Guid.Empty, x.SecondStaffId ?? Guid.Empty })

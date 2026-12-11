@@ -68,7 +68,10 @@ public static class BlueDentalDomainErrorCodes
         public const string DuplicateServiceName = "BlueDental:Catalogs:0031";
         /// <summary>The same rule for every other catalog's entries.</summary>
         public const string DuplicateEntryName = "BlueDental:Catalogs:0032";
-        /// <summary>A treatment plan or a consultation still names the service, so it cannot be deleted.</summary>
+        /// <summary>
+        /// Retired (BA 2026-12-11): a service in use may now be deleted. Kept so
+        /// the code is never handed out again.
+        /// </summary>
         public const string ServiceInUse = "BlueDental:Catalogs:0033";
         /// <summary>The service is the only component of a live combo, so deleting it would empty the combo.</summary>
         public const string ServiceIsLastComboComponent = "BlueDental:Catalogs:0034";

@@ -126,8 +126,12 @@ public class InvoiceRequestSources(
         var slips = await executer.ToListAsync(planQuery.Where(p => planIds.Contains(p.Id)));
         var services = slips.SelectMany(p => p.Services).ToDictionary(s => s.Id);
         var catalogIds = services.Values.Select(s => s.ServiceId).Distinct().ToList();
-        var catalogNames = (await catalog.GetListAsync(c => catalogIds.Contains(c.Id)))
-            .ToDictionary(c => c.Id, c => c.Name);
+        Dictionary<Guid, string> catalogNames;
+        using (dataFilter.Disable<ISoftDelete>())
+        {
+            catalogNames = (await catalog.GetListAsync(c => catalogIds.Contains(c.Id)))
+                .ToDictionary(c => c.Id, c => c.Name);
+        }
 
         return receipts.ToDictionary(r => r.Id, r =>
         {

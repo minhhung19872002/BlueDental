@@ -10,6 +10,7 @@ using BlueDental.PatientManagement;
 using BlueDental.Permissions;
 using BlueDental.TreatmentManagement;
 using Microsoft.AspNetCore.Authorization;
+using Volo.Abp;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Identity;
 
@@ -196,8 +197,12 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
 
         var services = plans.Values.SelectMany(p => p.Services).ToDictionary(s => s.Id);
         var catalogIds = services.Values.Select(s => s.ServiceId).Distinct().ToList();
-        var catalogNames = (await _catalog.GetListAsync(c => catalogIds.Contains(c.Id)))
-            .ToDictionary(c => c.Id, c => c.Name);
+        Dictionary<Guid, string> catalogNames;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            catalogNames = (await _catalog.GetListAsync(c => catalogIds.Contains(c.Id)))
+                .ToDictionary(c => c.Id, c => c.Name);
+        }
 
         var paymentIds = page.Select(x => x.Id).ToList();
         var invoices = await _invoices.GetListAsync(inv =>

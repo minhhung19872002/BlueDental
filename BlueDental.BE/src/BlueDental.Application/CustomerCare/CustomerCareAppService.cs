@@ -416,11 +416,17 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
             var taxonomyId = input.TaxonomyId.Value;
             var careQuery = await _repository.GetQueryableAsync();
             var planQuery = await _planRepository.GetQueryableAsync();
-            var catalogQuery = (await _catalogRepository.GetQueryableAsync())
-                .Where(c => c.TaxonomyId == taxonomyId);
-            if (branchFilter.Count > 0)
-                catalogQuery = catalogQuery.Where(c => branchFilter.Contains(c.ClinicBranchId));
-            var groupServiceIds = catalogQuery.Select(c => c.Id);
+            // Read up front with deleted services in: a patient treated with a
+            // service Danh mục has since deleted still belongs to its group.
+            List<Guid> groupServiceIds;
+            using (DataFilter.Disable<ISoftDelete>())
+            {
+                var catalogQuery = (await _catalogRepository.GetQueryableAsync())
+                    .Where(c => c.TaxonomyId == taxonomyId);
+                if (branchFilter.Count > 0)
+                    catalogQuery = catalogQuery.Where(c => branchFilter.Contains(c.ClinicBranchId));
+                groupServiceIds = await AsyncExecuter.ToListAsync(catalogQuery.Select(c => c.Id));
+            }
 
             if (branchFilter.Count > 0)
             {
@@ -643,10 +649,13 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
             var serviceIds = stageServices.Values.Distinct().ToList();
             if (serviceIds.Count > 0)
             {
-                var catalogQuery = await _catalogRepository.GetQueryableAsync();
-                stageServiceNames = catalogQuery
-                    .Where(c => serviceIds.Contains(c.Id))
-                    .ToDictionary(c => c.Id, c => c.Name);
+                using (DataFilter.Disable<ISoftDelete>())
+                {
+                    var catalogQuery = await _catalogRepository.GetQueryableAsync();
+                    stageServiceNames = catalogQuery
+                        .Where(c => serviceIds.Contains(c.Id))
+                        .ToDictionary(c => c.Id, c => c.Name);
+                }
             }
         }
 
@@ -773,10 +782,13 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
         var serviceNames = new Dictionary<Guid, string>();
         if (serviceIds.Count > 0)
         {
-            var catalogQuery = await _catalogRepository.GetQueryableAsync();
-            serviceNames = catalogQuery
-                .Where(c => serviceIds.Contains(c.Id))
-                .ToDictionary(c => c.Id, c => c.Name);
+            using (DataFilter.Disable<ISoftDelete>())
+            {
+                var catalogQuery = await _catalogRepository.GetQueryableAsync();
+                serviceNames = catalogQuery
+                    .Where(c => serviceIds.Contains(c.Id))
+                    .ToDictionary(c => c.Id, c => c.Name);
+            }
         }
 
         var dentistIds = plans.Values

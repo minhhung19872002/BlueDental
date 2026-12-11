@@ -196,8 +196,12 @@ public class PlanWarrantyAppService : BlueDentalAppService, IPlanWarrantyAppServ
                 includeDetails: true);
 
         var serviceIds = lines.Select(l => l.ServiceId).Distinct().ToList();
-        var catalogQuery = await _catalogRepository.WithDetailsAsync(c => c.ServiceConfig);
-        var catalog = await AsyncExecuter.ToListAsync(catalogQuery.Where(c => serviceIds.Contains(c.Id)));
+        List<CatalogEntry> catalog;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            var catalogQuery = await _catalogRepository.WithDetailsAsync(c => c.ServiceConfig);
+            catalog = await AsyncExecuter.ToListAsync(catalogQuery.Where(c => serviceIds.Contains(c.Id)));
+        }
 
         var supplierIds = orders.Where(o => o.SupplierId.HasValue).Select(o => o.SupplierId!.Value).Distinct().ToList();
         var suppliers = supplierIds.Count == 0
@@ -232,6 +236,8 @@ public class PlanWarrantyAppService : BlueDentalAppService, IPlanWarrantyAppServ
     /// <summary>Danh mục's "Thời gian bảo hành (ngày)" of one service; 0 when it has none.</summary>
     private async Task<int> WarrantyDaysAsync(Guid serviceId)
     {
+        // A line sold before its service was deleted keeps its warranty.
+        using var _ = DataFilter.Disable<ISoftDelete>();
         var query = await _catalogRepository.WithDetailsAsync(c => c.ServiceConfig);
         var entry = await AsyncExecuter.FirstOrDefaultAsync(query.Where(c => c.Id == serviceId));
         return entry?.ServiceConfig?.WarrantyDays ?? 0;
