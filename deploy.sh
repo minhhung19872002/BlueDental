@@ -12,6 +12,40 @@ set -euo pipefail
 cd "$(dirname "$0")"
 [[ -f .env ]] || { echo "!! Thieu file .env"; exit 1; }
 
+# Kiem tra du lieu CHI DOC (deploy/db/check-*.sql: READ ONLY + ROLLBACK, khong
+# ghi gi). Chay mot lan truoc migrator (ban cu con chay) va mot lan sau khi api
+# moi len, roi so hai ket qua: deploy khong duoc lam doi du lieu cu. Loi o day
+# chi canh bao, khong chan deploy.
+DATA_CHECK_DIR="$(mktemp -d)"
+trap 'rm -rf "$DATA_CHECK_DIR"' EXIT
+data_check() {   # $1 = before | after
+  local f out
+  for f in deploy/db/check-*.sql; do
+    [[ -f "$f" ]] || continue
+    out="$DATA_CHECK_DIR/$(basename "$f" .sql).$1"
+    if docker compose exec -T postgres sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$f" > "$out" 2>&1; then
+      echo "    $(basename "$f") ($1):"; sed 's/^/      /' "$out"
+    else
+      echo "    $(basename "$f") ($1): KHONG CHAY DUOC"; sed 's/^/      /' "$out"; rm -f "$out"
+    fi
+  done
+}
+data_compare() {
+  local f name
+  for f in deploy/db/check-*.sql; do
+    [[ -f "$f" ]] || continue
+    name=$(basename "$f" .sql)
+    if [[ ! -f "$DATA_CHECK_DIR/$name.before" || ! -f "$DATA_CHECK_DIR/$name.after" ]]; then
+      echo "    $name: thieu ket qua truoc/sau, bo qua so sanh"
+    elif diff -u "$DATA_CHECK_DIR/$name.before" "$DATA_CHECK_DIR/$name.after" > "$DATA_CHECK_DIR/$name.diff"; then
+      echo "    $name: GIONG HET truoc deploy -> du lieu cu khong doi"
+    else
+      echo "::warning title=Data check $name::Ket qua sau deploy khac truoc deploy"
+      echo "    $name: KHAC truoc deploy:"; sed 's/^/      /' "$DATA_CHECK_DIR/$name.diff"
+    fi
+  done
+}
+
 echo "==> [1/6] Trang thai hien tai"
 docker compose ps || true
 
@@ -50,6 +84,10 @@ for svc in postgres redis minio clamav gotenberg; do
 done
 
 echo
+echo "==> [3b] Kiem tra du lieu TRUOC deploy (chi doc)"
+data_check before || true
+
+echo
 echo "==> [4/6] Chay migrator (tao schema + seed du lieu)"
 if ! docker compose run --rm migrator; then
   echo "!! MIGRATOR THAT BAI. Log 100 dong cuoi:"
@@ -73,6 +111,10 @@ echo "    api: ${st:-unknown}"
 echo
 echo "==> [6/6] Kiem tra"
 docker compose ps
+echo
+echo "    Kiem tra du lieu SAU deploy (chi doc):"
+data_check after || true
+data_compare || true
 echo
 echo -n "    API health (noi bo): "; curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5019/health/ready || echo FAIL
 WEB_BIND=$(grep '^WEB_BIND_ADDRESS=' .env | cut -d= -f2); WEB_BIND=${WEB_BIND:-127.0.0.1}
