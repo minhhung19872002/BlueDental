@@ -17158,3 +17158,12 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - `taxonomy-import-api` 403: có sẵn (R-747/R-749, vai trò dentist local có đủ quyền).
     - `taxonomy-service-sync`: handshake sandbox đồng bộ trả `failed` (môi trường), 7 test sau trong `describe.serial` không chạy.
 - Mức retest: 3 (đổi tra cứu Danh mục dùng chung nhiều tính năng).
+
+## R-1384 — deploy.sh: kiểm tra dữ liệu chỉ đọc trước/sau mỗi lần deploy
+
+- Yêu cầu (2026-12-11): khi đưa R-1383 lên staging và production phải chạy script để chắc dữ liệu cũ không bị ảnh hưởng. Không SSH được vào VM từ máy dev, nên CD tự chạy.
+- `deploy.sh` chạy mọi `deploy/db/check-*.sql` (giao dịch READ ONLY + ROLLBACK, không ghi gì) hai lần: bước [3b] trước migrator (bản cũ còn chạy) và bước [6/6] sau khi api mới healthy. So hai kết quả bằng `diff`: giống thì in "GIONG HET truoc deploy -> du lieu cu khong doi", khác thì in diff và một `::warning` trên GitHub Actions. Lỗi ở bước này chỉ cảnh báo, không chặn deploy.
+- Hiện có một script: `check-deleted-services-in-use.sql` (R-1383). Script sau này đặt tên `deploy/db/check-*.sql` là tự chạy.
+- Kết quả xem ở log job "Deploy to VM", bước "Deploy".
+- Kiểm tra: chạy hai hàm trên DB local (docker compose) → in đủ 3 bảng hai lần và "GIONG HET". `bash -n deploy.sh` OK.
+- Retest: Level 0 cho ứng dụng (chỉ script deploy).

@@ -19,6 +19,12 @@ khi xong, khong can PAT hay secret nao them.
 
 `cd.yml` goi `ci.yml` qua `workflow_call`, nen **chi deploy khi CI xanh**.
 
+**Kiem tra du lieu moi lan deploy (R-1384):** `deploy.sh` chay moi
+`deploy/db/check-*.sql` (READ ONLY + ROLLBACK, khong ghi gi) mot lan truoc
+migrator va mot lan sau khi api moi healthy, roi `diff` hai ket qua. Xem o log
+buoc "Deploy": "GIONG HET truoc deploy" la du lieu cu khong doi; khac thi co
+`::warning` "Data check ...". Buoc nay chi canh bao, khong chan deploy.
+
 | Nhanh | GitHub environment | VM | URL |
 |---|---|---|---|
 | `main` | `production` | `hung@14.225.83.131` (bluestar-02) | https://duchanhpremium.vn |
