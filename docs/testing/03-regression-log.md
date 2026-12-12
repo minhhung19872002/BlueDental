@@ -17167,3 +17167,32 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
 - Kết quả xem ở log job "Deploy to VM", bước "Deploy".
 - Kiểm tra: chạy hai hàm trên DB local (docker compose) → in đủ 3 bảng hai lần và "GIONG HET". `bash -n deploy.sh` OK.
 - Retest: Level 0 cho ứng dụng (chỉ script deploy).
+
+## R-1386 — LỊCH SỬ ĐIỀU TRỊ: sửa Bác sĩ / Phụ tá / Bác sĩ hỗ trợ; Hoàn thành thì khoá sửa (BA + chủ dự án 2026-12-12)
+
+- Yêu cầu BA: "Cho sửa bác sĩ, phụ tá / Hoàn thành thì không cho sửa nội dung điều trị, bác sĩ, phụ tá, ghi chú". Chủ dự án chốt:
+  1. Bỏ tick Hoàn thành → sửa lại được.
+  2. Hàng đã tiếp tục (superseded) hoặc đã khoá ngày mà chưa tick Hoàn thành → vẫn sửa được cả 4 thứ.
+  3. Bác sĩ hỗ trợ sửa được, khoá cùng các thứ khác.
+  4. Danh sách chọn = người không OFF vào Ngày điều trị của công đoạn + luôn có người đang ghi.
+  5. Admin cũng bị khoá khi đã tick Hoàn thành.
+  6. Các nút khác trên hàng đã hoàn thành giữ nguyên (Bảo hành, admin Xóa công đoạn, xoá ảnh, xem Labo).
+- BE:
+  - `TreatmentStage.SetStaff(staffId, secondStaffId, subStaffId)` mới. `SetNote`, `SetRemark`, `SetStaff` đều gọi `GuardNotFinished()` → `BlueDental:Treatment:0069` ("Công đoạn đã hoàn thành…") khi `CompletedAt` có giá trị. (Mã 0069 từng dùng ở R-1314 nhưng đã gỡ khi revert, nay dùng lại.)
+  - `PUT /api/app/treatment-stage/{id}/staff` (`UpdateStaffAsync`, quyền `TreatmentStage.Update`, cùng phạm vi chi nhánh như sửa ghi chú). Có thay đổi thì ghi "Lịch sử chỉnh sửa" với action `DetailsUpdated` (3, "Sửa công đoạn"), đủ trước/sau.
+  - Không migration.
+- FE:
+  - `StageStaffCell`: bút "Sửa bác sĩ, phụ tá" dưới Nội dung điều trị → 3 ô chọn (Bác sĩ bắt buộc, Phụ tá + Bác sĩ hỗ trợ xoá được), Hủy / Lưu.
+  - Ô chọn lấy danh sách theo ngày (`dentistOptionsOn` / `assistantOptionsOn` trong `usePickerOptions`), luôn chèn người đang ghi.
+  - `StageHistoryRow`: `editable = can.update && completedAt === null` cho cả 3 bút (nội dung, Ghi chú, bác sĩ/phụ tá).
+  - CSS: rule hàng nút của form ghi chú (`flex` + đẩy phải) làm các ô chọn co lại và lệch khỏi label → ô chọn nay rộng hết khung, label nằm trên viền (chủ dự án báo lệch 2026-12-12).
+- Kiểm tra:
+  - Domain.Tests 1562/1562 (thêm ca SetStaff, khoá khi Hoàn thành, mở lại khi bỏ tick). Application.Tests `TreatmentStageRemarkContract` 8/8 (quyền `[Authorize]` của UpdateStaffAsync). FE `tsc -b` sạch, eslint sạch.
+  - Data migration (F-61) tạo công đoạn với ghi chú/nhân viên qua constructor rồi mới `Complete()` → không bị khoá chặn.
+  - E2E thật (host riêng :5010 + build production `vite preview` :8187, không chặn API, workers=1):
+    - `stage-staff-edit` 2/2 mới: đổi cả 3 người, PUT 200, toast, tên hiện ngay và sau reload, xoá Phụ tá, Hủy đóng form, nhật ký [3, 3], kiểm tra ô chọn thẳng hàng với label. Hoàn thành → 3 bút biến mất, PUT note/remark/staff đều 4xx `Treatment:0069`, dữ liệu không đổi. Bỏ tick → bút quay lại, sửa được. Hàng đã tiếp tục (superseded) vẫn sửa bác sĩ được.
+    - `stage-remark` 2/2 (viết lại phần hàng đã hoàn thành: bút ẩn, PUT /remark bị 0069; dentist không có quyền update → không bút, PUT /staff 403).
+    - Hồi quy: `stage-change-log`, `treatment-stage-chain`, `convert-line-lock`, `stage-history-all-slips`, `stage-staff-pickers`, `cskh-after-treatment`, `stage-date-lock*` — 27 ca: 25 xanh, 2 đỏ không do R-1386:
+      - `treatment-stage-chain:451` chờ nút "Tải ảnh" trên hàng, nút này đã bỏ từ R-1370 (spec cũ).
+      - `stage-staff-pickers:163` không thấy nút "Thanh toán" trong dialog công đoạn; R-1386 không đụng nút/điều kiện đó.
+- Mức retest: 2 (một tính năng: công đoạn điều trị). Không migration — chỉ deploy lại host + FE.

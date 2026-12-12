@@ -256,6 +256,20 @@ public class UpdateTreatmentStageNoteDto
 }
 
 /// <summary>
+/// Bác sĩ (required), Phụ tá and Bác sĩ hỗ trợ, edited in place on Lịch sử điều
+/// trị (R-1386); a null Phụ tá / Bác sĩ hỗ trợ clears it.
+/// </summary>
+public class UpdateTreatmentStageStaffDto
+{
+    [Required]
+    public Guid StaffId { get; set; }
+
+    public Guid? SecondStaffId { get; set; }
+
+    public Guid? SubStaffId { get; set; }
+}
+
+/// <summary>
 /// One logged change to a công đoạn (BA 2026-11-02: every edit is logged so an
 /// admin can look back), read on "Lịch sử chỉnh sửa".
 /// </summary>
@@ -398,16 +412,24 @@ public interface ITreatmentStageAppService : IApplicationService
     Task<TreatmentStageDto> UpdateServiceItemsAsync(Guid id, UpdateStageServiceItemsDto input);
 
     /// <summary>
-    /// Ghi chú on its own, so no other edit of the công đoạn can wipe it — and
-    /// still allowed once the công đoạn is finished.
+    /// Ghi chú on its own, so no other edit of the công đoạn can wipe it. Refused
+    /// while Hoàn thành is ticked (R-1386, Treatment:0069).
     /// </summary>
     Task<TreatmentStageDto> UpdateRemarkAsync(Guid id, UpdateTreatmentStageRemarkDto input);
 
     /// <summary>
-    /// Nội dung điều trị on its own, open on every row — finished, continued or
-    /// back-dated (BA 2026-11-02); the change is logged.
+    /// Nội dung điều trị on its own, open on continued and back-dated rows
+    /// (BA 2026-11-02) but refused while Hoàn thành is ticked (R-1386,
+    /// Treatment:0069); the change is logged.
     /// </summary>
     Task<TreatmentStageDto> UpdateNoteAsync(Guid id, UpdateTreatmentStageNoteDto input);
+
+    /// <summary>
+    /// Bác sĩ, Phụ tá and Bác sĩ hỗ trợ on their own (owner 2026-12-12, R-1386):
+    /// open on continued and back-dated rows, refused while Hoàn thành is ticked
+    /// (Treatment:0069); the change is logged.
+    /// </summary>
+    Task<TreatmentStageDto> UpdateStaffAsync(Guid id, UpdateTreatmentStageStaffDto input);
 
     /// <summary>The công đoạn's change log, oldest first. Admin only, like Xóa.</summary>
     Task<List<TreatmentStageChangeLogDto>> GetChangeLogsAsync(Guid id);

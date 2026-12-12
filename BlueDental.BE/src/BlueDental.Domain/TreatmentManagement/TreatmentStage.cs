@@ -490,23 +490,43 @@ public class TreatmentStage : FullAuditedAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Nội dung điều trị, edited in its cell on the history row. Open on every
-    /// row — finished, continued or back-dated alike (BA 2026-11-02: "Cho phép
-    /// chỉnh sửa hết"); every change is logged by the caller instead.
+    /// Nội dung điều trị, edited in its cell on the history row. Open on a
+    /// continued or back-dated row (BA 2026-11-02: "Cho phép chỉnh sửa hết"),
+    /// every change logged by the caller — but not once Hoàn thành is ticked
+    /// (owner 2026-12-12, R-1386); un-ticking it opens it again.
     /// </summary>
     public TreatmentStage SetNote(string? note)
     {
+        GuardNotFinished();
         Note = string.IsNullOrWhiteSpace(note) ? null : note;
         return this;
     }
 
     /// <summary>
-    /// Ghi chú. Stays open on every row, finished or continued (owner
-    /// 2026-10-19, BA 2026-11-02 "Cho phép chỉnh sửa hết"); every change is
-    /// logged by the caller. Blank clears it.
+    /// Bác sĩ, Bác sĩ hỗ trợ and Phụ tá of a written công đoạn, changed from its
+    /// history row (owner 2026-12-12, R-1386). Open wherever Nội dung điều trị
+    /// is — a continued or back-dated row too — and closed once Hoàn thành is
+    /// ticked. Only the people move: teeth, name and dates stay.
+    /// </summary>
+    public TreatmentStage SetStaff(Guid staffId, Guid? secondStaffId, Guid? subStaffId)
+    {
+        GuardNotFinished();
+        Check.NotDefaultOrNull<Guid>(staffId, nameof(staffId));
+
+        StaffId = staffId;
+        SecondStaffId = secondStaffId == Guid.Empty ? null : secondStaffId;
+        SubStaffId = subStaffId == Guid.Empty ? null : subStaffId;
+        return this;
+    }
+
+    /// <summary>
+    /// Ghi chú. Open on a continued row (owner 2026-10-19, BA 2026-11-02
+    /// "Cho phép chỉnh sửa hết"), every change logged by the caller; closed
+    /// once Hoàn thành is ticked (owner 2026-12-12, R-1386). Blank clears it.
     /// </summary>
     public TreatmentStage SetRemark(string? remark)
     {
+        GuardNotFinished();
         var text = remark?.Trim();
         if (!string.IsNullOrEmpty(text))
         {
@@ -615,6 +635,21 @@ public class TreatmentStage : FullAuditedAggregateRoot<Guid>
         GuardEditable();
         _imageUrls.Remove(imageUrl);
         return this;
+    }
+
+    /// <summary>
+    /// Hoàn thành ticked: Nội dung điều trị, Bác sĩ, Phụ tá and Ghi chú are
+    /// final (owner 2026-12-12, R-1386). Un-ticking it (<see cref="Revert"/>)
+    /// opens them again.
+    /// </summary>
+    private void GuardNotFinished()
+    {
+        if (Status == TreatmentStageStatus.Completed)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.TreatmentManagement.StageCompletedLocked,
+                "A finished công đoạn keeps its content, doctors and remark; un-tick Hoàn thành to change them.");
+        }
     }
 
     private void GuardEditable()

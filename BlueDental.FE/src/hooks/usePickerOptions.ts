@@ -37,6 +37,44 @@ export function useAssistantOptionsToday(search: string, enabled: boolean): Opti
   return { options: query.data ?? [], loading: query.isFetching };
 }
 
+type DaySearch = (
+  search: string,
+  enabled: boolean,
+  availableOn?: string,
+) => { data?: ServerSearchOption[]; isFetching: boolean };
+
+/**
+ * Staff not registered OFF on `day`, with `kept` — who the record names now —
+ * always offered too, even off that day or beyond the first page (owner
+ * 2026-12-12, R-1386: "vẫn hiện người cũ và danh sách người đi làm ngày hôm đó").
+ * Returns a hook for {@link ServerSearchSelect}; build it once per day/person.
+ */
+function workingOnWithKept(useSearch: DaySearch, day: string, kept: ServerSearchOption | null) {
+  return function useOptions(search: string, enabled: boolean): OptionSource {
+    const query = useSearch(search, enabled, day);
+    const term = search.trim().toLocaleLowerCase();
+    const options = useMemo(() => {
+      const list = query.data ?? [];
+      const offer =
+        kept !== null &&
+        !list.some((option) => option.value === kept.value) &&
+        kept.label.toLocaleLowerCase().includes(term);
+      return offer ? [kept, ...list] : list;
+    }, [query.data, term]);
+    return { options, loading: query.isFetching };
+  };
+}
+
+/** Dentists working on `day`, plus the one already named. */
+export function dentistOptionsOn(day: string, kept: ServerSearchOption | null) {
+  return workingOnWithKept(useDentistSearch, day, kept);
+}
+
+/** Phụ tá and Y sĩ working on `day`, plus the one already named. */
+export function assistantOptionsOn(day: string, kept: ServerSearchOption | null) {
+  return workingOnWithKept(useAssistantSearch, day, kept);
+}
+
 /** Any member of staff, for the consulting and diagnosing columns. */
 export function useStaffOptionsSearch(search: string, enabled: boolean): OptionSource {
   const query = useStaffSearch(search, enabled);

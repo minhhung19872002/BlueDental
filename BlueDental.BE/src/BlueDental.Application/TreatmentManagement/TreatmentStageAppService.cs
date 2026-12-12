@@ -252,10 +252,11 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
     }
 
     /// <summary>
-    /// Nội dung điều trị, edited in its cell. Open on every row — finished,
-    /// continued or back-dated — and logged (BA 2026-11-02 "Cho phép chỉnh sửa
-    /// hết – Nhưng mọi chỉnh sửa có ghi log"). The full edit above keeps its own
-    /// guards: it also moves teeth and doctors.
+    /// Nội dung điều trị, edited in its cell. Open on continued and back-dated
+    /// rows and logged (BA 2026-11-02 "Cho phép chỉnh sửa hết – Nhưng mọi chỉnh
+    /// sửa có ghi log"), but refused while Hoàn thành is ticked (owner
+    /// 2026-12-12, R-1386 — the domain guards it). The full edit above keeps its
+    /// own guards: it also moves teeth.
     /// </summary>
     [Authorize(BlueDentalAbilityPermissions.TreatmentStage.Update)]
     public async Task<TreatmentStageDto> UpdateNoteAsync(Guid id, UpdateTreatmentStageNoteDto input)
@@ -264,6 +265,28 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
         var before = stage.Note;
         stage.SetNote(input.Note);
         await _changes.RecordAsync(stage, TreatmentStageChangeAction.NoteChanged, before, stage.Note);
+        await _repository.UpdateAsync(stage, autoSave: true);
+        return MapToDto(stage, await BuildLookupsAsync([stage]));
+    }
+
+    /// <summary>
+    /// Bác sĩ, Phụ tá and Bác sĩ hỗ trợ, edited in their cell (owner 2026-12-12,
+    /// R-1386). Same reach as the treatment content: continued and back-dated
+    /// rows yes, a row with Hoàn thành ticked no (the domain guards it). Logged
+    /// as a details edit, so Lịch sử chỉnh sửa names who changed to whom.
+    /// </summary>
+    [Authorize(BlueDentalAbilityPermissions.TreatmentStage.Update)]
+    public async Task<TreatmentStageDto> UpdateStaffAsync(Guid id, UpdateTreatmentStageStaffDto input)
+    {
+        var stage = await LoadWritableAsync(id);
+        var before = TreatmentStageChangeRecorder.Snapshot(stage);
+        stage.SetStaff(input.StaffId, input.SecondStaffId, input.SubStaffId);
+        var after = TreatmentStageChangeRecorder.Snapshot(stage);
+        if (before != after)
+        {
+            await _changes.RecordAsync(stage, TreatmentStageChangeAction.DetailsUpdated, before, after);
+        }
+
         await _repository.UpdateAsync(stage, autoSave: true);
         return MapToDto(stage, await BuildLookupsAsync([stage]));
     }
@@ -492,9 +515,9 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
     }
 
     /// <summary>
-    /// Ghi chú. Gated by <c>update</c> like the treatment content, and open on
-    /// every row, finished or continued (owner 2026-10-19, BA 2026-11-02);
-    /// the change is logged.
+    /// Ghi chú. Gated by <c>update</c> like the treatment content, open on
+    /// continued rows (BA 2026-11-02) but refused while Hoàn thành is ticked
+    /// (owner 2026-12-12, R-1386 — the domain guards it); the change is logged.
     /// </summary>
     [Authorize(BlueDentalAbilityPermissions.TreatmentStage.Update)]
     public async Task<TreatmentStageDto> UpdateRemarkAsync(

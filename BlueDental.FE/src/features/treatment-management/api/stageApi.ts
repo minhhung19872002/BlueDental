@@ -183,6 +183,13 @@ export interface UpdateTreatmentStageInput {
   teeth?: ToothSelectionDto[];
 }
 
+/** Bác sĩ / Bác sĩ hỗ trợ / Phụ tá edited in place (R-1386); null clears the last two. */
+export interface StageStaffInput {
+  staffId: string;
+  secondStaffId: string | null;
+  subStaffId: string | null;
+}
+
 /**
  * "Tiếp tục công đoạn" / "Tiếp tục bảo hành" — the next visit of a chain,
  * carrying on some or all of the teeth the công đoạn still holds open. The
@@ -292,9 +299,13 @@ const stageApi = {
   updateRemark: (id: string, remark: string | null): Promise<TreatmentStageDto> =>
     api.put<TreatmentStageDto>(`${STAGES}/${id}/remark`, { remark }).then((r) => r.data),
 
-  /** Nội dung điều trị on its own: open on every row, finished or continued, and logged. */
+  /** Nội dung điều trị on its own, logged; refused once Hoàn thành is ticked (R-1386). */
   updateNote: (id: string, note: string | null): Promise<TreatmentStageDto> =>
     api.put<TreatmentStageDto>(`${STAGES}/${id}/note`, { note }).then((r) => r.data),
+
+  /** The row's doctors on their own, logged; refused once Hoàn thành is ticked (R-1386). */
+  updateStaff: (id: string, staff: StageStaffInput): Promise<TreatmentStageDto> =>
+    api.put<TreatmentStageDto>(`${STAGES}/${id}/staff`, staff).then((r) => r.data),
 
   /** Admin only: "Lịch sử chỉnh sửa" of the slip, deleted công đoạn too, newest first. */
   changeLogs: (treatmentId: string): Promise<StageChangeLogDto[]> =>
@@ -515,6 +526,13 @@ export function useUpdateStageNote() {
   return useStageMutation((input: { id: string; note: string | null }) =>
     stageApi.updateNote(input.id, input.note),
   );
+}
+
+export function useUpdateStageStaff() {
+  return useStageMutation((input: { id: string } & StageStaffInput) => {
+    const { id, ...staff } = input;
+    return stageApi.updateStaff(id, staff);
+  });
 }
 
 export function useAttachStageImage() {

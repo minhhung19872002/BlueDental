@@ -13,9 +13,9 @@ import { openStageDialog, stagePanel } from "./fixtures/stageDialog";
 /**
  * Feature: "Ghi chú" on Lịch sử điều trị (owner, 2026-10-19, R-984). A column
  * of its own between Nội dung điều trị and Công đoạn, edited in place through
- * its own pencil and its own endpoint, plain text with its line breaks. Unlike
- * the content it stays open once the công đoạn is finished, and since F-88
- * (BA 2026-11-02) on a continued one too. The patient's treatment table reads
+ * its own pencil and its own endpoint, plain text with its line breaks. It
+ * stays open on a continued công đoạn (F-88, BA 2026-11-02) and shuts, with
+ * the content and the doctors, while Hoàn thành is ticked (R-1386). The patient's treatment table reads
  * it, between Nội dung điều trị and Răng.
  *
  * Real stack throughout: the fixtures go through the real API on the session
@@ -159,7 +159,7 @@ async function writeRemark(page: Page, row: Locator, text: string): Promise<void
 }
 
 test.describe("Lịch sử điều trị — Ghi chú", () => {
-  test("is edited in place, keeps its line breaks, reads in the treatment table, stays open once finished and on a continued công đoạn", async ({
+  test("is edited in place, keeps its line breaks, reads in the treatment table, stays open on a continued công đoạn and shuts while Hoàn thành is ticked", async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -232,17 +232,27 @@ test.describe("Lịch sử điều trị — Ghi chú", () => {
     stored = await readStage(page, fixture.stageId);
     expect(stored.remark).toBe(late);
 
-    // ── Finished: Ghi chú is still open on it, and clears back to nothing ─
+    // ── Finished: Ghi chú shuts with the content and the doctors (BA
+    //    2026-12-12, R-1386), admin too; un-ticking opens it again ─────────
     const completed = await api(page, "POST", `${STAGES}/${nextId}/complete`);
     expect(completed.status, completed.text).toBe(200);
     panel = await openStageDialog(page, fixture);
     const live = historyRow(panel, nextId);
-    await expect(live.getByRole("checkbox", { name: "Hoàn thành" })).toBeChecked();
-    const after = "bổ sung sau khi hoàn thành";
+    const done = live.getByRole("checkbox", { name: "Hoàn thành" });
+    await expect(done).toBeChecked();
+    await expect(live.getByRole("button", { name: PENCIL })).toHaveCount(0);
+    const refused = await api(page, "PUT", `${STAGES}/${nextId}/remark`, { remark: "sau khi hoàn thành" });
+    expect(refused.status, refused.text).toBeGreaterThanOrEqual(400);
+    expect(refused.text).toContain("BlueDental:Treatment:0069");
+    expect((await readStage(page, nextId)).remark).toBeNull();
+
+    await done.click();
+    await expect(done).not.toBeChecked();
+    const after = "bổ sung sau khi mở lại";
     await writeRemark(page, live, after);
     await expect(live.locator(".pd-stage-remarktext")).toHaveText(after);
     stored = await readStage(page, nextId);
-    expect(stored.completedAt).not.toBeNull();
+    expect(stored.completedAt).toBeNull();
     expect(stored.remark).toBe(after);
 
     await writeRemark(page, live, "   ");
@@ -292,6 +302,14 @@ test.describe("Lịch sử điều trị — Ghi chú", () => {
       const refused = await api(dentist, "PUT", `${STAGES}/${fixture.stageId}/remark`, { remark: "không quyền" });
       expect(refused.status, refused.text).toBe(403);
       expect((await readStage(page, fixture.stageId)).remark).toBeNull();
+      // Bác sĩ, phụ tá: no pencil either, and the server refuses (R-1386).
+      await expect(row.getByRole("button", { name: "Sửa bác sĩ, phụ tá" })).toHaveCount(0);
+      const noStaff = await api(dentist, "PUT", `${STAGES}/${fixture.stageId}/staff`, {
+        staffId: me.id,
+        subStaffId: null,
+        secondStaffId: null,
+      });
+      expect(noStaff.status, noStaff.text).toBe(403);
 
       // ── Sửa granted: the pencil is there and the save goes through ───────
       await setDentistLeaf(page, "treatmentStage.update", true);

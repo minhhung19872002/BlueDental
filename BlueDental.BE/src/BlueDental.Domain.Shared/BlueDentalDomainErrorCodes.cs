@@ -458,6 +458,12 @@ public static class BlueDentalDomainErrorCodes
 
         /// <summary>"Khôi phục dịch vụ" on a slip that was itself cancelled (R-1230).</summary>
         public const string ServiceRestorePlanCancelled = "BlueDental:Treatment:0068";
+
+        /// <summary>
+        /// Nội dung điều trị, Bác sĩ, Phụ tá or Ghi chú of a công đoạn whose
+        /// Hoàn thành is ticked: un-tick it first (owner 2026-12-12, R-1386).
+        /// </summary>
+        public const string StageCompletedLocked = "BlueDental:Treatment:0069";
     }
 
     public static class Billing

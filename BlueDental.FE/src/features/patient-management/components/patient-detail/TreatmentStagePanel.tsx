@@ -234,6 +234,8 @@ export function TreatmentStagePanel({
           completingId: composer.completingId,
           onSaveNote: (stage, next) => void composer.saveNote(stage, next),
           onSaveRemark: composer.saveRemark,
+          savingStaffFor: composer.savingStaffFor,
+          onSaveStaff: composer.saveStaff,
           onDeleteImage: imageDelete.ask,
           onComplete: (stage) => void composer.finish(stage),
           // A row may be on another slip; its Labo names that slip.

@@ -8,19 +8,22 @@ import {
   useRevertStage,
   useUpdateStageNote,
   useUpdateStageRemark,
+  useUpdateStageStaff,
+  type StageStaffInput,
   type TreatmentStageDto,
 } from "@/features/treatment-management/api/stageApi";
 
 /**
  * What a LỊCH SỬ ĐIỀU TRỊ row can do to its own công đoạn: tick or untick
- * Hoàn thành, rewrite its note or its Ghi chú. One công đoạn at a time is
- * busy, which is what the row reads to disable itself mid-request.
+ * Hoàn thành, rewrite its note, its Ghi chú or its doctors. One công đoạn at a
+ * time is busy, which is what the row reads to disable itself mid-request.
  */
 export function useStageHistoryActions() {
   const completeStage = useCompleteStage();
   const revertStage = useRevertStage();
   const updateNote = useUpdateStageNote();
   const updateRemark = useUpdateStageRemark();
+  const updateStaff = useUpdateStageStaff();
   const [busyStage, setBusyStage] = useState<string | null>(null);
 
   const run = async (stageId: string, action: () => Promise<void>, fallback?: string) => {
@@ -52,8 +55,9 @@ export function useStageHistoryActions() {
     });
 
   /**
-   * Nội dung điều trị, on its own endpoint: the full update refuses a finished
-   * or continued công đoạn, and the content stays open on both (BA 2026-11-02).
+   * Nội dung điều trị, on its own endpoint: the full update refuses a continued
+   * công đoạn, and the content stays open on it (BA 2026-11-02). A finished one
+   * refuses both (R-1386).
    */
   const saveNote = (stage: TreatmentStageDto, next: string) =>
     run(stage.id, async () => {
@@ -72,12 +76,25 @@ export function useStageHistoryActions() {
     return saved;
   };
 
+  /** Bác sĩ / Phụ tá / Bác sĩ hỗ trợ (R-1386); tells the cell whether to close its editor. */
+  const saveStaff = async (stage: TreatmentStageDto, staff: StageStaffInput) => {
+    let saved = false;
+    await run(stage.id, async () => {
+      await updateStaff.mutateAsync({ id: stage.id, ...staff });
+      toast.success(t("Patient:Stage:StaffSaved"));
+      saved = true;
+    });
+    return saved;
+  };
+
   return {
     finish,
     saveNote,
     saveRemark,
+    saveStaff,
     completingId: completeStage.isPending || revertStage.isPending ? busyStage : null,
     savingNoteFor: updateNote.isPending ? busyStage : null,
     savingRemarkFor: updateRemark.isPending ? busyStage : null,
+    savingStaffFor: updateStaff.isPending ? busyStage : null,
   };
 }

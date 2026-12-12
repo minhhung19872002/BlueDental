@@ -50,11 +50,14 @@ public class TreatmentStageRemarkContractTests
             .MaximumLength.ShouldBe(TreatmentStage.RemarkMaxLength);
     }
 
-    [Fact]
-    public void UpdateRemarkAsync_should_be_gated_by_the_stage_update_ability()
+    [Theory]
+    [InlineData("UpdateRemarkAsync")]
+    [InlineData("UpdateNoteAsync")]
+    [InlineData("UpdateStaffAsync")]
+    public void The_in_place_edits_should_be_gated_by_the_stage_update_ability(string method)
     {
         typeof(TreatmentStageAppService)
-            .GetMethod("UpdateRemarkAsync")
+            .GetMethod(method)
             .ShouldNotBeNull()
             .GetCustomAttribute<AuthorizeAttribute>()
             .ShouldNotBeNull()
