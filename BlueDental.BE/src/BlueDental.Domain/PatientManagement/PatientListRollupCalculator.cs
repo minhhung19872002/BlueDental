@@ -17,6 +17,10 @@ namespace BlueDental.PatientManagement;
 /// <param name="TreatmentStatus">Trạng thái.</param>
 /// <param name="ServiceCatalogIds">Dịch vụ, as catalog ids for the caller to name.</param>
 /// <param name="DentistIds">Bác sĩ, as staff ids for the caller to name.</param>
+/// <param name="ServiceName">
+/// The name the newest line was sold under (R-1385); null for a line sold
+/// before the snapshot, which the caller names from <paramref name="ServiceCatalogIds"/>.
+/// </param>
 /// <param name="TotalAmount">Số tiền.</param>
 /// <param name="TotalRevenue">Thực thu.</param>
 /// <param name="TotalDebt">Công nợ.</param>
@@ -36,7 +40,8 @@ public sealed record PatientRollup(
     decimal TotalDebt,
     DateTimeOffset? NextAppointmentAt,
     DateTimeOffset? LastVisitAt,
-    bool MoneyHidden = false);
+    bool MoneyHidden = false,
+    string? ServiceName = null);
 
 /// <summary>
 /// Builds the patient list's per-row rollup.
@@ -103,7 +108,8 @@ public class PatientListRollupCalculator : IDomainService
             NextAppointmentAt: NextAppointment(appointments, now),
             LastVisitAt: LastVisit(appointments) ?? patient.RegisteredAt,
             // A patient with no live slip owes nothing anyone could hide: 0 is the truth.
-            MoneyHidden: scope is not null && live.Count > 0 && !live.Exists(scope.ShowsMoneyOf));
+            MoneyHidden: scope is not null && live.Count > 0 && !live.Exists(scope.ShowsMoneyOf),
+            ServiceName: newestLine?.ServiceName);
     }
 
     /// <summary>

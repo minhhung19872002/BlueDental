@@ -149,14 +149,6 @@ public class PatientReExaminationAppService : ApplicationService, IPatientReExam
             return [];
         }
 
-        var serviceIds = items.Select(x => x.ServiceId).Distinct().ToList();
-        Dictionary<Guid, string> serviceNames;
-        using (DataFilter.Disable<ISoftDelete>())
-        {
-            serviceNames = (await _catalogRepository.GetListAsync(x => serviceIds.Contains(x.Id)))
-                .ToDictionary(x => x.Id, x => x.Name);
-        }
-
         var staffIds = items
             .SelectMany(x => new[] { x.StaffId, x.SubStaffId ?? Guid.Empty, x.SecondStaffId ?? Guid.Empty })
             .Where(id => id != Guid.Empty)
@@ -172,14 +164,20 @@ public class PatientReExaminationAppService : ApplicationService, IPatientReExam
             }
         }
 
-        // SL on the row comes from the service line the source stage belongs to.
+        // SL and the service's name come from the service line the source
+        // stage belongs to: the name it was sold as (R-1385), else Danh mục's.
         var lineIds = items.Select(x => x.TreatmentServiceId).Distinct().ToList();
         var planQuery = await _planRepository.WithDetailsAsync(p => p.Services);
-        var quantities = planQuery
+        var serviceLines = planQuery
             .SelectMany(p => p.Services)
             .Where(s => lineIds.Contains(s.Id))
-            .ToList()
-            .ToDictionary(s => s.Id, s => s.Quantity);
+            .ToList();
+        var quantities = serviceLines.ToDictionary(s => s.Id, s => s.Quantity);
+        var soldNames = await SoldServiceNames.OfAsync(serviceLines, _catalogRepository, DataFilter);
+        var serviceNames = await SoldServiceNames.CatalogNamesAsync(
+            items.Where(x => !soldNames.ContainsKey(x.TreatmentServiceId)).Select(x => x.ServiceId),
+            _catalogRepository,
+            DataFilter);
 
         string? NameOf(Guid? id) =>
             id.HasValue && staffNames.TryGetValue(id.Value, out var name) ? name : null;
@@ -212,7 +210,7 @@ public class PatientReExaminationAppService : ApplicationService, IPatientReExam
                     .ToList(),
                 ImageUrls = x.ImageUrls.ToList(),
                 Quantity = quantities.TryGetValue(x.TreatmentServiceId, out var qty) ? qty : 0,
-                ServiceName = serviceNames.TryGetValue(x.ServiceId, out var svc) ? svc : null,
+                ServiceName = soldNames.GetValueOrDefault(x.TreatmentServiceId) ?? serviceNames.GetValueOrDefault(x.ServiceId),
                 StaffName = NameOf(x.StaffId),
                 SubStaffName = NameOf(x.SubStaffId),
                 SecondStaffName = NameOf(x.SecondStaffId),

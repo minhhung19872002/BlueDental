@@ -206,15 +206,8 @@ public class ZaloInboxReader(
             .Where(p => p.Status != TreatmentPlanStatus.Completed)
             .SelectMany(p => p.Services.Where(s => Treating.Contains(s.Status)).Select(s => (Plan: p, Line: s)))
             .ToList();
-        var serviceIds = treating.Select(t => t.Line.ServiceId).Distinct().ToList();
-        Dictionary<Guid, string> serviceNames = [];
-        if (serviceIds.Count > 0)
-        {
-            using (dataFilter.Disable<ISoftDelete>())
-            {
-                serviceNames = (await catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id, c => c.Name);
-            }
-        }
+        // The names the lines were sold under (R-1385); older lines read Danh mục.
+        var lineNames = await SoldServiceNames.OfAsync(treating.Select(t => t.Line), catalog, dataFilter);
         var dentistId = treating.Select(t => t.Line.DentistId ?? t.Plan.DentistId).FirstOrDefault();
         var dentist = (await UserNamesAsync([dentistId == Guid.Empty ? null : dentistId])).Values.FirstOrDefault();
 
@@ -226,7 +219,7 @@ public class ZaloInboxReader(
             Phone = record.Contact?.PhoneNumber,
             NextAppointmentAt = next?.Slot.Start.UtcDateTime,
             LastVisitAt = last?.Slot.Start.UtcDateTime,
-            ActiveServices = [.. serviceIds.Select(id => serviceNames.GetValueOrDefault(id)).OfType<string>()],
+            ActiveServices = [.. treating.Select(t => lineNames.GetValueOrDefault(t.Line.Id)).OfType<string>().Distinct()],
             DentistName = dentist,
             SeesMoney = await costAccess.SeesCostsAsync(),
         };

@@ -43,7 +43,7 @@ async function seedSlip(page: Page, note: string): Promise<Slip> {
       const get = async (url: string) => (await fetch(url, { credentials: "include", headers })).json();
       const patient = (await get("/api/v1/app/patients?maxResultCount=1")).items[0];
       const diagnosis = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=diagnosis&isActive=true&maxResultCount=1`)).items[0];
-      const service = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1`)).items[0];
+      const service = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1`)).items[0];
       const staff = (await get("/api/v1/app/staff?MaxResultCount=1")).items[0];
       const tooth = { toothCode: 36, selected: true, top: false, right: false, bottom: false, left: false, center: false };
       const post = (url: string, body: unknown) =>

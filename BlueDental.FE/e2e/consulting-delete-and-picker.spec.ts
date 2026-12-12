@@ -37,7 +37,7 @@ async function seedSlip(page: Page, note: string): Promise<Fixture> {
       // The branch header already scopes the list to branch 1.
       const patient = (await get("/api/v1/app/patients?maxResultCount=1")).items[0];
       const diagnosis = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=diagnosis&isActive=true&maxResultCount=1`)).items[0];
-      const service = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1`)).items[0];
+      const service = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1`)).items[0];
       const staff = (await get("/api/v1/app/staff?MaxResultCount=1")).items[0];
       const tooth = { toothCode: 36, selected: true, top: false, right: false, bottom: false, left: false, center: false };
 
@@ -208,7 +208,7 @@ test.describe("Chẩn đoán & Tư vấn — xoá và chọn dịch vụ", () =>
       const headers = { "X-Clinic-Branch-Id": branch };
       const all = await (
         await fetch(
-          `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&skipCount=0&maxResultCount=1000`,
+          `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&skipCount=0&maxResultCount=1000`,
           { credentials: "include", headers },
         )
       ).json();

@@ -185,7 +185,7 @@ async function seedQuotePatient(page: Page, address: { street: string; provinceC
         wardCode: address.wardCode ?? null,
       });
       const diagnosis = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=diagnosis&isActive=true&maxResultCount=1`)).items[0];
-      const service = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1`)).items[0];
+      const service = (await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1`)).items[0];
       const staff = (await get("/api/v1/app/staff?MaxResultCount=1")).items[0];
       const tooth = { toothCode: 21, selected: true, top: false, right: false, bottom: false, left: false, center: false };
       const slip = await post("/api/v1/app/patient-diagnoses", {

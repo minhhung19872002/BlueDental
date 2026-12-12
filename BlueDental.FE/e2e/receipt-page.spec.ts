@@ -156,7 +156,7 @@ test.describe.serial("Tài chính → Phiếu thu", () => {
     const list = await sendForBranch(
       page,
       branch,
-      `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1000`,
+      `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1000`,
       "GET",
     );
     const entries = list.items as { id: string; name: string; isDeleted: boolean }[];

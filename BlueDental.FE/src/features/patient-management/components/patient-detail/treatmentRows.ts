@@ -276,6 +276,7 @@ function diagnosisRow(slip: PatientDiagnosisDto): TreatmentRow {
     replacedId: null,
     teeth: slip.teeth,
     serviceName: slip.diagnosisName,
+    serviceCode: null,
     stageCount: 0,
     completedStageCount: 0,
     warrantyDays: 0,

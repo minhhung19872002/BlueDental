@@ -25,7 +25,8 @@ internal sealed record PlanWarrantySnapshot(
     IReadOnlyDictionary<Guid, string> StaffNames,
     IReadOnlyList<PlanWarrantyPhoto> Photos)
 {
-    public string ServiceNameOf(TreatmentService line) => ServiceNames.GetValueOrDefault(line.ServiceId) ?? string.Empty;
+    /// <summary>The name the line was sold as (R-1385), else Danh mục's.</summary>
+    public string ServiceNameOf(TreatmentService line) => line.ServiceNameOr(ServiceNames) ?? string.Empty;
 
     public string? StaffNameOf(Guid? id) => id is { } staffId ? StaffNames.GetValueOrDefault(staffId) : null;
 

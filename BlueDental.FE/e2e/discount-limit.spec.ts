@@ -82,7 +82,7 @@ async function setUp(page: Page): Promise<Fixture> {
   const patients = await call<{ items: { id: string }[] }>(page, "/api/v1/app/patients?maxResultCount=1", asBranchOne);
   const services = await call<{ items: { id: string; price: number | null; service?: { priceAfterDiscount?: number } | null }[] }>(
     page,
-    `/api/v1/app/catalog-entries?clinicBranchId=${BRANCH_ONE}&group=care_service&isActive=true&maxResultCount=200`,
+    `/api/v1/app/catalog-entries?clinicBranchId=${BRANCH_ONE}&group=care_service&isActive=true&isDeleted=false&maxResultCount=200`,
     asBranchOne,
   );
   const priced = services.body.items

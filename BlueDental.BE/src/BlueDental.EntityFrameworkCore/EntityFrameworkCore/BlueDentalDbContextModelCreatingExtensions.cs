@@ -21,6 +21,7 @@ using BlueDental.Finance;
 using BlueDental.Promotions;
 using BlueDental.Timekeeping;
 using BlueDental.TreatmentManagement;
+using BlueDental.TreatmentManagement.Values;
 using BlueDental.EInvoicing;
 using BlueDental.Zalo;
 
@@ -1290,6 +1291,10 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.ToTable("bd_patient_advises");
             entity.ConfigureByConvention();
             entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ServiceName).HasMaxLength(ServiceSnapshot.MaxNameLength);
+            entity.Property(x => x.ServiceUnit).HasMaxLength(ServiceSnapshot.MaxUnitLength);
+            entity.Property(x => x.ServiceCode).HasMaxLength(ServiceSnapshot.MaxCodeLength);
+            entity.Ignore(x => x.SoldAs);
             entity.Property(x => x.Note).HasMaxLength(2000);
             entity.Property(x => x.Status).HasConversion<short>();
             entity.Property(x => x.DiscountType).HasConversion<short>();
@@ -1405,6 +1410,10 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.ToTable("bd_treatment_services");
             entity.ConfigureByConvention();
             entity.Property(x => x.Code).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.ServiceName).HasMaxLength(ServiceSnapshot.MaxNameLength);
+            entity.Property(x => x.ServiceUnit).HasMaxLength(ServiceSnapshot.MaxUnitLength);
+            entity.Property(x => x.ServiceCode).HasMaxLength(ServiceSnapshot.MaxCodeLength);
+            entity.Ignore(x => x.SoldAs);
             entity.Property(x => x.Status).HasConversion<short>();
             entity.Property(x => x.DiscountType).HasConversion<short>();
             entity.Property(x => x.TaxRate).HasConversion<short?>();

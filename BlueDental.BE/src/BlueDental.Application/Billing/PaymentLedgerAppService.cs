@@ -196,7 +196,8 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
             .ToDictionary(x => x.Id);
 
         var services = plans.Values.SelectMany(p => p.Services).ToDictionary(s => s.Id);
-        var catalogIds = services.Values.Select(s => s.ServiceId).Distinct().ToList();
+        // Only lines sold before R-1385 have no name of their own to show.
+        var catalogIds = services.Values.Where(s => s.ServiceName is null).Select(s => s.ServiceId).Distinct().ToList();
         Dictionary<Guid, string> catalogNames;
         using (DataFilter.Disable<ISoftDelete>())
         {
@@ -233,7 +234,7 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
                 TreatmentPlanTitle = plan?.Title,
                 ServiceNames = string.Join(", ", payment.Lines
                     .Select(line => services.TryGetValue(line.TreatmentServiceId, out var service)
-                        && catalogNames.TryGetValue(service.ServiceId, out var name) ? name : null)
+                        ? service.ServiceNameOr(catalogNames) : null)
                     .OfType<string>()
                     .Distinct()),
                 Amount = payment.Amount,

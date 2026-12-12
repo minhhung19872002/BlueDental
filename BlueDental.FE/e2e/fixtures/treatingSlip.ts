@@ -40,7 +40,7 @@ interface CatalogService {
 async function pricedService(page: Page, branchId: string): Promise<{ id: string; price: number }> {
   const catalog = await call<{ items: CatalogService[] }>(
     page,
-    `/api/v1/app/catalog-entries?clinicBranchId=${branchId}&group=care_service&isActive=true&maxResultCount=1000`,
+    `/api/v1/app/catalog-entries?clinicBranchId=${branchId}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1000`,
     { branchId },
   );
   const price = (entry: CatalogService) => entry.serviceConfig?.priceAfterDiscount ?? entry.price ?? 0;

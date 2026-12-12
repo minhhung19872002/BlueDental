@@ -329,7 +329,7 @@ public class OperationsReportAppService(
                         && (input.StaffId is null || a.StaffId == input.StaffId))
             .Select(a => Row(
                 a.CreationTime, a.PatientId, a.StaffId, WorkLogAction.Consultation,
-                catalog.GetValueOrDefault(a.ServiceId, string.Empty), a.Note, a.Price * a.Quantity)));
+                a.ServiceName ?? catalog.GetValueOrDefault(a.ServiceId, string.Empty), a.Note, a.Price * a.Quantity)));
 
         var services = await ServiceLinesOfAsync(branchIds);
         rows.AddRange(services
@@ -341,7 +341,7 @@ public class OperationsReportAppService(
                     : s.Status == TreatmentServiceStatus.Replaced
                         ? WorkLogAction.ServiceConverted
                         : WorkLogAction.Treatment,
-                catalog.GetValueOrDefault(s.ServiceId, string.Empty), null, s.CountedAmount)));
+                s.ServiceNameOr(catalog) ?? string.Empty, null, s.CountedAmount)));
 
         var serviceById = services.ToDictionary(s => s.Id);
         var stages = await stageRepository.GetListAsync();
@@ -644,7 +644,8 @@ public class OperationsReportAppService(
                     PatientName = patient?.Name ?? string.Empty,
                     PatientCreatedAt = patient?.CreatedAt ?? s.CreationTime,
                     BranchName = branches.GetValueOrDefault(s.ClinicBranchId, string.Empty),
-                    ServiceName = entry.Name ?? string.Empty,
+                    // The name the line was sold under (R-1385); its group stays Danh mục's.
+                    ServiceName = s.ServiceName ?? entry.Name ?? string.Empty,
                     ServiceGroupName = entry.GroupName ?? string.Empty,
                     Classification = s.IsCompleted ? SalesCategory.Completed : SalesCategory.OwnQuota,
                     SyncStatus = L["BE:Report:NotSynced"].Value,

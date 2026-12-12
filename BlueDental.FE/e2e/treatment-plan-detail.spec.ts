@@ -1072,7 +1072,7 @@ test.describe("Chi tiết kế hoạch điều trị", () => {
         const service = (
           (await (
             await fetch(
-              `/api/v1/app/catalog-entries?clinicBranchId=${plan.branchId}&group=care_service&isActive=true&isDeleted=false&maxResultCount=50`,
+              `/api/v1/app/catalog-entries?clinicBranchId=${plan.branchId}&group=care_service&isActive=true&isDeleted=false&isDeleted=false&maxResultCount=50`,
               { credentials: "include" },
             )
           ).json()) as {

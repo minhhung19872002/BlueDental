@@ -188,9 +188,12 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
             input.DiscountValue);
 
         var opened = new List<TreatmentService>();
+        // A slip line is sold as its consulting line was consulted (R-1385),
+        // even when Danh mục has renamed or deleted the service since.
+        var consultedAs = new Dictionary<Guid, ServiceSnapshot?>();
         foreach (var advise in advises)
         {
-            opened.Add(plan.AddService(
+            var line = plan.AddService(
                 GuidGenerator.Create(),
                 advise.ServiceId,
                 advise.Id,
@@ -202,12 +205,14 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
                 // The consulting line's list price is the line's giá gốc; an
                 // agreed price above it (never offered on the reference) is
                 // its own ceiling rather than a refusal at the last step.
-                originalPrice: Math.Max(advise.OriginalPrice, advise.Price)));
+                originalPrice: Math.Max(advise.OriginalPrice, advise.Price));
+            opened.Add(line);
+            consultedAs[line.Id] = advise.SoldAs;
 
             advise.ConvertTo(plan.Id);
         }
 
-        await StampTaxRatesAsync(opened);
+        await StampFromCatalogAsync(opened, consultedAs);
 
         // "Quy định giảm giá" (Cụm 11 mục 12): the slip's own discount, before
         // vouchers (a voucher is a promotion, not the user's discount). The
@@ -335,7 +340,7 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
             originalPrice: salePrice);
         await EnsureLineDiscountAsync(line, DiscountLimit.Measure.None);
         await EnsurePlanDiscountAsync(plan, slipBefore);
-        await StampTaxRatesAsync([line]);
+        await StampFromCatalogAsync([line]);
 
         line.SetDetails(
             input.DiagnosisId,
@@ -690,7 +695,13 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
 
         var line = plan.ConvertService(
             serviceLineId, GuidGenerator.Create(), newServiceId, unitPrice, quantity, charge, teeth);
-        await StampTaxRatesAsync([line]);
+        // Kept on the same service, the line keeps the name it was sold under;
+        // replaced, it is sold as Danh mục names the new service now (R-1385).
+        await StampFromCatalogAsync(
+            [line],
+            input.ConversionType == ServiceConversionType.Replace
+                ? null
+                : new Dictionary<Guid, ServiceSnapshot?> { [line.Id] = old.SoldAs });
         await EnsurePlanDiscountAsync(plan, slipBefore);
 
         line.SetDetails(
@@ -713,23 +724,38 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
     /// slip charges VAT as the catalog's "Thực thu gồm VAT" promised — and keeps
     /// charging it that way if the catalog changes later. A service without a
     /// service config (or no longer in the catalog) is KCT.
+    ///
+    /// And the service's name, ĐVT and code (R-1385), unless the line carries
+    /// them over (<paramref name="carried"/>, by line id) from the consulting
+    /// line it was opened from or the line it was converted from. A line whose
+    /// service is gone from the catalog altogether stays without one.
     /// </summary>
-    private async Task StampTaxRatesAsync(IReadOnlyCollection<TreatmentService> lines)
+    private async Task StampFromCatalogAsync(
+        IReadOnlyCollection<TreatmentService> lines,
+        IReadOnlyDictionary<Guid, ServiceSnapshot?>? carried = null)
     {
         var serviceIds = lines.Select(l => l.ServiceId).Distinct().ToList();
-        Dictionary<Guid, ServiceTaxRate> rates;
+        Dictionary<Guid, CatalogEntry> services;
         // A consultation taken before its service was deleted still opens a
         // slip at the service's rate.
         using (DataFilter.Disable<ISoftDelete>())
         {
             var query = await _catalogRepository.WithDetailsAsync(c => c.ServiceConfig);
-            rates = (await AsyncExecuter.ToListAsync(query.Where(c => serviceIds.Contains(c.Id))))
-                .ToDictionary(c => c.Id, c => c.ServiceConfig?.TaxRate ?? ServiceTaxRate.NotTaxable);
+            services = (await AsyncExecuter.ToListAsync(query.Where(c => serviceIds.Contains(c.Id))))
+                .ToDictionary(c => c.Id);
         }
 
         foreach (var line in lines)
         {
-            line.StampTaxRate(rates.GetValueOrDefault(line.ServiceId, ServiceTaxRate.NotTaxable));
+            var service = services.GetValueOrDefault(line.ServiceId);
+            line.StampTaxRate(service?.ServiceConfig?.TaxRate ?? ServiceTaxRate.NotTaxable);
+
+            var soldAs = carried?.GetValueOrDefault(line.Id)
+                ?? (service is null ? null : ServiceSnapshot.Of(service));
+            if (soldAs is not null)
+            {
+                line.StampService(soldAs);
+            }
         }
     }
 
@@ -1081,6 +1107,7 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
         var serviceNames = catalogRows.ToDictionary(c => c.Id, c => c.Name);
         var catalogPrices = catalogRows.ToDictionary(c => c.Id, c => c.Price);
         var serviceUnits = catalogRows.ToDictionary(c => c.Id, c => c.Unit);
+        var serviceCodes = catalogRows.ToDictionary(c => c.Id, c => c.Code);
         var serviceGroups = catalogRows.ToDictionary(c => c.Id, c => c.TaxonomyId);
         var warrantyDays = catalogRows.ToDictionary(
             c => c.Id,
@@ -1200,7 +1227,11 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
                     Code = line.Code,
                     OriginalPrice = line.OriginalPrice,
                     CatalogPrice = catalogPrices.GetValueOrDefault(line.ServiceId),
-                    Unit = serviceUnits.GetValueOrDefault(line.ServiceId),
+                    // As sold (R-1385); lines from before the snapshot read Danh mục.
+                    Unit = line.ServiceName is null ? serviceUnits.GetValueOrDefault(line.ServiceId) : line.ServiceUnit,
+                    ServiceCode = line.ServiceName is null
+                        ? serviceCodes.GetValueOrDefault(line.ServiceId)
+                        : line.ServiceCode,
                     ServiceGroupId = serviceGroups.TryGetValue(line.ServiceId, out var group) ? group : null,
                     Price = line.Price,
                     Quantity = line.Quantity,
@@ -1223,7 +1254,7 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
                     SortOrder = line.SortOrder,
                     ReplacedId = line.ReplacedId,
                     Teeth = PatientDiagnosisAppService.ToToothDtos(line.Teeth),
-                    ServiceName = serviceNames.TryGetValue(line.ServiceId, out var name) ? name : null,
+                    ServiceName = line.ServiceNameOr(serviceNames),
                     WarrantyDays = warrantyDays.TryGetValue(line.ServiceId, out var days) ? days : 0,
                     ServiceSteps = serviceSteps.TryGetValue(line.ServiceId, out var steps)
                         ? steps

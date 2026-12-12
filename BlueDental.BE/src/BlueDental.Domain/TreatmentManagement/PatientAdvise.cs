@@ -72,6 +72,20 @@ public class PatientAdvise : FullAuditedAggregateRoot<Guid>
     public IReadOnlyCollection<ToothSelection> Teeth => _teeth.AsReadOnly();
     public IReadOnlyCollection<Guid> ImageIds => _imageIds.AsReadOnly();
 
+    /// <summary>
+    /// The service's name, ĐVT and code when the line was consulted (R-1385). A
+    /// slip opened from this line takes them over, however Danh mục names the
+    /// service by then. Null only when the service was missing from the catalog
+    /// altogether at the backfill: readers then fall back to the catalog.
+    /// </summary>
+    public string? ServiceName { get; private set; }
+    public string? ServiceUnit { get; private set; }
+    public string? ServiceCode { get; private set; }
+
+    /// <summary>The snapshot, when the line carries one.</summary>
+    public ServiceSnapshot? SoldAs =>
+        string.IsNullOrWhiteSpace(ServiceName) ? null : new ServiceSnapshot(ServiceName, ServiceUnit, ServiceCode);
+
     /// <summary>Line total before discount.</summary>
     public decimal GrossAmount => AdvisePricing.Gross(Price, Quantity);
 
@@ -151,6 +165,20 @@ public class PatientAdvise : FullAuditedAggregateRoot<Guid>
         advise.ApplyDiscount(discountType, discountValue);
         advise._teeth.AddRange(toothList);
         return advise;
+    }
+
+    /// <summary>Writes the snapshot once, as the line is consulted.</summary>
+    public PatientAdvise StampService(ServiceSnapshot snapshot)
+    {
+        if (ServiceName is not null)
+        {
+            throw new InvalidOperationException("A consulting line keeps the service it was offered as.");
+        }
+
+        ServiceName = snapshot.Name;
+        ServiceUnit = snapshot.Unit;
+        ServiceCode = snapshot.Code;
+        return this;
     }
 
     public PatientAdvise ApplyDiscount(DiscountType discountType, decimal discountValue)

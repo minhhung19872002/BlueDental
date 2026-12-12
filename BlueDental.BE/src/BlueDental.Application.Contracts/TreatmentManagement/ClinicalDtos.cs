@@ -130,7 +130,10 @@ public class PatientAdviseDto : FullAuditedEntityDto<Guid>
     /// </summary>
     public decimal PaymentReliefAmount { get; set; }
 
+    /// <summary>The service as the line was consulted (R-1385): name, ĐVT, code.</summary>
     public string? ServiceName { get; set; }
+    public string? ServiceUnit { get; set; }
+    public string? ServiceCode { get; set; }
     public string? StaffName { get; set; }
     public string? SecondStaffName { get; set; }
     /// <summary>Chức danh of the doctors above — printed sheets name a doctor by it, else by the name.</summary>

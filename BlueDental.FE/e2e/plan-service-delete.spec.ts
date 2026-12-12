@@ -188,7 +188,7 @@ interface CatalogService {
 async function addSecondLine(page: Page, planId: string, branchId: string, except: string) {
   const catalog = await call<{ items: CatalogService[] }>(
     page,
-    `/api/v1/app/catalog-entries?clinicBranchId=${branchId}&group=care_service&isActive=true&maxResultCount=1000`,
+    `/api/v1/app/catalog-entries?clinicBranchId=${branchId}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1000`,
     { branchId },
   );
   const service = catalog.body.items.find(

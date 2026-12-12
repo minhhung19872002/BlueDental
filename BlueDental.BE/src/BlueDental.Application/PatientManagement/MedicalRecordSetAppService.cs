@@ -379,7 +379,7 @@ public class MedicalRecordSetAppService : ApplicationService, IMedicalRecordSetA
                 ?? sources.FirstOrDefault(advise => advise.DiagnosisId.HasValue)?.DiagnosisId;
 
             var treatment = own
-                .Select(line => catalog.GetValueOrDefault(line.ServiceId))
+                .Select(line => line.ServiceNameOr(catalog))
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct()
                 .ToList();

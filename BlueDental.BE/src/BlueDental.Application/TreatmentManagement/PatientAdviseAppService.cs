@@ -182,8 +182,15 @@ public class PatientAdviseAppService : ApplicationService, IPatientAdviseAppServ
                 : null;
             dto.StaffJobTitle = jobTitles.GetValueOrDefault(dto.StaffId);
             dto.SecondStaffJobTitle = StaffJobTitles.Lookup(jobTitles, dto.SecondStaffId);
+            // Name, ĐVT and code as consulted (R-1385); the catalog only for a
+            // line with no snapshot. The group stays the catalog's: it filters.
             var service = catalogs.GetValueOrDefault(dto.ServiceId);
-            dto.ServiceName = service?.Name;
+            if (dto.ServiceName is null && service is not null)
+            {
+                dto.ServiceName = service.Name;
+                dto.ServiceUnit = service.Unit;
+                dto.ServiceCode = service.Code;
+            }
             dto.ServiceGroupId = service?.TaxonomyId;
             dto.DiagnosisName = dto.DiagnosisId.HasValue
                 ? catalogs.GetValueOrDefault(dto.DiagnosisId.Value)?.Name
@@ -231,12 +238,10 @@ public class PatientAdviseAppService : ApplicationService, IPatientAdviseAppServ
 
         // A service Danh mục has deleted is not offered again (BA 2026-12-11) —
         // the soft-delete filter is on here, so a deleted one is not found.
-        if (!await _catalogRepository.AnyAsync(c => c.Id == input.ServiceId))
-        {
-            throw new BusinessException(
+        var service = await _catalogRepository.FindAsync(input.ServiceId, includeDetails: false)
+            ?? throw new BusinessException(
                 BlueDentalDomainErrorCodes.Catalogs.CatalogEntryNotFound,
                 "That service is not in the catalog.");
-        }
 
         // A line raised from a diagnosis row names it and it has to hold up; a
         // line raised straight off a service names none at all.
@@ -276,6 +281,11 @@ public class PatientAdviseAppService : ApplicationService, IPatientAdviseAppServ
             input.Note,
             input.SecondStaffId,
             input.AdviseGroupId);
+        // The line keeps the service's name, ĐVT and code as Danh mục has them now (R-1385).
+        if (ServiceSnapshot.Of(service) is { } offeredAs)
+        {
+            advise.StampService(offeredAs);
+        }
 
         await EnsureDiscountLimitAsync(advise, previous: null);
 
@@ -465,6 +475,9 @@ public class PatientAdviseAppService : ApplicationService, IPatientAdviseAppServ
         PatientId = entity.PatientId,
         ClinicBranchId = entity.ClinicBranchId,
         ServiceId = entity.ServiceId,
+        ServiceName = entity.ServiceName,
+        ServiceUnit = entity.ServiceUnit,
+        ServiceCode = entity.ServiceCode,
         DiagnosisId = entity.DiagnosisId,
         PatientDiagnosisId = entity.PatientDiagnosisId,
         TreatmentPlanId = entity.TreatmentPlanId,

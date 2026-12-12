@@ -24,6 +24,10 @@ khi xong, khong can PAT hay secret nao them.
 migrator va mot lan sau khi api moi healthy, roi `diff` hai ket qua. Xem o log
 buoc "Deploy": "GIONG HET truoc deploy" la du lieu cu khong doi; khac thi co
 `::warning` "Data check ...". Buoc nay chi canh bao, khong chan deploy.
+Hien co: `check-deleted-services-in-use.sql` (R-1383) va
+`check-service-names-on-lines.sql` (R-1385: ten/DVT/ma dich vu ma moi dong
+phieu, dong tu van dang hien — phai GIONG HET sau migration snapshot; neu luc
+deploy co nguoi tao dong moi thi so dong/hash lech, xem diff truoc khi lo).
 
 | Nhanh | GitHub environment | VM | URL |
 |---|---|---|---|

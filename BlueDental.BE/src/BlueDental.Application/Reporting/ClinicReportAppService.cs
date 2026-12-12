@@ -134,7 +134,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             .Where(p => patientIds.Contains(p.Id))
             .ToDictionary(p => p.Id, p => new { p.PatientCode, Name = $"{p.LastName} {p.FirstName}" });
 
-        var serviceIds = plans.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
+        var serviceIds = plans.SelectMany(p => p.Services).Where(s => s.ServiceName is null).Select(s => s.ServiceId).Distinct().ToList();
         var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = plans.Select(p => p.DentistId).Distinct().ToList();
@@ -153,7 +153,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
                 ServiceNames = string.Join(
                     ", ",
                     plan.Services.Select(line =>
-                        serviceNames.TryGetValue(line.ServiceId, out var name)
+                        line.ServiceNameOr(serviceNames) is { } name
                             ? line.Status == TreatmentServiceStatus.Cancelled ? $"{name}{L["BE:Report:CancelledSuffix"]}" : name
                             : line.Code)),
                 Quantity = plan.Services.Sum(line => line.Quantity),
@@ -234,7 +234,10 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             .ToList();
     }
 
-    /// <summary>The services' names, a service Danh mục has since deleted included.</summary>
+    /// <summary>
+    /// Danh mục's names of the services, a deleted one included — only for
+    /// lines sold before R-1385; a newer line carries the name it was sold under.
+    /// </summary>
     private async Task<Dictionary<Guid, string>> ServiceNamesAsync(List<Guid> serviceIds)
     {
         using var _ = _softDeleteFilter.Disable();
@@ -319,7 +322,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var patients = patientQuery.Where(p => patientIds.Contains(p.Id))
             .ToDictionary(p => p.Id, p => new { p.PatientCode, Name = $"{p.LastName} {p.FirstName}" });
 
-        var serviceIds = plans.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
+        var serviceIds = plans.SelectMany(p => p.Services).Where(s => s.ServiceName is null).Select(s => s.ServiceId).Distinct().ToList();
         var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = plans.Select(p => p.DentistId).Distinct().ToList();
@@ -341,7 +344,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             {
                 if (input.DoctorId.HasValue && plan.DentistId != input.DoctorId.Value) continue;
 
-                var svcName = serviceNames.GetValueOrDefault(svc.ServiceId) ?? svc.Code;
+                var svcName = svc.ServiceNameOr(serviceNames) ?? svc.Code;
                 var cancelled = svc.Status == TreatmentServiceStatus.Cancelled;
                 var counselor = svc.ConsultantStaffId.HasValue
                     ? staffNames.GetValueOrDefault(svc.ConsultantStaffId.Value) ?? ""
@@ -399,7 +402,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var planQuery = await _planRepository.WithDetailsAsync(p => p.Services);
         var plans = planQuery.Where(p => planIds.Contains(p.Id)).ToDictionary(p => p.Id);
 
-        var serviceIds = plans.Values.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
+        var serviceIds = plans.Values.SelectMany(p => p.Services).Where(s => s.ServiceName is null).Select(s => s.ServiceId).Distinct().ToList();
         var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = payments.Select(p => p.StaffId).Distinct().ToList();
@@ -413,11 +416,11 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             var patient = patients.GetValueOrDefault(p.PatientId);
             var plan = p.TreatmentPlanId.HasValue ? plans.GetValueOrDefault(p.TreatmentPlanId.Value) : null;
             var svcNames = plan != null
-                ? string.Join(", ", plan.Services.Select(s => serviceNames.GetValueOrDefault(s.ServiceId) ?? s.Code))
+                ? string.Join(", ", plan.Services.Select(s => s.ServiceNameOr(serviceNames) ?? s.Code))
                 : "";
             var cancelledNames = plan?.Services
                 .Where(s => s.Status == TreatmentServiceStatus.Cancelled)
-                .Select(s => serviceNames.GetValueOrDefault(s.ServiceId) ?? s.Code)
+                .Select(s => s.ServiceNameOr(serviceNames) ?? s.Code)
                 .ToList() ?? new List<string>();
             var channelInt = (int)p.Method;
 
@@ -464,7 +467,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var planQuery = await _planRepository.WithDetailsAsync(p => p.Services);
         var plans = planQuery.Where(p => planIds.Contains(p.Id)).ToDictionary(p => p.Id);
 
-        var serviceIds = plans.Values.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
+        var serviceIds = plans.Values.SelectMany(p => p.Services).Where(s => s.ServiceName is null).Select(s => s.ServiceId).Distinct().ToList();
         var serviceNames = await ServiceNamesAsync(serviceIds);
 
         return refunds.Select(r =>
@@ -472,7 +475,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             var patient = patients.GetValueOrDefault(r.PatientId);
             var plan = r.TreatmentPlanId.HasValue ? plans.GetValueOrDefault(r.TreatmentPlanId.Value) : null;
             var svcNames = plan != null
-                ? string.Join(", ", plan.Services.Select(s => serviceNames.GetValueOrDefault(s.ServiceId) ?? s.Code))
+                ? string.Join(", ", plan.Services.Select(s => s.ServiceNameOr(serviceNames) ?? s.Code))
                 : "";
 
             return new RefundLineDto
@@ -504,7 +507,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var patients = patientQuery.Where(p => patientIds.Contains(p.Id))
             .ToDictionary(p => p.Id, p => new { p.PatientCode, Name = $"{p.LastName} {p.FirstName}" });
 
-        var serviceIds = plans.SelectMany(p => p.Services).Select(s => s.ServiceId).Distinct().ToList();
+        var serviceIds = plans.SelectMany(p => p.Services).Where(s => s.ServiceName is null).Select(s => s.ServiceId).Distinct().ToList();
         var serviceNames = await ServiceNamesAsync(serviceIds);
 
         var staffIds = plans.Select(p => p.DentistId)
@@ -533,7 +536,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             // The reference lists every service of the plan and chips the cancelled / replaced ones.
             foreach (var svc in plan.Services)
             {
-                var svcName = serviceNames.GetValueOrDefault(svc.ServiceId) ?? svc.Code;
+                var svcName = svc.ServiceNameOr(serviceNames) ?? svc.Code;
                 var status = svc.Status switch
                 {
                     TreatmentServiceStatus.Cancelled => "cancelled",

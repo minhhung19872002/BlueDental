@@ -81,7 +81,7 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
     /// <summary>One service line of a plan, as the order form names it.</summary>
     private sealed record ServiceLineInfo(
         Guid PlanId, string PlanCode, Guid PlanDentistId, Guid PatientId, Guid ServiceId, TreatmentServiceStatus Status,
-        string LineCode);
+        string LineCode, string? ServiceName);
 
     /// <summary>
     /// The service lines a set of orders were raised from, keyed by line id.
@@ -105,7 +105,7 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
             foreach (var line in plan.Services.Where(s => lineIds.Contains(s.Id)))
             {
                 result[line.Id] = new ServiceLineInfo(
-                    plan.Id, plan.Code, plan.DentistId, plan.PatientId, line.ServiceId, line.Status, line.Code);
+                    plan.Id, plan.Code, plan.DentistId, plan.PatientId, line.ServiceId, line.Status, line.Code, line.ServiceName);
             }
         }
 
@@ -262,7 +262,9 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
 
         // A plan line's ServiceId is a Danh mục "BE:Common:Service" row (CatalogEntry),
         // the same catalog the treatment-plan API names its lines from.
-        var serviceIds = lines.Values.Select(l => l.ServiceId).Distinct().ToList();
+        // A line shows the name it was sold as (R-1385); only one from before
+        // that has none reads Danh mục.
+        var serviceIds = lines.Values.Where(l => l.ServiceName is null).Select(l => l.ServiceId).Distinct().ToList();
         var services = new Dictionary<Guid, string>();
         if (serviceIds.Count > 0)
         {
@@ -337,7 +339,7 @@ public class LaboAppService : BlueDentalAppService, ILaboAppService
                 dto.TreatmentPlanId = line.PlanId;
                 dto.TreatmentPlanCode = line.PlanCode;
                 dto.TreatmentPlanDentistName = dentists.GetValueOrDefault(line.PlanDentistId);
-                dto.TreatmentServiceName = services.GetValueOrDefault(line.ServiceId);
+                dto.TreatmentServiceName = line.ServiceName ?? services.GetValueOrDefault(line.ServiceId);
                 dto.TreatmentServiceStatus = line.Status;
             }
 
