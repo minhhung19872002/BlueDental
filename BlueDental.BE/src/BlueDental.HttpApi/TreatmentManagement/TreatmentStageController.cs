@@ -76,11 +76,17 @@ public sealed class TreatmentStageController(ITreatmentStageAppService service)
         Guid id,
         [FromBody] UpdateTreatmentStageRemarkDto input) => service.UpdateRemarkAsync(id, input);
 
-    /// <summary>Nội dung điều trị on its own, open on every row and logged (BA 2026-11-02).</summary>
+    /// <summary>Nội dung điều trị on its own, logged; refused once Hoàn thành is ticked (R-1386).</summary>
     [HttpPut("{id:guid}/note")]
     public Task<TreatmentStageDto> UpdateNoteAsync(
         Guid id,
         [FromBody] UpdateTreatmentStageNoteDto input) => service.UpdateNoteAsync(id, input);
+
+    /// <summary>Bác sĩ / Phụ tá / Bác sĩ hỗ trợ on their own, logged; refused once Hoàn thành is ticked (R-1386).</summary>
+    [HttpPut("{id:guid}/staff")]
+    public Task<TreatmentStageDto> UpdateStaffAsync(
+        Guid id,
+        [FromBody] UpdateTreatmentStageStaffDto input) => service.UpdateStaffAsync(id, input);
 
     /// <summary>The công đoạn's change log, oldest first — admin only.</summary>
     [HttpGet("{id:guid}/change-logs")]

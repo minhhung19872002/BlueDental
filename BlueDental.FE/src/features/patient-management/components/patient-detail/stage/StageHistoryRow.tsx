@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "antd";
 import { t } from "@/lib/i18n";
 import { formatShortDate } from "@/utils/format";
-import type { TreatmentStageDto } from "@/features/treatment-management/api/stageApi";
+import type { StageStaffInput, TreatmentStageDto } from "@/features/treatment-management/api/stageApi";
 import type { PatientImageDto } from "../../../api/patientImageApi";
 import { StageEditPencil } from "./StageEditPencil";
 import { NOTE_LIMIT } from "./StageForm";
@@ -12,6 +12,7 @@ import { StageLaboChip } from "./StageLaboParts";
 import { StageNoteBullets } from "./StageNoteBullets";
 import { StageNoteInput } from "./StageNoteInput";
 import { StageRemarkCell } from "./StageRemarkCell";
+import { StageStaffCell } from "./StageStaffCell";
 import { StageRowActions, type StageHistoryLeaves, type StageRowHandlers } from "./StageRowActions";
 import type { HistoryTooth, WarrantyState } from "./stageModel";
 
@@ -24,6 +25,9 @@ export interface StageRowKit extends StageRowHandlers {
   onSaveNote: (stage: TreatmentStageDto, note: string) => void;
   /** Ghi chú; resolves true once the server took it. */
   onSaveRemark: (stage: TreatmentStageDto, remark: string) => Promise<boolean>;
+  savingStaffFor: string | null;
+  /** Bác sĩ / Phụ tá / Bác sĩ hỗ trợ (R-1386); resolves true once the server took them. */
+  onSaveStaff: (stage: TreatmentStageDto, staff: StageStaffInput) => Promise<boolean>;
   /** The red × on a công đoạn picture: asks before it goes. */
   onDeleteImage: (image: PatientImageDto) => void;
   /** Which of the reference's warranty controls a finished row shows. */
@@ -40,12 +44,15 @@ function NoteCell({
   saving,
   editable,
   onSave,
+  staff,
   children,
 }: {
   stage: TreatmentStageDto;
   saving: boolean;
   editable: boolean;
   onSave: (note: string) => void;
+  /** Bác sĩ / Phụ tá under the content, with their own pencil. */
+  staff: ReactNode;
   /** The row's Labo chip and pictures, under the doctors. */
   children: ReactNode;
 }) {
@@ -62,8 +69,9 @@ function NoteCell({
     <div>
       <div className="pd-stage-noteblock">
         <div className="pd-stage-notebar">
-          {/* Open on every row, finished or continued, every edit logged (BA
-              2026-11-02); the reference drops the pencil on a continued one. */}
+          {/* Open on continued rows, every edit logged (BA 2026-11-02; the
+              reference drops the pencil there), shut once Hoàn thành is ticked
+              (owner 2026-12-12, R-1386). */}
           {editable && !editing && (
             <StageEditPencil label={t("Patient:Misc:EditNote")} onClick={() => setDraft(stage.note ?? "")} />
           )}
@@ -86,24 +94,7 @@ function NoteCell({
         )}
       </div>
 
-      <div className="pd-stage-notemeta">
-        <div>
-          <p>
-            {t("Patient:Staff:Doctor")}: <span>{stage.staffName ?? t("Patient:QuoteSheet:Empty")}</span>
-          </p>
-          {/* Bác sĩ hỗ trợ / Phụ tá only when someone is named (owner 2026-12-04, R-1370). */}
-          {stage.secondStaffName && (
-            <p>
-              {t("Patient:Staff:AssistingDoctor")}: <span>{stage.secondStaffName}</span>
-            </p>
-          )}
-        </div>
-        {stage.subStaffName && (
-          <p>
-            {t("Patient:Staff:Assistant")}: <span>{stage.subStaffName}</span>
-          </p>
-        )}
-      </div>
+      {staff}
       {children}
     </div>
   );
@@ -133,6 +124,9 @@ export function StageHistoryRow({ stage, day, closed, can, kit }: Props) {
   // that (2026-10-29), and data-superseded marks it, as aria-disabled would
   // announce its jaw button and pictures as disabled too.
   const { labo } = stage;
+  // Hoàn thành ticked shuts the content, doctors and Ghi chú — admin too; un-
+  // ticking opens them again (owner 2026-12-12, R-1386). The server refuses too.
+  const editable = can.update && stage.completedAt === null;
   return (
     <div
       className="pd-stage-histrow"
@@ -156,8 +150,16 @@ export function StageHistoryRow({ stage, day, closed, can, kit }: Props) {
       <NoteCell
         stage={stage}
         saving={kit.savingNoteFor === stage.id}
-        editable={can.update}
+        editable={editable}
         onSave={(note) => kit.onSaveNote(stage, note)}
+        staff={
+          <StageStaffCell
+            stage={stage}
+            saving={kit.savingStaffFor === stage.id}
+            editable={editable}
+            onSave={(staff) => kit.onSaveStaff(stage, staff)}
+          />
+        }
       >
         {labo && (
           <StageLaboChip labo={labo} onView={can.laboRead ? () => kit.onOpenLabo(labo.orderId) : undefined} />
@@ -168,7 +170,7 @@ export function StageHistoryRow({ stage, day, closed, can, kit }: Props) {
       <StageRemarkCell
         stage={stage}
         saving={kit.savingRemarkFor === stage.id}
-        editable={can.update}
+        editable={editable}
         onSave={(remark) => kit.onSaveRemark(stage, remark)}
       />
 

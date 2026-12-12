@@ -18,8 +18,9 @@ interface Props {
 
 /**
  * Ghi chú — a free remark beside Nội dung điều trị (owner, 2026-10-19). Plain
- * text with its line breaks kept, no dash bullets. Open on every row, finished
- * or continued; every edit is logged for an admin (BA 2026-11-02).
+ * text with its line breaks kept, no dash bullets. Open on continued rows, every
+ * edit logged for an admin (BA 2026-11-02); shut once Hoàn thành is ticked
+ * (owner 2026-12-12, R-1386).
  */
 export function StageRemarkCell({ stage, saving, editable, onSave }: Props) {
   const [draft, setDraft] = useState<string | null>(null);

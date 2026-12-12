@@ -5020,6 +5020,28 @@
 .pd-stage-notemeta span {
   color: var(--bd-ink);
 }
+/* Bác sĩ / Phụ tá with their own pencil, level with the first name (R-1386). */
+.pd-stage-staff {
+  position: relative;
+}
+.pd-stage-staff > .pd-stage-notebar {
+  top: 12px;
+}
+.pd-stage-staff > .pd-stage-notemeta {
+  padding-right: 28px;
+}
+.pd-stage-staffedit {
+  margin-top: 12px;
+  gap: 16px;
+}
+/* The pickers take the full width under their floating label — the
+   button-row rule above (flex, pushed right) is only for Hủy / Lưu. */
+.pd-stage-staffedit > .floating-field {
+  display: block;
+}
+.pd-stage-staffedit > .floating-field > .ant-select {
+  width: 100%;
+}
 .pd-stage-histstage {
   color: var(--bd-ink);
 }
