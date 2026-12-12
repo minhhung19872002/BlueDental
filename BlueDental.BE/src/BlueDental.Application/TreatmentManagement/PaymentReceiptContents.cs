@@ -125,17 +125,11 @@ public class PaymentReceiptContents(
             .ToList();
     }
 
-    /// <summary>Each line of the slip under its catalog name, else its code.</summary>
+    /// <summary>Each line of the slip under the name it was sold as (R-1385), else its code.</summary>
     private async Task<Dictionary<Guid, string>> ServiceNamesAsync(TreatmentPlan plan)
     {
-        var catalogIds = plan.Services.Select(s => s.ServiceId).Distinct().ToList();
-        Dictionary<Guid, string> catalogNames;
-        using (dataFilter.Disable<ISoftDelete>())
-        {
-            catalogNames = (await catalog.GetListAsync(c => catalogIds.Contains(c.Id)))
-                .ToDictionary(c => c.Id, c => c.Name);
-        }
-        return plan.Services.ToDictionary(s => s.Id, s => catalogNames.GetValueOrDefault(s.ServiceId) ?? s.Code);
+        var names = await SoldServiceNames.OfAsync(plan.Services, catalog, dataFilter);
+        return plan.Services.ToDictionary(s => s.Id, s => names.GetValueOrDefault(s.Id) ?? s.Code);
     }
 
     /// <summary>Staff as the printed sheets name them: họ + tên, else the login.</summary>

@@ -161,6 +161,44 @@ public class TreatmentService : FullAuditedEntity<Guid>
         return this;
     }
 
+    /// <summary>
+    /// The service's name, ĐVT and code as the line was sold (R-1385). Null only on
+    /// a line whose service was missing from the catalog altogether when the
+    /// snapshot columns were backfilled: readers then fall back to the catalog.
+    /// </summary>
+    public string? ServiceName { get; private set; }
+    public string? ServiceUnit { get; private set; }
+    public string? ServiceCode { get; private set; }
+
+    /// <summary>
+    /// Writes the snapshot once, as the line is put on the slip — from the
+    /// consulting line it was opened from, the line it was converted from, or
+    /// Danh mục. Nothing edits it afterwards.
+    /// </summary>
+    public TreatmentService StampService(ServiceSnapshot snapshot)
+    {
+        if (ServiceName is not null)
+        {
+            throw new InvalidOperationException("A slip line keeps the service it was sold as.");
+        }
+
+        ServiceName = snapshot.Name;
+        ServiceUnit = snapshot.Unit;
+        ServiceCode = snapshot.Code;
+        return this;
+    }
+
+    /// <summary>The snapshot, when the line carries one.</summary>
+    public ServiceSnapshot? SoldAs =>
+        string.IsNullOrWhiteSpace(ServiceName) ? null : new ServiceSnapshot(ServiceName, ServiceUnit, ServiceCode);
+
+    /// <summary>
+    /// The name to show: the snapshot, else the catalog's current name for a line
+    /// that has none (see <see cref="ServiceName"/>).
+    /// </summary>
+    public string? ServiceNameOr(IReadOnlyDictionary<Guid, string> catalogNames) =>
+        ServiceName ?? catalogNames.GetValueOrDefault(ServiceId);
+
     protected TreatmentService() { }
 
     public static TreatmentService FromAdvise(

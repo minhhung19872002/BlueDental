@@ -795,6 +795,11 @@ public class DataMigrationAppService : BlueDentalAppService, IDataMigrationAppSe
             discount,
             teeth.Select(tooth => new ToothSelection(tooth, selected: true)),
             originalPrice: head.IsPriced ? originalPrice : 0m);
+        // Sold as Danh mục names the service on import day (R-1385).
+        if (!string.IsNullOrWhiteSpace(head.Service.Name))
+        {
+            line.StampService(new ServiceSnapshot(head.Service.Name, head.Service.Unit, head.Service.Code));
+        }
         SetCreationTime(line, stamps[rows[0]]);
         line.Start();
 

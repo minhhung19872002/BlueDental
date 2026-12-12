@@ -17196,3 +17196,28 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
       - `treatment-stage-chain:451` chờ nút "Tải ảnh" trên hàng, nút này đã bỏ từ R-1370 (spec cũ).
       - `stage-staff-pickers:163` không thấy nút "Thanh toán" trong dialog công đoạn; R-1386 không đụng nút/điều kiện đó.
 - Mức retest: 2 (một tính năng: công đoạn điều trị). Không migration — chỉ deploy lại host + FE.
+
+## R-1385 — Snapshot tên + ĐVT + mã dịch vụ trên dòng tư vấn và dòng phiếu điều trị (chủ dự án 2026-12-12, F-100)
+
+- Yêu cầu: sửa tên dịch vụ ở Danh mục thì phiếu/tư vấn cũ không đổi theo. Chủ dự án chốt: (1) chụp tên + ĐVT + mã; (2) phiếu mở từ tư vấn lấy bản chụp của dòng tư vấn; (3) tư vấn chưa lên phiếu giữ bản chụp lúc tạo; (4) không có nút "áp tên mới cho phiếu cũ".
+- Dữ liệu: `bd_treatment_services` và `bd_patient_advises` thêm `ServiceName` (300), `ServiceUnit` (50), `ServiceCode` (64), đều nullable. Migration `ServiceSnapshotR1385` chép tên/ĐVT/mã hiện tại của Danh mục (kể cả dịch vụ đã xoá) vào mọi dòng cũ — tức là dòng cũ hiện y như trước deploy. Dịch vụ không có tên thì không chụp (dòng đó vẫn đọc Danh mục).
+- Ghi một lần lúc tạo dòng (`StampService` ném lỗi nếu ghi lần hai; `ServiceId` của dòng không bao giờ đổi):
+  - tư vấn mới: từ Danh mục; sửa tư vấn không đổi bản chụp;
+  - mở phiếu từ tư vấn: bản chụp của tư vấn;
+  - thêm dòng phiếu: từ Danh mục lúc đó;
+  - Chuyển đổi → Dịch vụ cũ: bản chụp của dòng cũ; → Thay thế: dịch vụ mới theo Danh mục lúc đó;
+  - nhập dữ liệu cũ (F-61) và seeder: tên/ĐVT/mã trong file.
+- Đọc: mọi chỗ hiện tên/ĐVT/mã của một dòng dùng bản chụp, chỉ rơi về Danh mục khi `ServiceName` null: phiếu điều trị, tư vấn, sổ thu/phiếu thu, HĐ điện tử + yêu cầu xuất HĐ, Labo, tái khám, bảo hành, công đoạn, CSKH + biến tin nhắn, Zalo, /patient (cột dịch vụ + Excel), báo cáo phòng khám/vận hành, bộ hồ sơ + bệnh án. Vẫn đọc Danh mục trực tiếp (không phải tên): giá, VAT lúc tạo dòng, số ngày bảo hành, các bước công đoạn, "bắt buộc ảnh", nhóm dịch vụ (lọc, voucher, cột nhóm báo cáo).
+- FE: picker sửa dòng tư vấn/phiếu hiện tên đã bán thay vì tên mới trong kết quả tìm kiếm (`PlanServicePicker` ưu tiên mục đang sửa); DTO thêm `serviceCode` (+ `serviceUnit` cho tư vấn).
+- Deploy: `deploy/db/check-service-names-on-lines.sql` (READ ONLY + ROLLBACK) tính tên/ĐVT/mã mà mỗi dòng đang hiện, theo đúng luật app (bản chụp nếu có, không thì Danh mục), in số dòng + md5. `deploy.sh` (R-1384) chạy trước và sau → phải "GIONG HET".
+- Kiểm tra:
+  - DB riêng `BlueDental_r1385` (bản sao DB local, 77.959 dòng phiếu, 4.166 dòng tư vấn): DbMigrator chạy OK; sau migration 0 dòng thiếu bản chụp; check SQL trước/sau → GIONG HET.
+  - Domain.Tests 1558/1558 (mới: `ServiceSnapshotTests` 8 ca — lấy đủ tên/ĐVT/mã, ĐVT/mã trống → null, dịch vụ không tên → không chụp, đổi tên/ĐVT sau đó không ảnh hưởng, ghi lần hai bị từ chối, chưa có bản chụp → Danh mục). Application.Tests 884/884. FE `tsc -b` sạch.
+  - E2E mới `service-snapshot` 1/1 (host riêng :5010 trên `BlueDental_r1385` + build production `vite preview` :8097, không chặn API): đổi tên + ĐVT → dòng phiếu, tư vấn chờ, tư vấn đã đồng ý giữ tên/ĐVT/mã cũ (cả sau khi sửa tư vấn); phiếu mở từ tư vấn mang tên cũ; dòng thêm sau mang tên mới; Dịch vụ cũ giữ tên cũ, Thay thế lấy tên hiện tại của dịch vụ mới và giữ nó khi dịch vụ mới đổi tên tiếp; xoá dịch vụ không đổi gì; trang phiếu sau reload hiện đúng tên đã bán.
+  - Hồi quy (cùng stack, workers=1): `taxonomy*`, `payment-qr`, `branch-*`, `consulting*`, `convert-*`, `plan-*`, `catalog-combo`, `payment-rounds`, `service-*` — 187 ca: 165 xanh, 22 đỏ. Phân loại:
+    - 13 đỏ `consulting-*`: 12 là `Catalogs:0013` khi tạo dòng tư vấn, 1 là kéo Cột hiển thị. spec lấy `items[0]` của danh sách `care_service`, mà từ R-1383 danh sách này có cả dịch vụ đã xoá; dịch vụ mới nhất của chi nhánh 1 lúc đó là một dịch vụ đã xoá → server từ chối đúng luật R-1383. Lỗi của spec (có từ R-1383), sửa bằng `&isDeleted=false` ở 14 file spec/fixture chọn dịch vụ kiểu này (17 dòng). Chạy lại `consulting-delete-and-picker` + `consulting-plan` + `consulting-review`: xanh hết (kể cả ca kéo Cột hiển thị, đỏ lần đầu là flake).
+    - 3 đỏ `branch-switcher`: DB local vẫn tên chi nhánh 2 cũ "…Premium - Chi nhánh 2", spec chờ tên sau R-1333 — dữ liệu, DB dùng chung cũng vậy.
+    - 1 đỏ `taxonomy-import-api` 403 + `taxonomy-dialogs` "Khác" (va nút "Khách đã đến"): đỏ có sẵn đã ghi ở R-1383.
+    - 4 đỏ `catalog-combo:156` (2 badge), `taxonomy-dialogs:104` (không thấy NCC Labo vừa tạo), `taxonomy-dialogs:256` (không có nhóm dịch vụ), `taxonomy-groups:172` (nhóm vừa tạo không hiện): R-1385 không đụng mã taxonomy/catalog; chạy lại cả 4 trên **BE build từ HEAD 8b0ce10c** cùng DB → đỏ y hệt (taxonomy-groups:172 xanh 1 lần rồi đỏ 3/3) → có sẵn, phụ thuộc dữ liệu DB local tích luỹ.
+    - Không đỏ nào do R-1385.
+- Mức retest: 3 (bảng phiếu/tư vấn dùng chung nhiều tính năng). Có migration — DbMigrator phải chạy trước host.

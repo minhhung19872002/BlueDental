@@ -148,6 +148,8 @@ public class BlueDentalReportsDemoSeeder(
                 quantity: quantity,
                 teeth: [Tooth()],
                 note: "Khách đồng ý phương án điều trị");
+            var soldAs = new ServiceSnapshot(serviceEntry.Name, unit: null, code: null);
+            advise.StampService(soldAs);
 
             await InsertBackdatedAsync(adviseRepository, advise, when.AddMinutes(20));
 
@@ -169,6 +171,7 @@ public class BlueDentalReportsDemoSeeder(
                 DiscountType.None,
                 0m,
                 [Tooth()]);
+            service.StampService(soldAs);
 
             // Most lines are finished; the rest are still being worked, which is
             // what separates "đã hoàn thành" from "tính doanh số riêng".

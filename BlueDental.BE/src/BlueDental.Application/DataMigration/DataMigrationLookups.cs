@@ -7,7 +7,7 @@ using BlueDental.Catalogs.Import;
 namespace BlueDental.DataMigration;
 
 /// <summary>A catalog row the file may name, as the DanhMuc sheet lists it.</summary>
-internal sealed record LookupItem(Guid Id, string Name, string? Code = null);
+internal sealed record LookupItem(Guid Id, string Name, string? Code = null, string? Unit = null);
 
 /// <summary>
 /// A receiving account of /taxonomy/payment-method: Number is the bank
@@ -124,6 +124,6 @@ internal sealed class DataMigrationLookups
             .Where(e => e.Group == group)
             .OrderBy(e => e.SortOrder)
             .ThenBy(e => e.Name)
-            .Select(e => new LookupItem(e.Id, e.Name, e.Code))
+            .Select(e => new LookupItem(e.Id, e.Name, e.Code, e.Unit))
             .ToList();
 }

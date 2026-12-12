@@ -144,7 +144,7 @@ public class MedicalRecordSheetFactsBuilder : ITransientDependency
                 {
                     Id = line.Id,
                     TreatmentPlanId = line.TreatmentPlanId,
-                    ServiceName = CatalogOf(catalog, line.ServiceId)?.Name ?? string.Empty,
+                    ServiceName = line.ServiceName ?? CatalogOf(catalog, line.ServiceId)?.Name ?? string.Empty,
                     ToothCodes = line.Teeth.Select(tooth => tooth.ToothCode).ToList(),
                     DiagnosisCode = diagnosis?.Code,
                     DiagnosisName = diagnosis?.Name,
@@ -164,7 +164,7 @@ public class MedicalRecordSheetFactsBuilder : ITransientDependency
                     {
                         TreatmentDate = stage.TreatmentDate,
                         RecordedAt = stage.CreationTime,
-                        ServiceName = CatalogOf(catalog, line.ServiceId)?.Name ?? stage.Name,
+                        ServiceName = line.ServiceName ?? CatalogOf(catalog, line.ServiceId)?.Name ?? stage.Name,
                         // A công đoạn names the teeth it worked; one that names none worked the line's.
                         ToothCodes = (stage.Teeth.Count > 0 ? stage.Teeth : line.Teeth)
                             .Select(tooth => tooth.ToothCode)
@@ -208,7 +208,7 @@ public class MedicalRecordSheetFactsBuilder : ITransientDependency
                 Id = pick.Line.Id,
                 TreatmentPlanId = pick.Plan.Id,
                 PlanCode = pick.Plan.Code,
-                ServiceName = CatalogOf(catalog, pick.Line.ServiceId)?.Name ?? string.Empty,
+                ServiceName = pick.Line.ServiceName ?? CatalogOf(catalog, pick.Line.ServiceId)?.Name ?? string.Empty,
                 ToothCodes = pick.Line.Teeth.Select(tooth => tooth.ToothCode).ToList(),
                 Amount = pick.Line.EffectiveAmount,
                 InSet = set.Holds(pick.Plan.Id),

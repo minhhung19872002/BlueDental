@@ -8771,8 +8771,20 @@ namespace BlueDental.Migrations
                     b.Property<Guid?>("SecondStaffId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ServiceCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid>("ServiceId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ServiceName")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ServiceUnit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
@@ -9670,8 +9682,20 @@ namespace BlueDental.Migrations
                     b.Property<Guid?>("SecondDiagnoserStaffId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ServiceCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid>("ServiceId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ServiceName")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ServiceUnit")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<decimal>("ServiceVoucherAmount")
                         .HasColumnType("numeric(18,2)");

@@ -68,7 +68,7 @@ async function seedPatient(page: Page): Promise<Seeded> {
       ).items[0];
       const services = (
         await get(
-          `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=2`,
+          `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=2`,
         )
       ).items;
       const staff = (await get("/api/v1/app/staff?MaxResultCount=1")).items[0];
@@ -419,7 +419,7 @@ test.describe("Chẩn đoán & Tư vấn — kế hoạch", () => {
         ).items[0];
         const service = (
           await get(
-            `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1`,
+            `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1`,
           )
         ).items[0];
         const staff = (await get("/api/v1/app/staff?MaxResultCount=1")).items[0];
@@ -642,7 +642,7 @@ test.describe("Chẩn đoán & Tư vấn — kế hoạch", () => {
         ).items[0];
         const services = (
           await get(
-            `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=200`,
+            `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=200`,
           )
         ).items as Entry[];
         const a = services[0];

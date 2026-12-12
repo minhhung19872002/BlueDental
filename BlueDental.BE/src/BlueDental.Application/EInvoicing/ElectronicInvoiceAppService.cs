@@ -527,13 +527,8 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
         }
 
         var charged = source.Plan.Services.Where(s => source.Plan.ChargedAmountOf(s) > 0m).ToList();
-        var serviceIds = charged.Select(s => s.ServiceId).Distinct().ToList();
-        Dictionary<Guid, string> names;
-        using (DataFilter.Disable<ISoftDelete>())
-        {
-            names = (await _catalog.GetListAsync(c => serviceIds.Contains(c.Id))).ToDictionary(c => c.Id, c => c.Name);
-        }
-        return charged.Select(s => names.GetValueOrDefault(s.ServiceId) ?? s.Code).ToList();
+        var names = await SoldServiceNames.OfAsync(charged, _catalog, DataFilter);
+        return charged.Select(s => names.GetValueOrDefault(s.Id) ?? s.Code).ToList();
     }
 
     /// <summary>
@@ -985,7 +980,8 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
             return [];
         }
 
-        var serviceIds = parts.Select(p => p.Service.ServiceId).Distinct().ToList();
+        // As the line was sold (R-1385); a line from before reads Danh mục.
+        var serviceIds = parts.Where(p => p.Service.SoldAs is null).Select(p => p.Service.ServiceId).Distinct().ToList();
         Dictionary<Guid, CatalogEntry> entries;
         using (DataFilter.Disable<ISoftDelete>())
         {
@@ -995,11 +991,14 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
 
         return parts.Select(p =>
         {
-            entries.TryGetValue(p.Service.ServiceId, out var entry);
+            var soldAs = p.Service.SoldAs
+                ?? (entries.TryGetValue(p.Service.ServiceId, out var entry)
+                    ? ServiceSnapshot.Of(entry)
+                    : null);
             var rate = RateOf(p.Service);
             var tax = p.Tax ?? p.Amount - ElectronicInvoiceDraft.PreTaxOf(p.Amount, rate);
             return ElectronicInvoiceDraft.LineOf(
-                entry?.Code ?? p.Service.Code, entry?.Name ?? p.Service.Code, entry?.Unit ?? unit,
+                soldAs?.Code ?? p.Service.Code, soldAs?.Name ?? p.Service.Code, soldAs?.Unit ?? unit,
                 p.Service.Quantity > 0 ? p.Service.Quantity : 1m, p.Amount - tax, tax, rate);
         }).ToList();
     }

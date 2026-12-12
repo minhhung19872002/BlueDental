@@ -120,7 +120,7 @@ export async function createSlipViaApi(
     // A zero-priced service leaves nothing to collect, so the first one worth something.
     const services = (
       await get(
-        `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1000`,
+        `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1000`,
         branch,
       )
     ).items as {

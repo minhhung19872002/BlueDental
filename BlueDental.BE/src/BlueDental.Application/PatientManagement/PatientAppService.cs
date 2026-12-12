@@ -691,7 +691,7 @@ public class PatientAppService : BlueDentalAppService, IPatientAppService
                 slipScope));
 
         var serviceNames = await NamesOfServicesAsync(
-            rollups.Values.SelectMany(r => r.ServiceCatalogIds).ToHashSet());
+            rollups.Values.Where(r => r.ServiceName is null).SelectMany(r => r.ServiceCatalogIds).ToHashSet());
         var staffNames = await NamesOfStaffAsync(
             rollups.Values.SelectMany(r => r.DentistIds).ToHashSet());
 
@@ -707,7 +707,8 @@ public class PatientAppService : BlueDentalAppService, IPatientAppService
                 DateOfBirth = patient.DateOfBirth,
                 PhoneNumber = patient.Contact.PhoneNumber,
                 TreatmentStatus = rollup.TreatmentStatus,
-                ServiceNames = Named(rollup.ServiceCatalogIds, serviceNames),
+                // The name the line was sold under (R-1385); older lines read Danh mục.
+                ServiceNames = rollup.ServiceName is { } sold ? [sold] : Named(rollup.ServiceCatalogIds, serviceNames),
                 StaffNames = Named(rollup.DentistIds, staffNames),
                 TotalAmount = rollup.TotalAmount,
                 TotalRevenue = rollup.TotalRevenue,

@@ -78,7 +78,7 @@ async function seedTreatmentSlip(page: Page, noteA: string, noteB: string): Prom
           (entry, index) => live.findIndex((other) => other.name === entry.name) === index,
         );
         const service = (
-          await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1`)
+          await get(`/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1`)
         ).items[0];
         const staff = (await get("/api/v1/app/staff?MaxResultCount=1")).items[0];
         const patientId = patients[0].id as string;

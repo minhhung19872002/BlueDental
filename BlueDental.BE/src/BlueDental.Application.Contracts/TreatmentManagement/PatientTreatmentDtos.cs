@@ -80,8 +80,8 @@ public class TreatmentServiceDto : EntityDto<Guid>
     public decimal? CatalogPrice { get; set; }
 
     /// <summary>
-    /// The service's "Đơn vị" in Danh mục (e.g. "Răng"), printed after Số lượng in
-    /// Chuyển đổi dịch vụ (R-1226). Null when the catalog row is gone or has none.
+    /// The service's "Đơn vị" as the line was sold (e.g. "Răng"), printed after Số lượng in
+    /// Chuyển đổi dịch vụ (R-1226). Null when the service had none.
     /// </summary>
     public string? Unit { get; set; }
 
@@ -137,7 +137,12 @@ public class TreatmentServiceDto : EntityDto<Guid>
     public Guid? ReplacedId { get; set; }
 
     public List<ToothSelectionDto> Teeth { get; set; } = new();
+    /// <summary>
+    /// The service as the line was sold (R-1385): its name, ĐVT (<see cref="Unit"/>)
+    /// and code, kept when Danh mục renames or deletes it later.
+    /// </summary>
     public string? ServiceName { get; set; }
+    public string? ServiceCode { get; set; }
 
     /// <summary>Công đoạn của dòng dịch vụ này.</summary>
     public int StageCount { get; set; }

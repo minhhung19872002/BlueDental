@@ -627,9 +627,8 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
                 .ToDictionary(a => a.Id);
         }
 
-        // Dịch vụ of the export — the catalog service behind each linked stage.
+        // Dịch vụ of the export — the service behind each linked stage, by stage id.
         var stageIds = entities.SelectMany(r => r.StageIds).Distinct().ToList();
-        var stageServices = new Dictionary<Guid, Guid>();
         var stageServiceNames = new Dictionary<Guid, string>();
         var stageRemarks = new Dictionary<Guid, string>();
         if (stageIds.Count > 0)
@@ -639,22 +638,26 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
             if (branchIds.Count > 0)
                 stageQuery = stageQuery.Where(s => branchIds.Contains(s.ClinicBranchId));
             var stages = stageQuery
-                .Select(s => new { s.Id, s.ServiceId, s.Remark })
+                .Select(s => new { s.Id, s.ServiceId, s.TreatmentServiceId, s.Remark })
                 .ToList();
-            stageServices = stages.ToDictionary(s => s.Id, s => s.ServiceId);
             stageRemarks = stages
                 .Where(s => !string.IsNullOrWhiteSpace(s.Remark))
                 .ToDictionary(s => s.Id, s => s.Remark!.Trim());
 
-            var serviceIds = stageServices.Values.Distinct().ToList();
-            if (serviceIds.Count > 0)
+            // The name the line was sold under (R-1385); a line sold before
+            // the snapshot reads Danh mục, deleted services included.
+            var soldNames = await SoldServiceNames.OfLinesAsync(
+                stages.Select(s => s.TreatmentServiceId), _planRepository, DataFilter);
+            var catalogNames = await SoldServiceNames.CatalogNamesAsync(
+                stages.Where(s => !soldNames.ContainsKey(s.TreatmentServiceId)).Select(s => s.ServiceId),
+                _catalogRepository,
+                DataFilter);
+            foreach (var stage in stages)
             {
-                using (DataFilter.Disable<ISoftDelete>())
+                if ((soldNames.GetValueOrDefault(stage.TreatmentServiceId)
+                    ?? catalogNames.GetValueOrDefault(stage.ServiceId)) is { } name)
                 {
-                    var catalogQuery = await _catalogRepository.GetQueryableAsync();
-                    stageServiceNames = catalogQuery
-                        .Where(c => serviceIds.Contains(c.Id))
-                        .ToDictionary(c => c.Id, c => c.Name);
+                    stageServiceNames[stage.Id] = name;
                 }
             }
         }
@@ -692,9 +695,7 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
                 ? bookings.FirstOrDefault(b => b.Id != record.AppointmentId)?.Start
                 : null;
             dto.ServiceNames = record.StageIds
-                .Select(id => stageServices.TryGetValue(id, out var serviceId)
-                    ? stageServiceNames.GetValueOrDefault(serviceId)
-                    : null)
+                .Select(id => stageServiceNames.GetValueOrDefault(id))
                 .Where(name => !string.IsNullOrEmpty(name))
                 .Select(name => name!)
                 .Distinct()
@@ -773,23 +774,15 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
             .GroupBy(t => t.PatientId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var serviceIds = plans.Values
-            .SelectMany(list => list)
-            .SelectMany(t => t.Services)
-            .Select(s => s.ServiceId)
-            .Distinct()
-            .ToList();
-        var serviceNames = new Dictionary<Guid, string>();
-        if (serviceIds.Count > 0)
-        {
-            using (DataFilter.Disable<ISoftDelete>())
-            {
-                var catalogQuery = await _catalogRepository.GetQueryableAsync();
-                serviceNames = catalogQuery
-                    .Where(c => serviceIds.Contains(c.Id))
-                    .ToDictionary(c => c.Id, c => c.Name);
-            }
-        }
+        // Names lines were sold under (R-1385); only older lines read Danh mục.
+        var serviceNames = await SoldServiceNames.CatalogNamesAsync(
+            plans.Values
+                .SelectMany(list => list)
+                .SelectMany(t => t.Services)
+                .Where(s => s.ServiceName is null)
+                .Select(s => s.ServiceId),
+            _catalogRepository,
+            DataFilter);
 
         var dentistIds = plans.Values
             .SelectMany(list => list)
@@ -828,7 +821,7 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
                 TreatmentStatus = ResolveTreatmentStatus(patientPlans),
                 ServiceNames = patientPlans
                     .SelectMany(t => t.Services)
-                    .Select(s => serviceNames.GetValueOrDefault(s.ServiceId))
+                    .Select(s => s.ServiceNameOr(serviceNames))
                     .Where(name => !string.IsNullOrEmpty(name))
                     .Select(name => name!)
                     .Distinct()

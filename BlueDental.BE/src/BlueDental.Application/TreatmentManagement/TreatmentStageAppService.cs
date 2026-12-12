@@ -146,7 +146,7 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
             StageId = latest.Id,
             TreatmentId = latest.TreatmentId,
             TreatmentServiceId = latest.TreatmentServiceId,
-            ServiceName = lookups.ServiceNames.TryGetValue(latest.ServiceId, out var name) ? name : null,
+            ServiceName = lookups.ServiceNameOf(latest),
             StageNote = latest.Note,
             StageDate = ClinicCalendar.StartOfDay(latest.TreatmentDate)
         };
@@ -352,6 +352,7 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
         var serviceIds = stages.Select(x => x.ServiceId).Distinct().ToList();
         var entries = await ServicesWithStagesAsync(serviceIds);
         var serviceNames = entries.ToDictionary(c => c.Id, c => c.Name);
+        var lineNames = await SoldLineNamesAsync(stages.Select(x => x.TreatmentServiceId));
 
         var names = new Dictionary<Guid, string>();
         foreach (var step in entries.SelectMany(c => c.Stages))
@@ -383,7 +384,9 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
                 ActorUserId = x.ActorUserId,
                 ActorName = x.ActorName,
                 OccurredAt = x.OccurredAt,
-                StageName = stage is null ? string.Empty : serviceNames.GetValueOrDefault(stage.ServiceId) ?? stage.Name,
+                StageName = stage is null
+                    ? string.Empty
+                    : lineNames.GetValueOrDefault(stage.TreatmentServiceId) ?? serviceNames.GetValueOrDefault(stage.ServiceId) ?? stage.Name,
                 StageTreatmentDate = stage?.TreatmentDate,
                 StageDeleted = stage is null || stage.IsDeleted,
                 Changes = TreatmentStageChangeDescriber.Describe(x, names),
@@ -815,6 +818,14 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
         return await AsyncExecuter.ToListAsync(catalogQuery.Where(c => serviceIds.Contains(c.Id)));
     }
 
+    /// <summary>
+    /// The name each slip line was sold under (R-1385) — a later rename in
+    /// Danh mục does not reach a công đoạn of an existing line. Lines sold
+    /// before the snapshot are left out: they fall back to the catalog name.
+    /// </summary>
+    private Task<Dictionary<Guid, string>> SoldLineNamesAsync(IEnumerable<Guid> lineIds)
+        => SoldServiceNames.OfLinesAsync(lineIds, _planRepository, DataFilter);
+
     private async Task<StageLookups> BuildLookupsAsync(IReadOnlyCollection<TreatmentStage> items)
     {
         var serviceIds = items.Select(x => x.ServiceId).Distinct().ToList();
@@ -840,6 +851,7 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
 
         return new StageLookups(
             serviceNames,
+            await SoldLineNamesAsync(items.Select(x => x.TreatmentServiceId)),
             users.ToDictionary(u => u.Id, u => u.Name ?? u.UserName),
             StaffJobTitles.Of(users),
             stageNames,
@@ -922,13 +934,20 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
             .ToHashSet();
     }
 
+    /// <param name="ServiceNames">Danh mục's names by service id, for lines sold before R-1385.</param>
+    /// <param name="LineNames">The name each slip line was sold as (R-1385), by line id.</param>
     private sealed record StageLookups(
         IReadOnlyDictionary<Guid, string> ServiceNames,
+        IReadOnlyDictionary<Guid, string> LineNames,
         IReadOnlyDictionary<Guid, string> StaffNames,
         IReadOnlyDictionary<Guid, string> JobTitles,
         IReadOnlyDictionary<Guid, string> ServiceStageNames,
         IReadOnlyDictionary<Guid, StageLabo> Labo,
-        IReadOnlySet<Guid> DateLocked);
+        IReadOnlySet<Guid> DateLocked)
+    {
+        public string? ServiceNameOf(TreatmentStage stage) =>
+            LineNames.GetValueOrDefault(stage.TreatmentServiceId) ?? ServiceNames.GetValueOrDefault(stage.ServiceId);
+    }
 
     private sealed record StageLabo(
         TreatmentStageLaboDto? Chip,
@@ -982,7 +1001,7 @@ public class TreatmentStageAppService : ApplicationService, ITreatmentStageAppSe
                 StaffId = item.StaffId,
             })
             .ToList(),
-        ServiceName = lookups.ServiceNames.TryGetValue(entity.ServiceId, out var service) ? service : null,
+        ServiceName = lookups.ServiceNameOf(entity),
         StaffName = lookups.StaffNames.TryGetValue(entity.StaffId, out var staff) ? staff : null,
         SecondStaffName = NameOf(entity.SecondStaffId, lookups),
         StaffJobTitle = lookups.JobTitles.GetValueOrDefault(entity.StaffId),

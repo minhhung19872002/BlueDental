@@ -397,6 +397,9 @@ public class BlueDentalClinicalDemoSeeder(
             var lineId = DemoIdFor("0203", patient.Id);
             var line = plan.AddService(
                 lineId, service.Id, advise.Id, service.Price, 1, DiscountType.None, 0m, [tooth]);
+            // Demo rows carry the name only: the demo catalog sets no ĐVT or code.
+            advise.StampService(new ServiceSnapshot(service.Name, unit: null, code: null));
+            line.StampService(new ServiceSnapshot(service.Name, unit: null, code: null));
 
             advise.Accept();
             advise.ConvertTo(plan.Id);

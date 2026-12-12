@@ -105,7 +105,13 @@ public class MessageVariableResolver : ITransientDependency
         var treatments = await LoadLatestTreatmentsAsync(branchId, ids);
         var debts = await LoadDebtsAsync(branchId, ids);
         var dentists = await NamesOfStaffAsync(visits.Values.Select(a => a.DentistId).ToHashSet());
-        var services = await NamesOfServicesAsync(treatments.Values.Select(s => s.ServiceId).ToHashSet());
+        // The name the step's line was sold under (R-1385); older lines read Danh mục.
+        var soldNames = await SoldServiceNames.OfLinesAsync(
+            treatments.Values.Select(s => s.TreatmentServiceId), _plans, _dataFilter);
+        var services = await NamesOfServicesAsync(treatments.Values
+            .Where(s => !soldNames.ContainsKey(s.TreatmentServiceId))
+            .Select(s => s.ServiceId)
+            .ToHashSet());
 
         foreach (var patient in patients)
         {
@@ -122,7 +128,8 @@ public class MessageVariableResolver : ITransientDependency
                 [MessageVariables.TreatmentDate] = stage?.TreatmentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 [MessageVariables.TreatmentService] = stage == null
                     ? null
-                    : Blank(services.GetValueOrDefault(stage.ServiceId)) ?? Blank(stage.Name),
+                    : Blank(soldNames.GetValueOrDefault(stage.TreatmentServiceId)
+                        ?? services.GetValueOrDefault(stage.ServiceId)) ?? Blank(stage.Name),
                 [MessageVariables.Debt] = Money(debts.GetValueOrDefault(patient.Id)),
                 [MessageVariables.ClinicName] = Blank(branch?.Name),
                 [MessageVariables.Hotline] = Blank(branch?.PhoneNumber),

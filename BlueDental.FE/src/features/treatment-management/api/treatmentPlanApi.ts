@@ -277,7 +277,9 @@ export interface TreatmentServiceDto {
   /** The other half of a "Chuyển đổi dịch vụ", on both the old and new line. */
   replacedId: string | null;
   teeth: ToothSelectionDto[];
+  /** The service as the line was sold (R-1385): name, `unit` above and code. */
   serviceName: string | null;
+  serviceCode: string | null;
   stageCount: number;
   completedStageCount: number;
   /** Warranty period of the service, in days; 0 means "Không bảo hành". */

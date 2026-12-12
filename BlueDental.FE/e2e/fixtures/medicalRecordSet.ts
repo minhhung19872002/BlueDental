@@ -233,7 +233,7 @@ export async function seedPatientWithSlips(
       }[];
     }>(
       page,
-      `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&maxResultCount=1000`,
+      `/api/v1/app/catalog-entries?clinicBranchId=${branch}&group=care_service&isActive=true&isDeleted=false&maxResultCount=1000`,
       asBranch,
     )
   ).body.items

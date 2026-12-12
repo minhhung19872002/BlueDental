@@ -209,11 +209,13 @@ export function PlanServicePicker({ extraServices, disabled, onPickService }: Pr
   const groups = useTaxonomyGroupSearch(CATALOG_GROUP.CareService, debouncedSearch, group === null);
 
   const services = useMemo(() => {
-    const found = flat.data?.pages.flatMap((page) => page.items) ?? [];
-    const extras = (extraServices ?? []).filter(
-      (extra) => !found.some((item) => item.id === extra.id),
+    // The line being edited keeps the name it was sold under (R-1385), even when
+    // a cached search still lists the same service under its new catalog name.
+    const pinned = extraServices ?? [];
+    const found = (flat.data?.pages.flatMap((page) => page.items) ?? []).filter(
+      (item) => !pinned.some((extra) => extra.id === item.id),
     );
-    return [...found, ...extras];
+    return [...found, ...pinned];
   }, [flat.data, extraServices]);
 
   const options = useMemo<ServiceOption[]>(

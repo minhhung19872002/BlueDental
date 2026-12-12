@@ -102,7 +102,10 @@ export interface PatientAdviseDto {
    * this advice became, VAT included. The list's rows only; 0 elsewhere.
    */
   paymentReliefAmount?: number;
+  /** The service as the line was consulted (R-1385): name, ĐVT and code. */
   serviceName: string | null;
+  serviceUnit: string | null;
+  serviceCode: string | null;
   staffName: string | null;
   secondStaffName: string | null;
   /** Chức danh of the doctors above — what printed sheets name them by. */
