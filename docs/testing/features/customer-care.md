@@ -266,3 +266,12 @@ the reference's ~380px / 16px. Retest level 2.
 own (`Description`). Clearing it brings the doctor's note back. The stage
 Remark is never written. Excel follows the same rule. New e2e in
 `cskh-after-treatment` green on build :8180 → host :5150 → real DB.
+
+2026-12-14, R-1388 (Level 2): column "Nội dung điều trị" right after "Bác sĩ
+điều trị" on Sau điều trị, Nhắc lịch hẹn, Hẹn lại - Chưa chốt ngày, Không làm
+dịch vụ, Đặt lịch không đến and Lịch hẹn hủy (screen + Excel). Sau điều trị
+reads the Note of its linked công đoạn; the other five read the patient's
+latest treatment day at the row's branch, up to the row's date, all công đoạn
+of that day joined. Never treated → "—". Three lines in the cell, all on
+hover. New e2e `cskh-treatment-content` 3/3 on build :8097 → host :5010 →
+real DB.

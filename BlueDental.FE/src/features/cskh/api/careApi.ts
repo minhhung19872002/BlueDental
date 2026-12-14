@@ -130,6 +130,12 @@ export interface CareRecordDto {
   serviceNames: string[];
   /** Ghi chú lịch hẹn of the linked công đoạn, one per line (R-1100). */
   doctorNote: string | null;
+  /**
+   * Nội dung điều trị lines, bullets already stripped (R-1388): the linked
+   * công đoạn on Sau điều trị, the patient's last treatment day on the
+   * appointment tabs. Empty when there is none.
+   */
+  treatmentContent: string[];
   nextAppointmentAt: string | null;
   appointmentStatus: CareAppointmentStatus | null;
   appointmentContent: string | null;

@@ -17295,3 +17295,25 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - Màn hình: "Ngân hàng" + "NH … · 9704001387", "Ví momo" + tên chủ ví, "Tiền mặt" không có dòng phụ.
   - Đã xem ảnh chụp màn hình sổ thu 1600px.
 - Mức retest: 2 (một tính năng: sổ thu). Không migration — chỉ deploy lại host + FE.
+
+## R-1388 — CSKH: cột "Nội dung điều trị" trên 6 tab (BA 2026-12-14)
+
+- Yêu cầu BA: "Bổ sung thêm cột nội dung điều trị trong các tab này nha". Ảnh khoanh 6 tab của Phòng khám › CSKH › Chăm sóc khách hàng: **Sau điều trị, Nhắc lịch hẹn, Hẹn lại - Chưa chốt ngày, Không làm dịch vụ, Đặt lịch không đến, Lịch hẹn hủy**. Chủ dự án duyệt đề xuất ("ok làm theo đề xuất đi").
+- Không đổi: Chúc mừng sinh nhật, CSKH định kì, CSKH đặc biệt, Khiếu nại.
+- Nội dung = `TreatmentStage.Note` (chữ "Nội dung điều trị" trong LỊCH SỬ ĐIỀU TRỊ). **Không** phải Ghi chú (`Remark`, R-1100 vẫn giữ ở cột Ghi chú).
+- Lấy dữ liệu:
+  - Sau điều trị: note của các công đoạn gắn với phiếu (`StageIds`), theo ngày điều trị rồi giờ ghi.
+  - 5 tab còn lại: ngày điều trị gần nhất của bệnh nhân **tại chi nhánh của dòng**, không sau ngày của dòng (`DueAt`, không có thì ngày tạo, theo giờ phòng khám UTC+7). Gộp mọi công đoạn có note của ngày đó theo giờ ghi. Chưa điều trị bao giờ → "—".
+  - Mỗi dòng note thành một gạch đầu dòng; dòng trống bị bỏ, dấu `-` / `•` / `–` gõ sẵn ở đầu bị bỏ để không thành "- - ...".
+- BE: `CareRecordDto.TreatmentContent` (list chuỗi), helper `CareTreatmentContent`, một query công đoạn cho cả trang (`LastTreatmentNotesAsync`). Excel 6 tab có cột "Nội dung điều trị" ngay sau "Bác sĩ điều trị", mỗi dòng "- ..." xuống dòng trong ô. Không migration.
+- FE: cột ngay sau "Bác sĩ điều trị", rộng 240px, chỉ đọc. Ô hiện tối đa 3 dòng, hover tooltip hiện đủ (`TreatmentContentCell`). Sau điều trị, Hẹn lại - Chưa chốt ngày, Không làm dịch vụ chuyển `wideTable: true` (nay 10–11 cột, cuộn ngang như các tab rộng khác).
+- Kiểm tra:
+  - Application.Tests `CustomerCare` **117/117** (mới `CareTreatmentContentTests`: chuẩn hoá dòng, gộp ngày gần nhất, loại ngày sau / ngày trống / bệnh nhân khác / chi nhánh khác, vị trí cột Excel 6 tab, 4 tab không có cột). `NoServiceCareTypeTests` đổi từ so số cột (nay 11 = 11 với Scheduled) sang so đúng bộ cột.
+  - FE `tsc -b` sạch.
+  - E2E thật (host riêng :5010 + build production `vite preview` :8097, không chặn API, workers=1): `cskh-treatment-content` mới **3/3**:
+    - Sau điều trị: note 4 dòng (có gạch, chấm, dòng trống) → hoàn thành công đoạn → API `treatmentContent` đúng 4 dòng; trên bảng cột đứng sau Bác sĩ điều trị, ô bị cắt, hover tooltip đủ 4 dòng; reload vẫn còn; Excel đúng vị trí cột, ô = "- a\n- b..." (ClosedXML lưu xuống dòng `\r\n`).
+    - Nhắc lịch hẹn: bệnh nhân điều trị hôm nay có lịch ngày mai → thấy note; bệnh nhân mới cùng giờ → `[]` và "—".
+    - Sinh nhật / định kì / đặc biệt / khiếu nại: không có cột.
+  - Hồi quy: `cskh`, `cskh-after-treatment`, `cskh-generated-tabs`, `cskh-reminder-api`, `cskh-contact-staff-api`, `cskh-live-missed` — 23 ca: 22 xanh, 1 đỏ không do R-1388:
+    - `cskh-live-missed:79` chờ `[data-sonner-toast]`, nhưng từ R-1217 (6fc0313c) thông báo Trễ hẹn là thẻ góc phải, không còn là sonner. Ảnh lỗi cho thấy dòng đã rời Nhắc lịch hẹn không cần reload (SignalR + refetch vẫn chạy). Đỏ cả qua host riêng và host chung :5000 → spec cũ.
+- Mức retest: 2 (một tính năng: CSKH). Không migration — chỉ deploy lại host + FE.

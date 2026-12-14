@@ -56,6 +56,16 @@ public class CareRecordDto : FullAuditedEntityDto<Guid>
     /// </summary>
     public string? DoctorNote { get; set; }
 
+    /// <summary>
+    /// Nội dung điều trị — the lines of the công đoạn's "Nội dung điều trị"
+    /// as LỊCH SỬ ĐIỀU TRỊ writes them, without their "- " bullets (R-1388).
+    /// Sau điều trị reads the linked công đoạn; Nhắc lịch hẹn, Hẹn lại - Chưa
+    /// chốt ngày, Không làm dịch vụ, Đặt lịch không đến and Lịch hẹn hủy read
+    /// the patient's last treatment day up to the row's date. Empty when the
+    /// patient has none.
+    /// </summary>
+    public List<string> TreatmentContent { get; set; } = new();
+
     /// <summary>Lịch hẹn sắp tới — the patient's next upcoming appointment.</summary>
     public DateTimeOffset? NextAppointmentAt { get; set; }
 

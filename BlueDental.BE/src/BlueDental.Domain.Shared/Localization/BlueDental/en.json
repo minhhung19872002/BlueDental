@@ -2285,6 +2285,7 @@
     "CSKH:Col:FullName": "Full name",
     "CSKH:Col:PhoneNumber": "Phone number",
     "CSKH:Col:DoctorTreat": "Treating doctor",
+    "CSKH:Col:TreatmentContent": "Treatment content",
     "CSKH:Col:CareStaff": "Care staff",
     "CSKH:Col:NextAppointment": "Upcoming appointment",
     "CSKH:Col:Status": "Status",

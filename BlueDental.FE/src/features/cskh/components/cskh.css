@@ -577,3 +577,26 @@
   color: var(--bd-muted);
   font-size: 12px;
 }
+
+/* Nội dung điều trị (R-1388): LỊCH SỬ ĐIỀU TRỊ's "- " lines, three shown, the rest on hover. */
+.cskh-treatment-content {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cskh-treatment-content li {
+  position: relative;
+  padding-left: 12px;
+}
+.cskh-treatment-content li::before {
+  content: "-";
+  position: absolute;
+  left: 0;
+}
+.cskh-treatment-content-clip {
+  max-height: calc(3 * 1.5715em);
+  overflow: hidden;
+  line-height: 1.5715;
+}
