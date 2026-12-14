@@ -34,6 +34,25 @@ export const LEDGER_METHOD_ORDER: LedgerMethod[] = [
   LEDGER_METHOD.OutstandingDebt,
 ];
 
+/** Matches BlueDental.Billing.PaymentLedgerAccountDto. */
+export interface PaymentLedgerAccountDto {
+  holderName: string;
+  /** Bank accounts only. */
+  bankName: string | null;
+  accountNumber: string | null;
+}
+
+/**
+ * The line under the method (BA 2026-12-14, R-1387): a bank shows its name and
+ * number, a MoMo wallet its holder. Null when there is nothing to show.
+ */
+export function ledgerAccountLine(method: LedgerMethod, account: PaymentLedgerAccountDto | null): string | null {
+  if (!account) return null;
+  if (method === LEDGER_METHOD.EWallet) return account.holderName || null;
+  const parts = [account.bankName, account.accountNumber].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
 /** Matches BlueDental.Billing.PaymentLedgerItemDto. */
 export interface PaymentLedgerItemDto {
   id: string;
@@ -48,6 +67,8 @@ export interface PaymentLedgerItemDto {
   serviceNames: string;
   amount: number;
   method: LedgerMethod;
+  /** Where a Ngân hàng / Ví momo receipt went (R-1387); null otherwise. */
+  account: PaymentLedgerAccountDto | null;
   staffName: string | null;
   note: string | null;
   /** Server-side: no published invoice of its own and its slip not billed whole. */

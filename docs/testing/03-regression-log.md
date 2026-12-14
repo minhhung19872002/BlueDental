@@ -17272,3 +17272,26 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
       - `treatment-stage-chain:451` chờ nút "Tải ảnh" trên hàng, nút này đã bỏ từ R-1370 (spec cũ).
       - `stage-staff-pickers:163` không thấy nút "Thanh toán" trong dialog công đoạn; R-1386 không đụng nút/điều kiện đó.
 - Mức retest: 2 (một tính năng: công đoạn điều trị). Không migration — chỉ deploy lại host + FE.
+
+## R-1387 — Tài chính › Thanh toán: dòng phụ tài khoản nhận dưới Ngân hàng / Ví momo (BA 2026-12-14)
+
+- Yêu cầu BA: "Với momo, ngân hàng cho hiển thị thêm tên chủ thẻ (momo), tên ngân hàng với số thẻ (ngân hàng) ở dưới nữa nha". Ảnh thứ hai của BA khoanh ô PHƯƠNG THỨC THANH TOÁN trên sổ thu `/billing`, ngay dưới chữ "Ngân hàng".
+- Phạm vi đã chốt: chỉ sổ thu `/billing`. Tab Thanh toán của kế hoạch, phiếu thu PDF, Excel và `/taxonomy` không đổi.
+- BE:
+  - `PaymentLedgerItemDto.Account` (`PaymentLedgerAccountDto`: holderName, bankName, accountNumber), lấy theo `PatientPayment.PaymentAccountId`.
+  - Đọc thẳng từ Danh mục lúc mở sổ, không snapshot. Tài khoản đã xoá vẫn hiện (`DataFilter.Disable<ISoftDelete>`).
+  - Chỉ Ngân hàng / Ví momo có tài khoản (`RequiresAccount`). Phương thức khác thì `null`.
+  - Không migration.
+- FE:
+  - `ledgerAccountLine` (paymentLedgerApi.ts): Ví momo → tên chủ tài khoản; Ngân hàng → "{tên ngân hàng} · {số tài khoản}".
+  - Ô phương thức hiện thêm dòng phụ `.billing-ledger-sub` (12px, `--bd-muted`, cùng kiểu dòng mã KH dưới tên khách). Không có tài khoản thì không có dòng phụ.
+- Lưu ý: vì đọc trực tiếp, sửa tên/số tài khoản trong Danh mục thì phiếu cũ trên sổ cũng hiện thông tin mới.
+- Kiểm tra:
+  - BE build sạch. FE `tsc -b` sạch, eslint sạch.
+  - E2E thật (host riêng :5010 + build production `vite preview` :8097, không chặn API, workers=1): `billing-ledger` 7/7, trong đó 1 ca mới:
+    - Tạo TK ngân hàng + ví MoMo qua API, ghi 2 phiếu 1 ₫ có `paymentAccountId`, xuất phiếu thu.
+    - Xoá TK ngân hàng trong Danh mục.
+    - API: `account` của phiếu ngân hàng đủ 3 trường, của phiếu ví có holderName, phiếu tiền mặt `null`.
+    - Màn hình: "Ngân hàng" + "NH … · 9704001387", "Ví momo" + tên chủ ví, "Tiền mặt" không có dòng phụ.
+  - Đã xem ảnh chụp màn hình sổ thu 1600px.
+- Mức retest: 2 (một tính năng: sổ thu). Không migration — chỉ deploy lại host + FE.
