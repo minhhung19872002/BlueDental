@@ -12,6 +12,7 @@ import { PatientCell } from "./PatientCell";
 import { CareNoteCell } from "./CareNoteCell";
 import { CareRowActions } from "./CareRowActions";
 import { CareContactStatusSelect } from "./CareContactStatusSelect";
+import { TreatmentContentCell } from "./TreatmentContentCell";
 
 export interface CareRowHandlers {
   onCall: (record: CareRecordDto) => void;
@@ -132,6 +133,14 @@ const careScheduleColumn = (): CareColumn => ({
     record.scheduledStart ? formatDateTime(record.scheduledStart) : "—",
 });
 
+/** Nội dung điều trị — the công đoạn lines, right after Bác sĩ điều trị (R-1388). */
+const treatmentContentColumn = (): CareColumn => ({
+  title: t("CSKH:Col:TreatmentContent"),
+  key: "treatmentContent",
+  width: 240,
+  render: (_, record) => <TreatmentContentCell lines={record.treatmentContent ?? []} />,
+});
+
 const periodicColumns = (c: SharedColumns): ColumnsType<CareRecordDto> => [
   careScheduleColumn(),
   c.patient, c.phone, c.doctor, c.careStaff, c.upcoming, c.status, c.note, c.actions,
@@ -142,12 +151,12 @@ const COLUMNS_BY_TAB: Record<CareTabKey, (c: SharedColumns) => ColumnsType<CareR
   "after-treatment": (c) => [
     careDateColumn(),
     treatmentDateColumn(),
-    c.patient, c.phone, c.doctor, c.upcoming, c.status, c.note, c.actions,
+    c.patient, c.phone, c.doctor, treatmentContentColumn(), c.upcoming, c.status, c.note, c.actions,
   ],
   birthday: (c) => [c.patient, c.phone, c.status, c.note, c.actions],
   "remind-appointment": (c) => [
     appointmentColumn(),
-    c.patient, c.phone, c.doctor, c.careStaff,
+    c.patient, c.phone, c.doctor, treatmentContentColumn(), c.careStaff,
     appointmentContentColumn(),
     appointmentStatusColumn(),
     { ...c.status, title: t("CSKH:Col:CareStatus") },
@@ -155,17 +164,18 @@ const COLUMNS_BY_TAB: Record<CareTabKey, (c: SharedColumns) => ColumnsType<CareR
   ],
   "undated-rebook": (c) => [
     { ...careDateColumn(), title: t("CSKH:Col:ReceivedAt") },
-    c.patient, c.phone, c.doctor,
+    c.patient, c.phone, c.doctor, treatmentContentColumn(),
     rebookContentColumn(),
     c.upcoming, c.status, c.note, c.actions,
   ],
   "no-service": (c) => [
     careDateColumn(),
-    c.patient, c.phone, c.doctor, c.careStaff, c.upcoming, c.status, c.note, c.actions,
+    c.patient, c.phone, c.doctor, treatmentContentColumn(),
+    c.careStaff, c.upcoming, c.status, c.note, c.actions,
   ],
   "missed-appointment": (c) => [
     appointmentColumn(),
-    c.patient, c.phone, c.doctor,
+    c.patient, c.phone, c.doctor, treatmentContentColumn(),
     appointmentContentColumn(),
     appointmentStatusColumn(),
     c.upcoming, c.status, c.note, c.actions,
@@ -173,7 +183,7 @@ const COLUMNS_BY_TAB: Record<CareTabKey, (c: SharedColumns) => ColumnsType<CareR
   "cancelled-appointment": (c) => [
     cancelledAtColumn(),
     appointmentColumn(),
-    c.patient, c.phone, c.doctor,
+    c.patient, c.phone, c.doctor, treatmentContentColumn(),
     appointmentContentColumn(),
     cancelReasonColumn(),
     c.upcoming, c.status, c.note, c.actions,

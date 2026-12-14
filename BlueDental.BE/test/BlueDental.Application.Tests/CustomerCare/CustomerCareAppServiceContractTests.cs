@@ -154,7 +154,8 @@ public class NoServiceCareTypeTests
         var columns = CareExportColumns.For(CareType.NoService);
         columns.ShouldNotBeNull();
         columns.Count.ShouldBeGreaterThan(0);
-        columns.Count.ShouldNotBe(CareExportColumns.For(CareType.Periodic).Count,
+        // Same instance = fell through to Scheduled; equal counts alone prove nothing.
+        columns.ShouldNotBeSameAs(CareExportColumns.For(CareType.Periodic),
             "NoService should have its own column set, not fall through to Scheduled");
     }
 

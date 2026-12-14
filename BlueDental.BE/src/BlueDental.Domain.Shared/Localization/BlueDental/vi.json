@@ -2184,6 +2184,7 @@
     "CSKH:Col:FullName": "Họ và tên",
     "CSKH:Col:PhoneNumber": "Số điện thoại",
     "CSKH:Col:DoctorTreat": "Bác sĩ điều trị",
+    "CSKH:Col:TreatmentContent": "Nội dung điều trị",
     "CSKH:Col:CareStaff": "Nhân viên chăm sóc",
     "CSKH:Col:NextAppointment": "Lịch hẹn sắp tới",
     "CSKH:Col:Status": "Trạng thái",

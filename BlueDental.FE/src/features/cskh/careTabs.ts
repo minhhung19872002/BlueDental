@@ -59,7 +59,7 @@ export const CARE_TABS: readonly CareTabConfig[] = [
     showCareStaff: false,
     showCreate: false,
     fileHeart: null,
-    wideTable: false,
+    wideTable: true,
     statusModel: "contact",
   },
   {
@@ -94,7 +94,7 @@ export const CARE_TABS: readonly CareTabConfig[] = [
     showCareStaff: false,
     showCreate: false,
     fileHeart: null,
-    wideTable: false,
+    wideTable: true,
     statusModel: "contact",
   },
   {
@@ -105,7 +105,7 @@ export const CARE_TABS: readonly CareTabConfig[] = [
     showCareStaff: true,
     showCreate: false,
     fileHeart: "result",
-    wideTable: false,
+    wideTable: true,
     statusModel: "result",
   },
   {

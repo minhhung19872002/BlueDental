@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BlueDental.Appointments;
 using BlueDental.Exporting;
 using BlueDental.PatientManagement;
@@ -39,6 +40,7 @@ public static class CareExportColumns
         new("Ngày sinh", r => DateText(r.PatientDateOfBirth), 16),
         new("Số điện thoại", r => r.PatientPhone, 16),
         new("Bác sĩ điều trị", r => r.AssignedStaffName, 20),
+        new("Nội dung điều trị", r => TreatmentContentText(r.TreatmentContent), 40),
         new("Nội dung hẹn", r => r.Subject, 30),
         new("Lịch hẹn sắp tới", r => NextAppointmentText(r.NextAppointmentAt), 20),
         new("Trạng thái", r => StatusLabel(r.Status), 16),
@@ -56,6 +58,7 @@ public static class CareExportColumns
         new("Ngày sinh", r => DateText(r.PatientDateOfBirth), 16),
         new("Số điện thoại", r => r.PatientPhone, 16),
         new("Bác sĩ điều trị", r => r.AssignedStaffName, 20),
+        new("Nội dung điều trị", r => TreatmentContentText(r.TreatmentContent), 40),
         new("Dịch vụ", r => string.Join("\n", r.ServiceNames), 28),
         new("Phản hồi khách hàng", r => r.Resolution ?? string.Empty, 30),
         new("Trạng thái đánh giá", r => OutcomeLabel(r.Outcome), 16),
@@ -87,6 +90,7 @@ public static class CareExportColumns
         new("Ngày sinh", r => DateText(r.PatientDateOfBirth), 16),
         new("Số điện thoại", r => r.PatientPhone, 16),
         new("Bác sĩ điều trị", r => r.AssignedStaffName, 20),
+        new("Nội dung điều trị", r => TreatmentContentText(r.TreatmentContent), 40),
         new("Nội dung lịch hẹn", r => r.AppointmentContent, 24),
         new("Trạng thái lịch hẹn", r => AppointmentStatusLabel(r.AppointmentStatus), 20),
         new("Lịch hẹn sắp tới", r => NextAppointmentText(r.NextAppointmentAt), 20),
@@ -104,6 +108,7 @@ public static class CareExportColumns
         new("Ngày sinh", r => DateText(r.PatientDateOfBirth), 16),
         new("Số điện thoại", r => r.PatientPhone, 16),
         new("Bác sĩ điều trị", r => r.AssignedStaffName, 20),
+        new("Nội dung điều trị", r => TreatmentContentText(r.TreatmentContent), 40),
         new("NV chăm sóc", r => r.CareStaffName, 20),
         new("Nội dung lịch hẹn", r => r.AppointmentContent, 24),
         new("Trạng thái lịch hẹn", r => AppointmentStatusLabel(r.AppointmentStatus), 20),
@@ -122,6 +127,7 @@ public static class CareExportColumns
         new("Ngày sinh", r => DateText(r.PatientDateOfBirth), 16),
         new("Số điện thoại", r => r.PatientPhone, 16),
         new("Bác sĩ điều trị", r => r.AssignedStaffName, 20),
+        new("Nội dung điều trị", r => TreatmentContentText(r.TreatmentContent), 40),
         new("Nội dung lịch hẹn", r => r.AppointmentContent, 24),
         new("Lý do hủy", r => r.AppointmentCancelNote, 30),
         new("Lịch hẹn sắp tới", r => NextAppointmentText(r.NextAppointmentAt), 20),
@@ -155,6 +161,7 @@ public static class CareExportColumns
         new("Ngày sinh", r => DateText(r.PatientDateOfBirth), 16),
         new("Số điện thoại", r => r.PatientPhone, 16),
         new("Bác sĩ điều trị", r => r.AssignedStaffName, 20),
+        new("Nội dung điều trị", r => TreatmentContentText(r.TreatmentContent), 40),
         new("Lịch hẹn sắp tới", r => NextAppointmentText(r.NextAppointmentAt), 20),
         new("Trạng thái", r => StatusLabel(r.Status), 16),
         new("Ghi chú", r => r.Description, 36),
@@ -181,6 +188,10 @@ public static class CareExportColumns
 
     private static string DateTimeText(DateTimeOffset? at) =>
         at?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? string.Empty;
+
+    /// <summary>Nội dung điều trị as LỊCH SỬ ĐIỀU TRỊ writes it: one "- " line each (R-1388).</summary>
+    private static string TreatmentContentText(IReadOnlyList<string> lines) =>
+        string.Join("\n", lines.Select(line => "- " + line));
 
     private static string NextAppointmentText(DateTimeOffset? at) =>
         at.HasValue ? DateTimeText(at) : "Chưa có lịch hẹn";

@@ -631,6 +631,7 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
         var stageIds = entities.SelectMany(r => r.StageIds).Distinct().ToList();
         var stageServiceNames = new Dictionary<Guid, string>();
         var stageRemarks = new Dictionary<Guid, string>();
+        var stageContent = new Dictionary<Guid, (DateOnly Day, DateTime Written, List<string> Lines)>();
         if (stageIds.Count > 0)
         {
             var stageQuery = (await _stageRepository.GetQueryableAsync())
@@ -638,11 +639,17 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
             if (branchIds.Count > 0)
                 stageQuery = stageQuery.Where(s => branchIds.Contains(s.ClinicBranchId));
             var stages = stageQuery
-                .Select(s => new { s.Id, s.ServiceId, s.TreatmentServiceId, s.Remark })
+                .Select(s => new
+                {
+                    s.Id, s.ServiceId, s.TreatmentServiceId, s.Remark, s.Note, s.TreatmentDate, s.CreationTime,
+                })
                 .ToList();
             stageRemarks = stages
                 .Where(s => !string.IsNullOrWhiteSpace(s.Remark))
                 .ToDictionary(s => s.Id, s => s.Remark!.Trim());
+            stageContent = stages.ToDictionary(
+                s => s.Id,
+                s => (s.TreatmentDate, s.CreationTime, CareTreatmentContent.Lines(s.Note)));
 
             // The name the line was sold under (R-1385); a line sold before
             // the snapshot reads Danh mục, deleted services included.
@@ -663,6 +670,7 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
         }
 
         var upcoming = await UpcomingAppointmentsAsync(branchIds, patientIds);
+        var treatmentNotes = await LastTreatmentNotesAsync(entities);
 
         for (var i = 0; i < entities.Count; i++)
         {
@@ -708,6 +716,18 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
                 .Distinct()
                 .ToList();
             dto.DoctorNote = remarks.Count > 0 ? string.Join("\n", remarks) : null;
+            dto.TreatmentContent = record.Type == CareType.AfterTreatment
+                ? record.StageIds
+                    .Where(stageContent.ContainsKey)
+                    .Select(id => stageContent[id])
+                    .OrderBy(c => c.Day)
+                    .ThenBy(c => c.Written)
+                    .SelectMany(c => c.Lines)
+                    .ToList()
+                : CareTreatmentContent.LastTreatmentDayTypes.Contains(record.Type)
+                    ? CareTreatmentContent.LastDayLines(
+                        treatmentNotes, record.PatientId, record.BranchId, TreatmentContentAsOf(record))
+                    : [];
 
             if (record.AppointmentId.HasValue
                 && linkedAppointments.TryGetValue(record.AppointmentId.Value, out var appointment))
@@ -725,6 +745,35 @@ public class CustomerCareAppService : ApplicationService, ICustomerCareAppServic
                 dto.AppointmentCancelNote = appointment.CancellationNote;
             }
         }
+    }
+
+    /// <summary>The row's date: its appointment / reception / care day, else when it was filed.</summary>
+    private static DateOnly TreatmentContentAsOf(CareRecord record) =>
+        ClinicCalendar.DateOf(record.DueAt ?? new DateTimeOffset(DateTime.SpecifyKind(record.CreationTime, DateTimeKind.Utc)));
+
+    /// <summary>
+    /// The written công đoạn notes the appointment tabs pick their last
+    /// treatment day from (R-1388) — one query for the page, the rows' own
+    /// patients and branches only, nothing after the latest row date.
+    /// </summary>
+    private async Task<List<CareTreatmentContent.StageNote>> LastTreatmentNotesAsync(
+        IReadOnlyList<CareRecord> entities)
+    {
+        var rows = entities.Where(r => CareTreatmentContent.LastTreatmentDayTypes.Contains(r.Type)).ToList();
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        var patientIds = rows.Select(r => r.PatientId).Distinct().ToList();
+        var branchIds = rows.Select(r => r.BranchId).Distinct().ToList();
+        var latest = rows.Max(TreatmentContentAsOf);
+        return (await _stageRepository.GetQueryableAsync())
+            .Where(s => patientIds.Contains(s.PatientId) && branchIds.Contains(s.ClinicBranchId))
+            .Where(s => s.TreatmentDate <= latest && s.Note != null && s.Note != "")
+            .Select(s => new CareTreatmentContent.StageNote(
+                s.PatientId, s.ClinicBranchId, s.TreatmentDate, s.CreationTime, s.Note))
+            .ToList();
     }
 
     private async Task<Dictionary<Guid, DateTimeOffset>> NextAppointmentsAsync(
