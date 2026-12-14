@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import * as XLSX from "xlsx";
 import { pickOption } from "./fixtures/antd";
-import { BRANCH2_USER, login } from "./fixtures/auth";
+import { BRANCH2_USER, login, runId } from "./fixtures/auth";
 import {
   PAYMENTS_API,
   call,
@@ -29,6 +29,7 @@ import {
  */
 
 const LEDGER_API = "/api/v1/app/payment-ledger";
+const ACCOUNTS_API = "/api/v1/app/payment-accounts";
 const EMPTY_TEXT = "Chưa có phiếu thanh toán";
 const SEARCH = "Tìm theo mã thanh toán, tên hoặc mã khách hàng...";
 const METHOD_LABELS: Record<number, string> = {
@@ -356,5 +357,92 @@ test.describe("Tài chính → Thanh toán", () => {
     await page.goto("/billing");
     await page.getByPlaceholder(SEARCH).fill(code);
     await expect(ledgerRow(page, code)).toBeVisible({ timeout: 20_000 });
+  });
+
+  // R-1387 (BA 2026-12-14): under "Ngân hàng" the bank's name and account
+  // number, under "Ví momo" the wallet's holder — read from Danh mục as it is
+  // now, so an account deleted since still names itself. Cash has no line.
+  test("Ngân hàng and Ví momo name the account the money went to; Tiền mặt has no second line", async ({ page }) => {
+    expect(receipt).toBeDefined();
+    const saved = receipt!;
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await login(page);
+
+    const tag = runId();
+    const bank = { bankName: `NH e2e ${tag}`, accountNumber: "9704001387", holderName: `CTY E2E ${tag}` };
+    const wallet = { holderName: `VI E2E ${tag}`, phoneNumber: "0900001387" };
+    const account = async (kind: 1 | 2, extra: Record<string, string>) => {
+      const created = await call(page, ACCOUNTS_API, {
+        method: "POST",
+        json: { clinicBranchId: saved.clinicBranchId, kind, ...extra },
+      });
+      expect(created.status, JSON.stringify(created.body)).toBe(200);
+      return String(created.body.id);
+    };
+    const bankId = await account(2, bank);
+    const walletId = await account(1, wallet);
+    const accountIds = [bankId, walletId];
+
+    try {
+      // One 1 ₫ receipt per account on the slip's line, exported so it is listed.
+      const paidBy = async (method: number, paymentAccountId: string) => {
+        const written = await call(page, PAYMENTS_API, {
+          method: "POST",
+          json: {
+            patientId: saved.patientId,
+            clinicBranchId: saved.clinicBranchId,
+            treatmentPlanId: saved.treatmentPlanId,
+            treatmentServiceIds: [saved.lines[0].treatmentServiceId],
+            splitMode: 1,
+            items: [],
+            kind: 1,
+            method,
+            amount: 1,
+            staffId: saved.staffId,
+            paymentAccountId,
+          },
+        });
+        expect(written.status, JSON.stringify(written.body)).toBe(200);
+        await issueReceipt(page, { id: String(written.body.id), clinicBranchId: saved.clinicBranchId });
+        return String(written.body.code);
+      };
+      const bankCode = await paidBy(2, bankId);
+      const walletCode = await paidBy(5, walletId);
+
+      // The bank account is deleted in Danh mục afterwards: the receipt still names it.
+      expect((await call(page, `${ACCOUNTS_API}/${bankId}`, { method: "DELETE" })).status).toBe(204);
+      accountIds.shift();
+
+      // Server: the account on each item, none on cash.
+      const itemOf = async (code: string) =>
+        ((await call(page, `${LEDGER_API}?filter=${code}`)).body.items as { account: unknown }[])[0];
+      expect((await itemOf(bankCode)).account).toEqual({
+        holderName: bank.holderName,
+        bankName: bank.bankName,
+        accountNumber: bank.accountNumber,
+      });
+      expect((await itemOf(walletCode)).account).toMatchObject({ holderName: wallet.holderName });
+      expect((await itemOf(saved.code)).account).toBeNull();
+
+      // Screen: the second line under the method.
+      await page.goto("/billing");
+      const methodCell = async (code: string) => {
+        await page.getByPlaceholder(SEARCH).fill(code);
+        const row = ledgerRow(page, code);
+        await expect(row).toBeVisible({ timeout: 20_000 });
+        return row.locator("td").filter({ hasText: /^(Tiền mặt|Ngân hàng|Ví momo)/ });
+      };
+      const bankCell = await methodCell(bankCode);
+      await expect(bankCell.locator("div").first()).toHaveText("Ngân hàng");
+      await expect(bankCell.locator(".billing-ledger-sub")).toHaveText(`${bank.bankName} · ${bank.accountNumber}`);
+      const walletCell = await methodCell(walletCode);
+      await expect(walletCell.locator("div").first()).toHaveText("Ví momo");
+      await expect(walletCell.locator(".billing-ledger-sub")).toHaveText(wallet.holderName);
+      const cashCell = await methodCell(saved.code);
+      await expect(cashCell).toHaveText(METHOD_LABELS[saved.method]);
+      await expect(cashCell.locator(".billing-ledger-sub")).toHaveCount(0);
+    } finally {
+      for (const id of accountIds) await call(page, `${ACCOUNTS_API}/${id}`, { method: "DELETE" });
+    }
   });
 });

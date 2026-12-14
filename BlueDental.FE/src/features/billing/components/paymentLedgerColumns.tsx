@@ -6,7 +6,7 @@ import { formatDateTime, formatVND } from "@/utils/format";
 import { t } from "@/lib/i18n";
 import { branchCodeOf } from "@/lib/clinicBranch";
 import { NEW_PAYMENT_PARAM } from "@/lib/receiptTab";
-import { ledgerMethodLabels, type LedgerMethod, type PaymentLedgerItemDto } from "../api/paymentLedgerApi";
+import { ledgerAccountLine, ledgerMethodLabels, type PaymentLedgerItemDto } from "../api/paymentLedgerApi";
 
 /**
  * The plan's Thanh toán tab, where the receipt was written. Spelled out here
@@ -132,10 +132,17 @@ export function buildPaymentLedgerColumns(
     },
     {
       title: t("Billing:PaymentMethodLabel"),
-      dataIndex: "method",
       key: "method",
       width: 188,
-      render: (value: LedgerMethod) => methods[value] ?? "—",
+      render: (_: unknown, row) => {
+        const accountLine = ledgerAccountLine(row.method, row.account);
+        return (
+          <>
+            <div>{methods[row.method] ?? "—"}</div>
+            {accountLine && <div className="billing-ledger-sub">{accountLine}</div>}
+          </>
+        );
+      },
     },
     {
       title: t("Billing:Ledger:Cashier"),

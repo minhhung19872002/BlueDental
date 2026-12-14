@@ -28,6 +28,14 @@ public class PaymentLedgerItemDto
 
     public decimal Amount { get; set; }
     public PaymentMethodKind Method { get; set; }
+
+    /// <summary>
+    /// The account a Ngân hàng / Ví momo receipt went into, shown under the
+    /// method (BA 2026-12-14, R-1387). Read from Danh mục as it is now, deleted
+    /// accounts included; null on other methods and on receipts without one.
+    /// </summary>
+    public PaymentLedgerAccountDto? Account { get; set; }
+
     public string? StaffName { get; set; }
     public string? Note { get; set; }
 
@@ -37,6 +45,18 @@ public class PaymentLedgerItemDto
     /// the same rule client-side from the slip's invoice list.
     /// </summary>
     public bool CanIssueEInvoice { get; set; }
+}
+
+/// <summary>Danh mục › Phương thức thanh toán: MoMo carries the holder, a bank its name and number too.</summary>
+public class PaymentLedgerAccountDto
+{
+    public string HolderName { get; set; } = string.Empty;
+
+    /// <summary>Bank accounts only.</summary>
+    public string? BankName { get; set; }
+
+    /// <summary>Bank accounts only.</summary>
+    public string? AccountNumber { get; set; }
 }
 
 public class GetPaymentLedgerInput : PagedAndSortedResultRequestDto

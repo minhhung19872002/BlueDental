@@ -36,6 +36,7 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
     private readonly IRepository<TreatmentPlan, Guid> _plans;
     private readonly IRepository<CatalogEntry, Guid> _catalog;
     private readonly IRepository<ElectronicInvoice, Guid> _invoices;
+    private readonly IRepository<PaymentAccount, Guid> _accounts;
     private readonly IIdentityUserRepository _users;
     private readonly ICurrentClinicBranchResolver _branchResolver;
 
@@ -45,6 +46,7 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
         IRepository<TreatmentPlan, Guid> plans,
         IRepository<CatalogEntry, Guid> catalog,
         IRepository<ElectronicInvoice, Guid> invoices,
+        IRepository<PaymentAccount, Guid> accounts,
         IIdentityUserRepository users,
         ICurrentClinicBranchResolver branchResolver)
     {
@@ -53,6 +55,7 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
         _plans = plans;
         _catalog = catalog;
         _invoices = invoices;
+        _accounts = accounts;
         _users = users;
         _branchResolver = branchResolver;
     }
@@ -215,6 +218,21 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
         var staffNames = (await _users.GetListByIdsAsync(staffIds))
             .ToDictionary(u => u.Id, u => u.Name ?? u.UserName);
 
+        // An account deleted from Danh mục still names where the money went.
+        var accountIds = page.Where(x => x.PaymentAccountId.HasValue)
+            .Select(x => x.PaymentAccountId!.Value).Distinct().ToList();
+        Dictionary<Guid, PaymentLedgerAccountDto> accounts;
+        using (DataFilter.Disable<ISoftDelete>())
+        {
+            accounts = (await _accounts.GetListAsync(a => accountIds.Contains(a.Id)))
+                .ToDictionary(a => a.Id, a => new PaymentLedgerAccountDto
+                {
+                    HolderName = a.HolderName,
+                    BankName = a.BankName,
+                    AccountNumber = a.AccountNumber
+                });
+        }
+
         return page.Select(payment =>
         {
             patients.TryGetValue(payment.PatientId, out var patient);
@@ -239,6 +257,7 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
                     .Distinct()),
                 Amount = payment.Amount,
                 Method = payment.Method,
+                Account = payment.PaymentAccountId is { } accountId ? accounts.GetValueOrDefault(accountId) : null,
                 StaffName = staffNames.GetValueOrDefault(payment.StaffId),
                 Note = payment.Note,
                 CanIssueEInvoice = CanIssueEInvoice(payment, invoices)
