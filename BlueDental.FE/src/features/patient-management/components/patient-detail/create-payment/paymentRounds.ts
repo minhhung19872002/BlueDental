@@ -127,7 +127,7 @@ export interface RoundVoucherPrice {
   base: number;
   /**
    * The amount its % and minimum order are judged on (F-101): `base` for
-   * "Giá trị còn lại", the lines' whole value before VAT for "Tổng giá trị
+   * "Số tiền còn lại", the lines' whole value before VAT for "Tổng giá trị
    * dịch vụ" — after the doctor's discount, the part already paid included.
    */
   order: number;

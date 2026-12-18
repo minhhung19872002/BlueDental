@@ -345,41 +345,61 @@
 /* ── Form: scope ── */
 
 .voucher-scope-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 14px;
   font-weight: 500;
   color: var(--bd-ink);
-  margin-bottom: 8px;
 }
 
 .voucher-required-star {
   color: var(--bd-red);
 }
 
-.voucher-scope-bar {
-  background: var(--bd-bg);
-  border-radius: 10px;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-}
-
-/* Phạm vi áp dụng | Cơ sở tính giảm giá side by side (F-101). */
+/* Phạm vi áp dụng | Cơ sở tính giảm giá: two soft cards side by side, the
+   label inside each card and its radios stacked (F-101 mockup). */
 .voucher-scope-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  margin-bottom: 16px;
+}
+
+.voucher-scope-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--bd-line);
+  border-radius: 10px;
+  background: var(--bd-bg);
+}
+
+.voucher-scope-info {
+  width: 14px;
+  height: 14px;
+  margin-left: 2px;
+  color: var(--bd-ink-3);
+  cursor: help;
+}
+
+.voucher-scope-options.ant-radio-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voucher-scope-options .ant-radio-wrapper {
+  margin-right: 0;
+  font-size: 14px;
+  color: var(--bd-ink);
 }
 
 @media (max-width: 640px) {
   .voucher-scope-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
   }
-}
-
-.voucher-scope-bar .ant-radio-wrapper {
-  font-size: 14px;
-  color: var(--bd-ink);
-  margin-right: 24px;
 }
 
 /* ── Form: service picker ── */
