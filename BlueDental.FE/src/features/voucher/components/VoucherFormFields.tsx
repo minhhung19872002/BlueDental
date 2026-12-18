@@ -1,5 +1,6 @@
 ﻿import { useCallback } from "react";
-import { DatePicker, Form, Input, Radio, Segmented, Switch } from "antd";
+import { DatePicker, Form, Input, Radio, Segmented, Switch, Tooltip } from "antd";
+import { Info } from "lucide-react";
 import type { FormInstance } from "antd";
 import { t } from "@/lib/i18n";
 import { CurrencyInput } from "@/components/CurrencyInput";
@@ -128,34 +129,33 @@ export function VoucherFormFields({ form }: Props) {
 
       {/* ── Scope + discount basis (F-101) ── */}
       <div className="voucher-scope-row">
-        <div>
+        <div className="voucher-scope-card">
           <div className="voucher-scope-label">
             {t("Voucher:ScopeLabel")} <span className="voucher-required-star">*</span>
           </div>
-          <div className="voucher-scope-bar">
-            <Form.Item name="scopeTarget" noStyle>
-              <Radio.Group>
-                <Radio value="service">{t("Voucher:ScopeService")}</Radio>
-                <Radio value="treatment">{t("Voucher:ScopeTreatment")}</Radio>
-              </Radio.Group>
-            </Form.Item>
-          </div>
+          <Form.Item name="scopeTarget" noStyle>
+            <Radio.Group className="voucher-scope-options">
+              <Radio value="service">{t("Voucher:ScopeService")}</Radio>
+              <Radio value="treatment">{t("Voucher:ScopeTreatment")}</Radio>
+            </Radio.Group>
+          </Form.Item>
         </div>
-        <div>
+        <div className="voucher-scope-card">
           <div className="voucher-scope-label">
             {t("Voucher:Basis")} <span className="voucher-required-star">*</span>
+            <Tooltip title={t("Voucher:BasisHint")}>
+              <Info className="voucher-scope-info" aria-label={t("Voucher:BasisHint")} />
+            </Tooltip>
           </div>
-          <div className="voucher-scope-bar">
-            <Form.Item name="discountBasis" noStyle>
-              <Radio.Group>
-                {BASIS_OPTIONS.map((basis) => (
-                  <Radio key={basis} value={basis}>
-                    {DISCOUNT_BASIS_CONFIG[basis].label()}
-                  </Radio>
-                ))}
-              </Radio.Group>
-            </Form.Item>
-          </div>
+          <Form.Item name="discountBasis" noStyle>
+            <Radio.Group className="voucher-scope-options">
+              {BASIS_OPTIONS.map((basis) => (
+                <Radio key={basis} value={basis}>
+                  {DISCOUNT_BASIS_CONFIG[basis].label()}
+                </Radio>
+              ))}
+            </Radio.Group>
+          </Form.Item>
         </div>
       </div>
 

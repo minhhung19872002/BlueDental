@@ -17292,6 +17292,7 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Tổng giá trị dịch vụ (mặc định cho voucher mới): % tính trên giá sau giảm bác sĩ, trước VAT, kể cả phần đã trả. Chia đều cho các dòng, chặn ở phần mỗi dòng còn nợ.
   - Số tiền còn lại = cách cũ. Voucher có sẵn được migrate về giá trị này.
   - Chỉ có tác dụng khi áp voucher lúc thanh toán.
+  - Dialog Tạo/Sửa voucher theo mockup: "Phạm vi áp dụng" và "Cơ sở tính giảm giá" là 2 thẻ nền nhạt cạnh nhau (`.voucher-scope-card`), nhãn trong thẻ, radio xếp dọc; ⓘ cạnh "Cơ sở tính giảm giá" mở tooltip `Voucher:BasisHint`. Nhãn đổi "Giá trị còn lại" → "Số tiền còn lại" (đúng chữ BA). Retest mức 1 (chụp lại dialog).
 - Xoá phiếu điều trị có phiếu thu còn hiệu lực trả chung phiếu khác → từ chối `BlueDental:Treatment:0070` (quyết định của dev, BA chưa nói; hủy phiếu thu đó trước).
 - Không làm (chủ dự án): khoá dòng đã nằm trên một phiếu thu chưa thu khác.
 - Migration `MultiSlipReceiptsF101` (TreatmentPlanId trên dòng phiếu thu + backfill, `bd_vouchers.DiscountBasis` mặc định 1 = Số tiền còn lại cho voucher có sẵn). DbMigrator trước host.
