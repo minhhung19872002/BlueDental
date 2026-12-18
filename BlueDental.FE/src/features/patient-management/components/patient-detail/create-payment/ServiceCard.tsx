@@ -17,7 +17,11 @@ interface Props {
 }
 
 /** This đợt's row of the card's history, once the line is ticked. */
-function currentRound(payment: PaymentForm, line: TreatmentServiceDto, round: number): CurrentRound | null {
+function currentRound(
+  payment: PaymentForm,
+  line: TreatmentServiceDto,
+  round: number,
+): CurrentRound | null {
   const figures = payment.money.figures.find((item) => item.line.id === line.id);
   if (!figures) return null;
   const plain = line.serviceName ?? line.code;
@@ -67,11 +71,16 @@ export function ServiceCard({ payment, line }: Props) {
   return (
     <li className={checked ? "pd-newpay-card pd-newpay-card--on" : "pd-newpay-card"}>
       <div className="pd-newpay-card-row" onClick={handleRowClick}>
-        <Checkbox checked={checked} onChange={(event) => payment.toggle(line.id, event.target.checked)}>
+        <Checkbox
+          checked={checked}
+          onChange={(event) => payment.toggle(line.id, event.target.checked)}
+        >
           {round > 1 || doctorDiscount > 0 ? (
             <span className="pd-newpay-tags">
               {round > 1 ? (
-                <span className="pd-newpay-tag pd-newpay-tag--round">{t("Patient:Payment:RoundTag", round)}</span>
+                <span className="pd-newpay-tag pd-newpay-tag--round">
+                  {t("Patient:Payment:RoundTag", round)}
+                </span>
               ) : null}
               {doctorDiscount > 0 ? (
                 <span className="pd-newpay-tag pd-newpay-tag--doctor">
@@ -81,7 +90,9 @@ export function ServiceCard({ payment, line }: Props) {
             </span>
           ) : null}
           <span className="pd-newpay-name">{line.serviceName ?? line.code}</span>
-          <span className="pd-newpay-qty">{[t("Patient:Payment:QuantityValue", line.quantity), vat].join(" · ")}</span>
+          <span className="pd-newpay-qty">
+            {[t("Patient:Payment:QuantityValue", line.quantity), vat].join(" · ")}
+          </span>
         </Checkbox>
         <div className="pd-newpay-card-money">
           <span className="pd-newpay-price">
@@ -92,7 +103,9 @@ export function ServiceCard({ payment, line }: Props) {
           <span className="pd-newpay-price">
             {t("Patient:Payment:DiscountedPrice")} <b>{formatMoneyUnit(line.chargedAmount)}</b>
           </span>
-          <span className="pd-newpay-price">{t("Patient:Payment:PaidValue", formatMoneyUnit(line.paidAmount))}</span>
+          <span className="pd-newpay-price">
+            {t("Patient:Payment:PaidValue", formatMoneyUnit(line.paidAmount))}
+          </span>
           <span className="pd-newpay-due">
             {t("Patient:Payment:OutstandingValue", formatMoneyUnit(line.outstandingAmount))}
           </span>
@@ -116,10 +129,13 @@ export function ServiceCard({ payment, line }: Props) {
             aria-expanded={expanded}
             onClick={() => terms.expand(line.id, !expanded)}
           >
-            <EditOutlined /> {t(expanded ? "Patient:Payment:EditingRound" : "Patient:Payment:EditRound", round)}
+            <EditOutlined />{" "}
+            {t(expanded ? "Patient:Payment:EditingRound" : "Patient:Payment:EditRound", round)}
           </button>
           {!expanded && applied > 0 ? (
-            <span className="pd-newpay-chip">{t("Patient:Payment:CashierDiscountChip", formatMoneyUnit(applied))}</span>
+            <span className="pd-newpay-chip">
+              {t("Patient:Payment:CashierDiscountChip", formatMoneyUnit(applied))}
+            </span>
           ) : null}
         </div>
       ) : null}

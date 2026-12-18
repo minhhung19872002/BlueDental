@@ -28,7 +28,9 @@ function stateOf(done: boolean, current: boolean): StepState {
 
 /** ① Chọn số phiếu → ② Chọn dịch vụ → ③ Tạo phiếu thu → …; a done step shows ✓. */
 export function PaymentSteps({ slipChosen, serviceChosen }: Props) {
-  const done = STEP_KEYS.map((_, index) => [slipChosen, slipChosen && serviceChosen][index] ?? false);
+  const done = STEP_KEYS.map(
+    (_, index) => [slipChosen, slipChosen && serviceChosen][index] ?? false,
+  );
   const current = done.indexOf(false);
   const items = STEP_KEYS.map((key, index) => ({
     key,

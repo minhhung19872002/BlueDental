@@ -20,15 +20,16 @@ public class PatientMoneyCalculator : IDomainService
     /// <summary>Rollup of one slip.</summary>
     public PaymentSummary ForPlan(TreatmentPlan plan, IReadOnlyCollection<PatientPayment> payments)
     {
-        var ofPlan = payments.Where(p => p.TreatmentPlanId == plan.Id).ToList();
+        var ofPlan = payments.Where(p => p.Pays(plan.Id)).ToList();
         var settled = LineSettlement.Of(plan, ofPlan);
 
         return PaymentSummary.From(
             // VAT included: what the patient is asked to pay, so Còn nợ counts it.
             totalPrice: plan.PayableAmount,
-            totalPaid: ofPlan.Where(p => p.Kind == PatientPaymentKind.Payment).Sum(p => p.Amount),
+            // A receipt covering several slips (F-101) counts only its part on this one.
+            totalPaid: ofPlan.Where(p => p.Kind == PatientPaymentKind.Payment).Sum(p => p.AmountForPlan(plan.Id)),
             completedValue: plan.CompletedValue,
-            totalRefund: ofPlan.Where(p => p.Kind == PatientPaymentKind.Refund).Sum(p => p.Amount),
+            totalRefund: ofPlan.Where(p => p.Kind == PatientPaymentKind.Refund).Sum(p => p.AmountForPlan(plan.Id)),
             discount: plan.PlanDiscountAmount + plan.ServiceVoucherTotal + plan.ServicesDiscountAmount,
             relief: plan.ReliefOffPayable(settled),
             promotion: plan.ReliefOn(settled));
@@ -48,7 +49,7 @@ public class PatientMoneyCalculator : IDomainService
         var money = plan.MoneyOfLines(lineIds);
         var settled = LineSettlement.Of(plan, payments);
         var shares = payments
-            .Where(p => p.TreatmentPlanId == plan.Id)
+            .Where(p => p.Pays(plan.Id))
             .SelectMany(p => p.Lines
                 .Where(line => lineIds.Contains(line.TreatmentServiceId))
                 .Select(line => (p.Kind, line.Amount)))
@@ -83,18 +84,17 @@ public class PatientMoneyCalculator : IDomainService
             return ForPatient(plans, payments);
         }
 
+        // Slip by slip, so a receipt covering several slips (F-101) counts on
+        // each only for its lines there. Slips never hold a top-up: Tạm ứng 0.
         var whole = plans.Where(x => scope.SeesWhole(x.DentistId)).ToList();
         var wholeIds = whole.Select(x => x.Id).ToHashSet();
-        var wholePayments = payments
-            .Where(x => x.TreatmentPlanId is { } planId && wholeIds.Contains(planId))
-            .ToList();
         var lineParts = plans
             .Where(x => !wholeIds.Contains(x.Id))
             .Select(x => (Plan: x, Lines: scope.MoneyLinesOf(x)!))
             .Where(x => x.Lines.Count > 0)
             .Select(x => ForLines(x.Plan, x.Lines, payments));
 
-        return Sum([ForPatient(whole, wholePayments), .. lineParts]);
+        return Sum([.. whole.Select(x => ForPlan(x, payments)), .. lineParts]);
     }
 
     /// <summary>Several rollups as one: the primary amounts added up, the rest derived again.</summary>
@@ -119,9 +119,10 @@ public class PatientMoneyCalculator : IDomainService
         IReadOnlyCollection<TreatmentPlan> plans,
         IReadOnlyCollection<PatientPayment> payments)
     {
+        // A receipt may pay several slips (F-101), so it goes to each it pays.
         var byPlan = payments
-            .Where(p => p.TreatmentPlanId.HasValue)
-            .GroupBy(p => p.TreatmentPlanId!.Value)
+            .SelectMany(p => p.PlanIds.Select(planId => (planId, p)))
+            .GroupBy(x => x.planId, x => x.p)
             .ToDictionary(g => g.Key, g => (IReadOnlyCollection<PatientPayment>)g.ToList());
 
         return plans.Sum(plan =>

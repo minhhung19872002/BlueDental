@@ -37,6 +37,7 @@ function sharedFields(v: VoucherBatchItemValues) {
     discountValue: v.discountValue,
     maxDiscountAmount: v.maxDiscountAmount ?? null,
     scopeTarget: v.scopeTarget,
+    discountBasis: v.discountBasis,
     targetIds: v.targetIds ?? [],
     minOrderValue: v.minOrderValue ?? null,
     startDate: v.startDate.toISOString(),

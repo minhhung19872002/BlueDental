@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { withBranch } from "@/lib/clinicBranch";
+import { branchCodeOf, withBranch } from "@/lib/clinicBranch";
 import { t } from "@/lib/i18n";
 
 /** Long enough to print or save from the tab; the URL is not needed after that. */
@@ -52,4 +52,23 @@ export const NEW_PAYMENT_PARAM = "newPayment";
 /** Hủy phiếu thu: the cancel page of an exported or paid receipt (P2610 phase 6). */
 export function receiptCancelPath(paymentId: string, branchId: string | null | undefined): string {
   return withBranch(`/billing/receipts/${paymentId}/cancel`, branchId);
+}
+
+/**
+ * A slip's Thanh toán tab, where its receipts are listed and written.
+ * Spelled here because billing and patient-management may not import
+ * treatment-management's `planDetailPath`. `newPayment` lands with "Tạo phiếu
+ * thanh toán" already open.
+ */
+export function planPaymentPath(
+  patientId: string,
+  planId: string,
+  branchId: string,
+  newPayment = false,
+): string {
+  const params = new URLSearchParams({ planTab: "payment-v2" });
+  if (newPayment) params.set(NEW_PAYMENT_PARAM, "1");
+  const branchCode = branchCodeOf(branchId);
+  if (branchCode) params.set("branch", branchCode);
+  return `/patient/${patientId}/treatment-plan/${planId}?${params.toString()}`;
 }

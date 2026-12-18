@@ -1537,6 +1537,8 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.Ignore(x => x.Relief);
             entity.Ignore(x => x.Settled);
             entity.HasIndex(x => x.TreatmentServiceId);
+            // F-101: a receipt line names its own slip; "receipts of a slip" reads this too.
+            entity.HasIndex(x => x.TreatmentPlanId);
         });
 
         // Cong doan dieu tri
@@ -2135,6 +2137,8 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.Property(x => x.Description).HasMaxLength(1000);
             entity.Property(x => x.DiscountType).HasConversion<short>();
             entity.Property(x => x.ScopeTarget).HasConversion<short>();
+            // Existing rows default to Remaining (1) in migration MultiSlipReceiptsF101.
+            entity.Property(x => x.DiscountBasis).HasConversion<short>();
             entity.Property(x => x.Status).HasConversion<short>();
             entity.Property(x => x.DiscountValue).HasColumnType("numeric(18,2)");
             entity.Property(x => x.MaxDiscountAmount).HasColumnType("numeric(18,2)");

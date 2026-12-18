@@ -126,7 +126,8 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             return [];
         }
 
-        var payments = await PaymentsAsync(input);
+        // With their lines: a receipt over several slips (F-101) is split by them.
+        var payments = await PaymentsWithDetailsAsync(input);
         var patientIds = plans.Select(p => p.PatientId).Distinct().ToList();
 
         var patientQuery = await _patientRepository.GetQueryableAsync();
@@ -159,8 +160,8 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
                 Quantity = plan.Services.Sum(line => line.Quantity),
                 EffectiveAmount = plan.TotalAmount,
                 TotalPaid = payments
-                    .Where(p => p.TreatmentPlanId == plan.Id && p.Kind == PatientPaymentKind.Payment)
-                    .Sum(p => p.Amount),
+                    .Where(p => p.Kind == PatientPaymentKind.Payment && p.Pays(plan.Id))
+                    .Sum(p => p.AmountForPlan(plan.Id)),
                 // The reference marks a row as a new patient's first visit; the first
                 // slip a patient ever opens is what that means here.
                 IsNewPatient = plans
@@ -398,7 +399,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var patients = patientQuery.Where(p => patientIds.Contains(p.Id))
             .ToDictionary(p => p.Id, p => new { p.PatientCode, Name = $"{p.LastName} {p.FirstName}" });
 
-        var planIds = payments.Where(p => p.TreatmentPlanId.HasValue).Select(p => p.TreatmentPlanId!.Value).Distinct().ToList();
+        var planIds = payments.SelectMany(p => p.PlanIds).Distinct().ToList();
         var planQuery = await _planRepository.WithDetailsAsync(p => p.Services);
         var plans = planQuery.Where(p => planIds.Contains(p.Id)).ToDictionary(p => p.Id);
 
@@ -414,14 +415,14 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         return payments.Select(p =>
         {
             var patient = patients.GetValueOrDefault(p.PatientId);
-            var plan = p.TreatmentPlanId.HasValue ? plans.GetValueOrDefault(p.TreatmentPlanId.Value) : null;
-            var svcNames = plan != null
-                ? string.Join(", ", plan.Services.Select(s => s.ServiceNameOr(serviceNames) ?? s.Code))
-                : "";
-            var cancelledNames = plan?.Services
+            // Every slip the receipt pays, the first one first (F-101).
+            var paid = p.PlanIds.Select(id => plans.GetValueOrDefault(id)).OfType<TreatmentPlan>().ToList();
+            var services = paid.SelectMany(plan => plan.Services).ToList();
+            var svcNames = string.Join(", ", services.Select(s => s.ServiceNameOr(serviceNames) ?? s.Code));
+            var cancelledNames = services
                 .Where(s => s.Status == TreatmentServiceStatus.Cancelled)
                 .Select(s => s.ServiceNameOr(serviceNames) ?? s.Code)
-                .ToList() ?? new List<string>();
+                .ToList();
             var channelInt = (int)p.Method;
 
             return new PaymentLineDto
@@ -433,11 +434,11 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
                 PatientName = patient?.Name ?? "—",
                 PaymentCode = p.Code,
                 CreatedBy = staffNames.GetValueOrDefault(p.StaffId) ?? "—",
-                TreatmentCode = plan?.Code ?? "",
+                TreatmentCode = string.Join(", ", paid.Select(plan => plan.Code)),
                 BranchName = branchNames.GetValueOrDefault(p.ClinicBranchId) ?? "",
                 ServiceNames = svcNames,
                 CancelledServiceNames = cancelledNames,
-                InvoiceAmount = plan?.TotalAmount ?? p.Amount,
+                InvoiceAmount = paid.Count > 0 ? paid.Sum(plan => plan.TotalAmount) : p.Amount,
                 PaidAmount = p.Amount,
                 ActualReceived = p.Amount,
                 RemainingPrepaid = 0,
@@ -500,7 +501,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         var plans = await PlansAsync(input);
         if (plans.Count == 0) return [];
 
-        var paymentsByPlan = (await PaymentsWithDetailsAsync(input)).ToLookup(p => p.TreatmentPlanId);
+        var paymentsByPlan = BySlip(await PaymentsWithDetailsAsync(input));
 
         var patientIds = plans.Select(p => p.PatientId).Distinct().ToList();
         var patientQuery = await _patientRepository.GetQueryableAsync();
@@ -524,10 +525,10 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
             var planPayments = paymentsByPlan[plan.Id].ToList();
             var paid = planPayments
                 .Where(p => p.Kind == PatientPaymentKind.Payment)
-                .Sum(p => p.Amount);
+                .Sum(p => p.AmountForPlan(plan.Id));
             var refunded = planPayments
                 .Where(p => p.Kind == PatientPaymentKind.Refund)
-                .Sum(p => p.Amount);
+                .Sum(p => p.AmountForPlan(plan.Id));
             // Debt is what is owed, VAT included, less what the paid receipts let
             // off (TN giảm, voucher — P2910); revenue elsewhere stays pre-VAT.
             var debtIncurred = plan.PayableAmount - plan.ReliefOffPayable(LineSettlement.Of(plan, planPayments)) - paid;
@@ -631,7 +632,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
 
         // TN giảm and the payment-time voucher (P2910) are discount, not revenue,
         // and the debt they let off is no longer owed.
-        var paymentsByPlan = payments.ToLookup(p => p.TreatmentPlanId);
+        var paymentsByPlan = BySlip(payments);
         var settled = plans.ToDictionary(p => p.Id, p => LineSettlement.Of(p, paymentsByPlan[p.Id]));
         var relief = plans.Sum(p => p.ReliefOn(settled[p.Id]));
         var debtIncurred = plans.Sum(p => p.PayableAmount - p.ReliefOffPayable(settled[p.Id])) - totalPaid;
@@ -841,6 +842,13 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
         return $"Từ {input.FromDate:dd/MM/yyyy} đến {input.ToDate:dd/MM/yyyy}";
     }
 
+    /// <summary>
+    /// Receipts by the slips they pay: one over several slips (F-101) is under
+    /// each of them, and its share of a slip is <see cref="PatientPayment.AmountForPlan"/>.
+    /// </summary>
+    private static ILookup<Guid, PatientPayment> BySlip(IEnumerable<PatientPayment> payments) =>
+        payments.SelectMany(p => p.PlanIds.Select(planId => (planId, p))).ToLookup(x => x.planId, x => x.p);
+
     private static decimal SumBy(IEnumerable<PatientPayment> payments, PaymentMethodKind method) =>
         payments.Where(p => p.Method == method).Sum(p => p.Amount);
 
@@ -884,7 +892,7 @@ public class ClinicReportAppService : BlueDentalAppService, IClinicReportAppServ
     {
         var query = await _paymentRepository.WithDetailsAsync(x => x.Lines);
         return query
-            .Where(p => p.TreatmentPlanId.HasValue && planIds.Contains(p.TreatmentPlanId.Value))
+            .Where(PatientPayment.PaysAnyPlan(planIds))
             .ToList()
             .SelectMany(p => p.Lines.Select(line => new
             {

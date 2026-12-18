@@ -29,7 +29,12 @@ export interface LineTerms {
   reason: string;
 }
 
-export const BLANK_TERMS: LineTerms = { receiptName: null, unit: "money", value: undefined, reason: "" };
+export const BLANK_TERMS: LineTerms = {
+  receiptName: null,
+  unit: "money",
+  value: undefined,
+  reason: "",
+};
 
 /** One earlier đợt of a line: the receipt and what it did to that line. */
 export interface EarlierRound {
@@ -73,7 +78,11 @@ export function defaultReceiptName(serviceName: string, round: number): string {
  * đợt's default. The server prints the service's own name for null, so a name
  * that is blank or just that name is not sent.
  */
-export function receiptNameToSend(terms: LineTerms, serviceName: string, round: number): string | null {
+export function receiptNameToSend(
+  terms: LineTerms,
+  serviceName: string,
+  round: number,
+): string | null {
   const name = (terms.receiptName ?? defaultReceiptName(serviceName, round)).trim();
   return name && name !== serviceName ? name : null;
 }
@@ -100,7 +109,10 @@ export function splitEvenly(amount: number, room: Map<string, number>): Map<stri
     const odd = left - each * open.length;
     const last = open[open.length - 1];
     for (const id of open) {
-      const give = Math.min(id === last ? each + odd : each, (room.get(id) ?? 0) - (shares.get(id) ?? 0));
+      const give = Math.min(
+        id === last ? each + odd : each,
+        (room.get(id) ?? 0) - (shares.get(id) ?? 0),
+      );
       shares.set(id, (shares.get(id) ?? 0) + give);
       left -= give;
     }
@@ -111,22 +123,34 @@ export function splitEvenly(amount: number, room: Map<string, number>): Map<stri
 
 /** What a payment-time voucher reaches and takes off, line by line. */
 export interface RoundVoucherPrice {
-  /** Σ of what the lines it reaches still owe before VAT, after TN giảm — its order amount. */
+  /** Σ of what the lines it reaches still owe before VAT, after TN giảm — the most it may take. */
   base: number;
+  /**
+   * The amount its % and minimum order are judged on (F-101): `base` for
+   * "Giá trị còn lại", the lines' whole value before VAT for "Tổng giá trị
+   * dịch vụ" — after the doctor's discount, the part already paid included.
+   */
+  order: number;
   total: number;
   shares: Map<string, number>;
 }
 
-const NO_VOUCHER: RoundVoucherPrice = { base: 0, total: 0, shares: new Map() };
+const NO_VOUCHER: RoundVoucherPrice = { base: 0, order: 0, total: 0, shares: new Map() };
 
 /** The room a voucher has on each chosen line it reaches: Còn nợ chưa thuế once TN giảm is off. */
-function voucherRoom(voucher: VoucherDto, lines: TreatmentServiceDto[], discounts: Map<string, number>) {
+function voucherRoom(reached: TreatmentServiceDto[], discounts: Map<string, number>) {
   return new Map(
-    lines
-      .filter((line) => voucher.scopeTarget !== "service" || voucherTargets(voucher, line))
-      .map((line) => [line.id, Math.max(0, line.preTaxOutstandingAmount - (discounts.get(line.id) ?? 0))]),
+    reached.map((line) => [
+      line.id,
+      Math.max(0, line.preTaxOutstandingAmount - (discounts.get(line.id) ?? 0)),
+    ]),
   );
 }
+
+const reachedBy = (voucher: VoucherDto, lines: TreatmentServiceDto[]) =>
+  lines.filter((line) => voucher.scopeTarget !== "service" || voucherTargets(voucher, line));
+
+const sum = (values: Iterable<number>) => [...values].reduce((total, value) => total + value, 0);
 
 /** `PaymentRound.UseVoucher`'s pricing: on the room it reaches, split evenly over it. */
 export function priceRoundVoucher(
@@ -135,17 +159,24 @@ export function priceRoundVoucher(
   discounts: Map<string, number>,
 ): RoundVoucherPrice {
   if (!voucher) return NO_VOUCHER;
-  const room = voucherRoom(voucher, lines, discounts);
-  const base = [...room.values()].reduce((sum, value) => sum + value, 0);
+  const reached = reachedBy(voucher, lines);
+  const room = voucherRoom(reached, discounts);
+  const base = sum(room.values());
   if (base <= 0) return { ...NO_VOUCHER, base };
-  const total = Math.min(Math.round(calculateVoucherDiscount(voucher, base)), base);
-  return { base, total, shares: splitEvenly(total, room) };
+  const order =
+    voucher.discountBasis === "total_value" ? sum(reached.map((line) => line.chargedAmount)) : base;
+  const total = Math.min(Math.round(calculateVoucherDiscount(voucher, order)), base);
+  return { base, order, total, shares: splitEvenly(total, room) };
 }
 
 /** Whether the voucher would take anything off these lines, its minimum order met. */
-export function voucherApplies(voucher: VoucherDto, lines: TreatmentServiceDto[], discounts: Map<string, number>) {
-  const { base } = priceRoundVoucher(voucher, lines, discounts);
-  return base > 0 && (voucher.minOrderValue === null || base >= voucher.minOrderValue);
+export function voucherApplies(
+  voucher: VoucherDto,
+  lines: TreatmentServiceDto[],
+  discounts: Map<string, number>,
+) {
+  const { base, order } = priceRoundVoucher(voucher, lines, discounts);
+  return base > 0 && (voucher.minOrderValue === null || order >= voucher.minOrderValue);
 }
 
 /** One chosen line with this đợt's relief applied. */
@@ -174,11 +205,16 @@ export const withTax = (taxPercent: number, amount: number) =>
  * charged − relief − (cash − tax), so the tax falls back out of it.
  */
 function paidTaxOf(line: TreatmentServiceDto): number {
-  const tax = line.preTaxOutstandingAmount - (line.chargedAmount - line.reliefAmount) + line.paidAmount;
+  const tax =
+    line.preTaxOutstandingAmount - (line.chargedAmount - line.reliefAmount) + line.paidAmount;
   return Math.min(Math.max(tax, 0), line.paidAmount);
 }
 
-export function lineFigures(line: TreatmentServiceDto, discount: number, voucherShare: number): LineFigures {
+export function lineFigures(
+  line: TreatmentServiceDto,
+  discount: number,
+  voucherShare: number,
+): LineFigures {
   const charged = Math.max(0, line.chargedAmount - line.reliefAmount - discount - voucherShare);
   const tax = taxOn(line, charged);
   return {
@@ -200,7 +236,8 @@ export function roundTaxOf(figures: LineFigures, amount: number): number {
   const { line, tax, cap, paidTax } = figures;
   if (line.taxPercent === 0 || amount <= 0) return 0;
   const owed = Math.max(0, tax - paidTax);
-  const share = cap - amount <= 0 ? owed : Math.round((amount * line.taxPercent) / (100 + line.taxPercent));
+  const share =
+    cap - amount <= 0 ? owed : Math.round((amount * line.taxPercent) / (100 + line.taxPercent));
   return Math.min(Math.max(share, 0), Math.min(amount, owed));
 }
 

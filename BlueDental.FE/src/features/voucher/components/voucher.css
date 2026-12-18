@@ -362,6 +362,20 @@
   margin-bottom: 16px;
 }
 
+/* Phạm vi áp dụng | Cơ sở tính giảm giá side by side (F-101). */
+.voucher-scope-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 640px) {
+  .voucher-scope-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
 .voucher-scope-bar .ant-radio-wrapper {
   font-size: 14px;
   color: var(--bd-ink);

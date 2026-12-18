@@ -97,6 +97,7 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
             FromDate = input.FromDate,
             ToDate = input.ToDate,
             Method = input.Method,
+            PatientId = input.PatientId,
             MaxResultCount = ExportLimit
         });
 
@@ -119,8 +120,11 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
             page.Items);
     }
 
+    /// <summary>One slip: "code - title"; a receipt over several (F-101): their codes, one per line.</summary>
     private static string PlanLabel(PaymentLedgerItemDto row) =>
-        string.IsNullOrEmpty(row.TreatmentPlanTitle)
+        row.TreatmentPlans.Count > 1
+            ? string.Join("\n", row.TreatmentPlans.Select(p => p.Code))
+            : string.IsNullOrEmpty(row.TreatmentPlanTitle)
             ? row.TreatmentPlanCode ?? string.Empty
             : $"{row.TreatmentPlanCode} - {row.TreatmentPlanTitle}";
 
@@ -149,6 +153,11 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
             query = query.Where(x => x.Method == input.Method.Value);
         }
 
+        if (input.PatientId.HasValue)
+        {
+            query = query.Where(x => x.PatientId == input.PatientId.Value);
+        }
+
         var patients = await _patients.GetQueryableAsync();
         foreach (var term in SearchTerms.From(input.Filter))
         {
@@ -175,8 +184,9 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
             return false;
         }
 
+        var planIds = payment.PlanIds;
         return !invoices.Any(inv => inv.PatientPaymentId == null
-            && inv.TreatmentPlanId == payment.TreatmentPlanId
+            && inv.TreatmentPlanId is { } invoicePlanId && planIds.Contains(invoicePlanId)
             && inv.Status is not (ElectronicInvoiceStatus.Cancelled or ElectronicInvoiceStatus.NotSent));
     }
 
@@ -192,8 +202,7 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
         var patients = (await _patients.GetListAsync(p => patientIds.Contains(p.Id)))
             .ToDictionary(p => p.Id);
 
-        var planIds = page.Where(x => x.TreatmentPlanId.HasValue)
-            .Select(x => x.TreatmentPlanId!.Value).Distinct().ToList();
+        var planIds = page.SelectMany(x => x.PlanIds).Distinct().ToList();
         var plans = (await AsyncExecuter.ToListAsync(
                 (await _plans.WithDetailsAsync(x => x.Services)).Where(x => planIds.Contains(x.Id))))
             .ToDictionary(x => x.Id);
@@ -250,6 +259,11 @@ public class PaymentLedgerAppService : BlueDentalAppService, IPaymentLedgerAppSe
                 TreatmentPlanId = payment.TreatmentPlanId,
                 TreatmentPlanCode = plan?.Code,
                 TreatmentPlanTitle = plan?.Title,
+                TreatmentPlans = payment.PlanIds
+                    .Select(id => plans.GetValueOrDefault(id))
+                    .OfType<TreatmentPlan>()
+                    .Select(p => new PatientPaymentPlanDto { Id = p.Id, Code = p.Code })
+                    .ToList(),
                 ServiceNames = string.Join(", ", payment.Lines
                     .Select(line => services.TryGetValue(line.TreatmentServiceId, out var service)
                         ? service.ServiceNameOr(catalogNames) : null)

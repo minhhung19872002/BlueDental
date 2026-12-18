@@ -6349,6 +6349,28 @@ html:has(.ant-modal-wrap) {
 }
 
 /* ── Table cell contents ─────────────────────────────────────────────────── */
+/* Every slip a receipt pays, one per line (ReceiptSlipLinks, F-101). */
+.receipt-slip-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* "+N phiếu" when a receipt pays more than three slips (R-1389). */
+.receipt-slip-links-more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--bd-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.receipt-slip-links-more:hover {
+  color: var(--bd-primary-strong);
+  text-decoration: underline;
+}
+
 .bd-cat-inline {
   display: flex;
   flex-wrap: wrap;

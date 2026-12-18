@@ -18,7 +18,9 @@ export function PaymentCollectBox({ money }: { money: RoundMoney }) {
       </div>
       <div>
         <span>{t("Patient:Payment:DebtAfter")}</span>
-        <b className={money.after > 0 ? "pd-newpay-debt" : undefined}>{formatMoneyUnit(money.after)}</b>
+        <b className={money.after > 0 ? "pd-newpay-debt" : undefined}>
+          {formatMoneyUnit(money.after)}
+        </b>
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ const PATIENT_TAB_KEYS = [
   "care",
   "invoice",
   "debt-history",
+  "payment-slips",
 ] as const;
 
 type PatientTab = (typeof PATIENT_TAB_KEYS)[number];
@@ -37,6 +38,7 @@ const TAB_I18N: Record<PatientTab, string> = {
   profile: "Patient:Tab:Profile",
   consulting: "Patient:Tab:Consulting",
   "treatment-plan": "Patient:Tab:TreatmentPlan",
+  "payment-slips": "Patient:Tab:PaymentSlips",
   appointment: "Patient:Tab:Appointment",
   image: "Patient:Tab:Image",
   labo: "Patient:Tab:Labo",
@@ -100,6 +102,7 @@ export function PatientProfilePage() {
     if (!paymentAbility.canRead) hidden.add("invoice");
     if (!imageAbility.canRead) hidden.add("image");
     if (!paymentAbility.canRead) hidden.add("debt-history");
+    if (!paymentAbility.canRead) hidden.add("payment-slips");
     if (!consultationAbility.canRead) hidden.add("treatment-plan");
     if (!diagnosisAbility.canRead && !consultationAbility.canRead && !stageAbility.canRead) {
       hidden.add("consulting");

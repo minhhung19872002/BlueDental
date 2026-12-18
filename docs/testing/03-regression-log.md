@@ -17317,3 +17317,46 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Hồi quy: `cskh`, `cskh-after-treatment`, `cskh-generated-tabs`, `cskh-reminder-api`, `cskh-contact-staff-api`, `cskh-live-missed` — 23 ca: 22 xanh, 1 đỏ không do R-1388:
     - `cskh-live-missed:79` chờ `[data-sonner-toast]`, nhưng từ R-1217 (6fc0313c) thông báo Trễ hẹn là thẻ góc phải, không còn là sonner. Ảnh lỗi cho thấy dòng đã rời Nhắc lịch hẹn không cần reload (SignalR + refetch vẫn chạy). Đỏ cả qua host riêng và host chung :5000 → spec cũ.
 - Mức retest: 2 (một tính năng: CSKH). Không migration — chỉ deploy lại host + FE.
+
+## R-1389 — Phiếu thu nhiều phiếu điều trị, mã TT-…, tab Phiếu thanh toán, voucher "Cơ sở tính giảm giá" (BA 2026-12-18, F-101)
+
+- Yêu cầu BA (8 ảnh khoanh + mockup "Tạo phiếu thanh toán (bước 3)"). Chủ dự án duyệt toàn bộ đề xuất ("ok theo để xuất").
+- Phiếu thu ↔ phiếu điều trị thành **n–n**: một phiếu thu trả dịch vụ của nhiều phiếu điều trị của **một** bệnh nhân tại **một** chi nhánh.
+  - `bd_patient_payment_lines.TreatmentPlanId` (nullable, backfill từ phiếu thu). `PatientPayment.TreatmentPlanId` giữ phiếu chính.
+  - Hoàn tiền / TAMUNG vẫn một phiếu.
+  - Dialog tạo: danh sách phiếu có ô tick, ô tìm "Tìm mã phiếu, ngày, dịch vụ...", lọc Còn nợ / Tất cả, mỗi phiếu một nhóm dịch vụ "x/y dịch vụ đã chọn". Phiếu đã trả đủ: "Đã thanh toán đủ", ô tick bị khoá.
+- Mã phiếu thu mới `TT-YYMMDD-{6 số cuối mã BN}-xxxx.y`:
+  - YYMMDD = ngày tạo (giờ VN), không phải Ngày thanh toán.
+  - xxxx = số thứ tự trong ngày, đếm chung toàn hệ thống. Advisory lock theo ngày để hai phiếu cùng lúc không trùng số.
+  - y = số phiếu điều trị trên phiếu thu.
+  - Phiếu cũ giữ THANHTOAN-…; HOANTIEN- / TAMUNG- không đổi. Sửa phiếu chưa thu thì giữ mã. Phiếu nhập từ hệ thống cũ (F-61) vẫn THANHTOAN-….
+- Tab Thanh toán của phiếu điều trị và /billing:
+  - Cột mới "Số phiếu điều trị", mỗi phiếu một link (`ReceiptSlipLinks`) tới tab Thanh toán của phiếu đó.
+  - "Mã thanh toán" thành chữ thường, không bấm được. 👁 vẫn mở trang phiếu thu.
+  - Phiếu in: "(DTa, DTb)" ở Lý do nộp.
+- Ô "Số phiếu điều trị" / "Kế hoạch điều trị" (`ReceiptSlipLinks`, dùng chung cho tab Thanh toán, /billing, tab Phiếu thanh toán): mỗi phiếu một dòng, sắp theo mã (DT2 trước DT10). Tối đa 3 dòng; trả hơn 3 phiếu thì hiện 2 phiếu + "+N phiếu" (BA 2026-12-18), bấm mở popover liệt kê các phiếu còn lại, vẫn là link.
+- Tab bệnh nhân mới "Phiếu thanh toán" (`tab=payment-slips`):
+  - Nằm cuối hàng tab, sau "Lịch sử dư nợ" và trước "Bệnh án", đúng như ảnh của BA.
+  - Dùng chung `PaymentLedgerView` với /billing (khối cách nhau 16px như /billing); ledger có thêm bộ lọc `patientId`. Mở trên toàn bộ thời gian, có nút "Tạo phiếu thanh toán". Quyền xem thanh toán có sẵn.
+  - Như /billing, chỉ liệt kê phiếu **Đã thanh toán** (data filter ISettleable có sẵn).
+- Voucher "Cơ sở tính giảm giá" (`Voucher.DiscountBasis`):
+  - Tổng giá trị dịch vụ (mặc định cho voucher mới): % tính trên giá sau giảm bác sĩ, trước VAT, kể cả phần đã trả. Chia đều cho các dòng, chặn ở phần mỗi dòng còn nợ.
+  - Số tiền còn lại = cách cũ. Voucher có sẵn được migrate về giá trị này.
+  - Chỉ có tác dụng khi áp voucher lúc thanh toán.
+- Xoá phiếu điều trị có phiếu thu còn hiệu lực trả chung phiếu khác → từ chối `BlueDental:Treatment:0070` (quyết định của dev, BA chưa nói; hủy phiếu thu đó trước).
+- Không làm (chủ dự án): khoá dòng đã nằm trên một phiếu thu chưa thu khác.
+- Migration `MultiSlipReceiptsF101` (TreatmentPlanId trên dòng phiếu thu + backfill, `bd_vouchers.DiscountBasis` mặc định 1 = Số tiền còn lại cho voucher có sẵn). DbMigrator trước host.
+- Kiểm tra:
+  - BE: Domain.Tests **1574/1574**, Application.Tests **900/900**, EntityFrameworkCore.Tests **86/86**.
+  - FE `tsc -b` sạch. eslint chỉ còn 3 lỗi có sẵn ("react-hooks/exhaustive-deps rule not found").
+  - E2E thật (host riêng :5010 + build production `vite preview` :8097, không chặn API, workers=1). `payment-from-slip` **3/3** (sau thêm test +N phiếu: **4/4**), gồm test mới "Phiếu thu nhiều phiếu điều trị":
+    - Tab Phiếu thanh toán → tick 2 phiếu + mỗi phiếu 1 dịch vụ → số tiền = tổng 2 giá.
+    - Mã khớp `TT-\d{6}-\d{6}-\d{4}.2`. Phiếu in có cả 2 mã DT.
+    - Sau khi thu: dòng trên tab có 2 link phiếu, mã không bấm được, không lẫn phiếu của bệnh nhân khác. Link → tab Thanh toán của phiếu thứ hai, có cột "Số phiếu điều trị".
+    - DELETE phiếu thứ nhất → 403 `Treatment:0070`, phiếu vẫn còn.
+    - Test "Phiếu thu trả hơn 3 phiếu điều trị": 4 phiếu → mã `.4`, ô có 2 link + nút "+2 phiếu", popover có 2 link còn lại, bấm → tab Thanh toán của phiếu đó. Cả spec **4/4**.
+  - Hồi quy mức 3: 19 spec tiền (`billing-ledger`, `payment-*`, `receipt-*`, `payment-receipt-pdf`, `treatment-plan-delete`, `voucher`, `debt-history`, `finance`, `einvoice-receipt-quantity-api`, `treatment-plan-detail`) — 85 ca. Lượt đầu: 69 xanh, 4 đỏ, 12 không chạy (serial). Sau khi sửa spec, chạy lại: tất cả xanh.
+    - `billing-ledger:86`, `receipt-paper-sign:394` bấm vào mã thanh toán trên tab phiếu → nay bấm 👁 "Xem phiếu …". `billing-ledger` chờ mã `TT-….1` thay cho `THANHTOAN`.
+    - `receipt-page:84`, `payment-receipt-pdf:78`: DB local còn 3 iPad đã ghép (4234, 4324, Ipad 3), nên `SendIfFreeAsync` tự gửi phiếu mới tới iPad (logic cũ). Tạm thu hồi trong lúc chạy, sau đó trả lại → 10/10 xanh.
+  - `report.spec`: nới regex mã phiếu thu (THANHTOAN cũ hoặc TT- mới). 4 xanh; `report:294` vẫn đỏ có sẵn (tiêu đề Excel "Hình thức" từ 2eec1e9e), không do R-1389.
+- Mức retest: 3 (đổi quan hệ phiếu thu ↔ phiếu điều trị, mã phiếu thu, ledger và voucher dùng chung). Có migration — DbMigrator trước host.

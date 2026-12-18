@@ -1,5 +1,9 @@
 import dayjs from "dayjs";
-import type { VoucherDiscountType, VoucherScopeTarget } from "../api/voucherApi";
+import type {
+  VoucherDiscountBasis,
+  VoucherDiscountType,
+  VoucherScopeTarget,
+} from "../api/voucherApi";
 
 export interface VoucherFormValues {
   prefix?: string;
@@ -10,6 +14,8 @@ export interface VoucherFormValues {
   discountValue: number;
   maxDiscountAmount?: number | null;
   scopeTarget: VoucherScopeTarget;
+  /** "Cơ sở tính giảm giá" (F-101): what the % is taken of at payment time. */
+  discountBasis: VoucherDiscountBasis;
   targetIds: string[];
   minOrderValue?: number | null;
   startDate: dayjs.Dayjs;
@@ -50,6 +56,7 @@ export const VOUCHER_FORM_DEFAULTS: VoucherFormValues = {
   discountValue: 10,
   maxDiscountAmount: null,
   scopeTarget: "service",
+  discountBasis: "total_value",
   targetIds: [],
   minOrderValue: null,
   startDate: dayjs(),
@@ -74,6 +81,7 @@ export function pickBatchItemValues(v: VoucherFormValues): VoucherBatchItemValue
     discountValue: v.discountValue,
     maxDiscountAmount: v.maxDiscountAmount,
     scopeTarget: v.scopeTarget,
+    discountBasis: v.discountBasis,
     targetIds: v.targetIds,
     minOrderValue: v.minOrderValue,
     startDate: v.startDate,

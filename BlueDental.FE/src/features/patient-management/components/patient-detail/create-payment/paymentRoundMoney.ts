@@ -1,6 +1,15 @@
-import { PAYMENT_METHOD, type TreatmentServiceDto } from "@/features/treatment-management/api/treatmentPlanApi";
+import {
+  PAYMENT_METHOD,
+  type TreatmentServiceDto,
+} from "@/features/treatment-management/api/treatmentPlanApi";
 import { doctorDiscountOf, listAmount, slipVoucherOf } from "./paymentDialogModel";
-import { lineFigures, roundTaxOf, spreadAuto, type LineFigures, type RoundVoucherPrice } from "./paymentRounds";
+import {
+  lineFigures,
+  roundTaxOf,
+  spreadAuto,
+  type LineFigures,
+  type RoundVoucherPrice,
+} from "./paymentRounds";
 import type { PaymentFormState } from "./usePaymentFields";
 
 /**
@@ -40,7 +49,8 @@ interface Input {
   heldForPatient: number;
 }
 
-const sumOf = <T>(items: T[], pick: (item: T) => number) => items.reduce((sum, item) => sum + pick(item), 0);
+const sumOf = <T>(items: T[], pick: (item: T) => number) =>
+  items.reduce((sum, item) => sum + pick(item), 0);
 
 /**
  * The đợt's money as the server will work it out: each chosen line with this
@@ -60,7 +70,9 @@ export function roundMoney({ chosen, discounts, voucher, form, heldForPatient }:
    * It is also the ceiling: a figure typed earlier follows it down.
    */
   const autoDefault =
-    form.method === PAYMENT_METHOD.OutstandingDebt ? Math.min(Math.max(heldForPatient, 0), due) : due;
+    form.method === PAYMENT_METHOD.OutstandingDebt
+      ? Math.min(Math.max(heldForPatient, 0), due)
+      : due;
   const autoAmount = form.amount === undefined ? autoDefault : Math.min(form.amount, autoDefault);
 
   /**
@@ -74,9 +86,14 @@ export function roundMoney({ chosen, discounts, voucher, form, heldForPatient }:
   };
   const total = form.mode === "auto" ? autoAmount : sumOf(chosen, shareOf);
   const splits =
-    form.mode === "auto" ? spreadAuto(total, figures) : new Map(chosen.map((line) => [line.id, shareOf(line)]));
+    form.mode === "auto"
+      ? spreadAuto(total, figures)
+      : new Map(chosen.map((line) => [line.id, shareOf(line)]));
   const cashierDiscount = sumOf(figures, (item) => item.discount);
-  const afterDiscount = sumOf(figures, (item) => item.line.chargedAmount - item.discount - item.voucherShare);
+  const afterDiscount = sumOf(
+    figures,
+    (item) => item.line.chargedAmount - item.discount - item.voucherShare,
+  );
   const tax = sumOf(figures, (item) => item.tax);
 
   const totals: RoundTotals = {

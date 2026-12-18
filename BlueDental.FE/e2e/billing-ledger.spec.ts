@@ -109,11 +109,11 @@ test.describe("Tài chính → Thanh toán", () => {
     // Back on the plan, open the receipt and export it: "Đã thanh toán" at once (R-1367).
     await page.goBack();
     await expect(page).toHaveURL(/planTab=payment-v2/);
-    await paymentRow.getByRole("button", { name: written.code, exact: true }).click();
+    await paymentRow.getByRole("button", { name: `Xem phiếu ${written.code}`, exact: true }).click();
     await expectReceiptPage(page, written);
     const paid = await exportOnPaperInUi(page, written);
     receipt = { ...written, status: paid.status };
-    expect(receipt.code).toMatch(/^THANHTOAN/);
+    expect(receipt.code).toMatch(/^TT-\d{6}-\d{6}-\d{4}\.1$/);
 
     // To the list through the menu: same document, and the receipt is there.
     await openLedgerFromMenu(page);

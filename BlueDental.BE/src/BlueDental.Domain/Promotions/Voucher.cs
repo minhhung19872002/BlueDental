@@ -22,6 +22,9 @@ public class Voucher : FullAuditedAggregateRoot<Guid>
 
     public VoucherScopeTarget ScopeTarget { get; private set; }
 
+    /// <summary>"Cơ sở tính giảm giá" (F-101); a voucher made before it is <see cref="VoucherDiscountBasis.Remaining"/>.</summary>
+    public VoucherDiscountBasis DiscountBasis { get; private set; } = VoucherDiscountBasis.Remaining;
+
     private List<Guid> _targetIds = [];
     public IReadOnlyList<Guid> TargetIds => _targetIds;
 
@@ -78,7 +81,8 @@ public class Voucher : FullAuditedAggregateRoot<Guid>
         bool isDaysOfWeekLimited = false,
         List<int>? daysOfWeek = null,
         bool displayOnNfcDental = true,
-        string? description = null)
+        string? description = null,
+        VoucherDiscountBasis discountBasis = VoucherDiscountBasis.Remaining)
     {
         Check.NotNullOrWhiteSpace(code, nameof(code));
         Check.NotNullOrWhiteSpace(name, nameof(name));
@@ -100,6 +104,7 @@ public class Voucher : FullAuditedAggregateRoot<Guid>
 
         ValidateCustomerTargets(customerTargets);
         ValidateDaysOfWeek(daysOfWeek);
+        ValidateDiscountBasis(discountBasis);
 
         return new Voucher
         {
@@ -114,6 +119,7 @@ public class Voucher : FullAuditedAggregateRoot<Guid>
             MaxDiscountAmount = maxDiscountAmount,
             MinOrderValue = minOrderValue,
             ScopeTarget = scopeTarget,
+            DiscountBasis = discountBasis,
             _targetIds = targetIds ?? [],
             ValidFrom = validFrom,
             ValidTo = validTo,
@@ -185,6 +191,13 @@ public class Voucher : FullAuditedAggregateRoot<Guid>
         IsDaysOfWeekLimited = isDaysOfWeekLimited;
         _daysOfWeek = daysOfWeek ?? [];
         DisplayOnNfcDental = displayOnNfcDental;
+        return this;
+    }
+
+    public Voucher ChangeDiscountBasis(VoucherDiscountBasis discountBasis)
+    {
+        ValidateDiscountBasis(discountBasis);
+        DiscountBasis = discountBasis;
         return this;
     }
 
@@ -313,6 +326,13 @@ public class Voucher : FullAuditedAggregateRoot<Guid>
                 throw new BusinessException(BlueDentalDomainErrorCodes.Promotions.InvalidVoucherTransition,
                     $"Invalid customer target: {t}");
         }
+    }
+
+    private static void ValidateDiscountBasis(VoucherDiscountBasis basis)
+    {
+        if (!Enum.IsDefined(basis))
+            throw new BusinessException(BlueDentalDomainErrorCodes.Promotions.InvalidVoucherTransition,
+                $"Invalid discount basis: {basis}");
     }
 
     private static void ValidateDaysOfWeek(List<int>? days)

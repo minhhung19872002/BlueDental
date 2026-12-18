@@ -287,18 +287,27 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     {
         await _branchAccess.CheckAsync(input.ClinicBranchId);
 
-        if (input.TreatmentPlanId.HasValue)
+        var planIds = PlanIdsOf(input);
+        if (planIds.Count > 1 && input.Kind != PatientPaymentKind.Payment)
         {
-            await GuardPlanBelongsToPatientAsync(input.TreatmentPlanId.Value, input.PatientId);
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation,
+                "Only a payment covers several slips.");
         }
 
+        foreach (var planId in planIds)
+        {
+            await GuardPlanBelongsToPatientAsync(planId, input.PatientId);
+        }
+
+        var primaryPlanId = planIds.Count == 0 ? (Guid?)null : planIds[0];
         if (input.Kind == PatientPaymentKind.Refund)
         {
-            await GuardRefundFitsAsync(input);
+            await GuardRefundFitsAsync(input, primaryPlanId);
         }
 
         var allocation = await AllocateAsync(
-            new ReceiptContext(input.Kind, input.PatientId, input.TreatmentPlanId),
+            new ReceiptContext(input.Kind, input.PatientId, planIds),
             AllocationRequest.Of(input));
         var paidAt = input.PaidAt ?? Clock.Now;
         PatientPayment.EnsureNotAfterToday(paidAt, DateTimeOffset.UtcNow);
@@ -310,10 +319,10 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
             input.Kind,
             input.Method,
             input.Amount,
-            await GenerateCodeAsync(input.ClinicBranchId, input.Kind, input.TreatmentPlanId),
+            await GenerateCodeAsync(input.ClinicBranchId, input.Kind, input.PatientId, planIds),
             input.StaffId,
             paidAt,
-            input.TreatmentPlanId,
+            primaryPlanId,
             input.Note,
             input.PaymentAccountId,
             input.SplitMode,
@@ -337,11 +346,23 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
         return (await MapManyAsync([payment])).Single();
     }
 
-    /// <summary>The receipt a split is for; on a revise, also which one it is and the voucher it already holds.</summary>
+    /// <summary>
+    /// The slips a new receipt pays (F-101): the list when one is sent, the
+    /// single slip otherwise, the first one first and none twice.
+    /// </summary>
+    private static List<Guid> PlanIdsOf(RecordPatientPaymentDto input) =>
+        input.TreatmentPlanIds.Count > 0
+            ? input.TreatmentPlanIds.Distinct().ToList()
+            : input.TreatmentPlanId is { } planId ? [planId] : [];
+
+    /// <summary>
+    /// The receipt a split is for — the slips it pays (F-101), the first one
+    /// first; on a revise, also which receipt it is and the voucher it already holds.
+    /// </summary>
     private sealed record ReceiptContext(
         PatientPaymentKind Kind,
         Guid PatientId,
-        Guid? TreatmentPlanId,
+        IReadOnlyList<Guid> PlanIds,
         Guid? ReceiptId = null,
         Guid? HeldVoucherId = null);
 
@@ -378,7 +399,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     {
         var paying = receipt.Kind == PatientPaymentKind.Payment;
         if ((request.LineTerms.Count > 0 || request.VoucherId.HasValue)
-            && (!paying || !receipt.TreatmentPlanId.HasValue))
+            && (!paying || receipt.PlanIds.Count == 0))
         {
             throw new BusinessException(
                 BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation,
@@ -386,7 +407,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
         }
 
         // Money held for the patient is not against any service.
-        if (receipt.Kind == PatientPaymentKind.Prepaid || receipt.TreatmentPlanId is not { } planId)
+        if (receipt.Kind == PatientPaymentKind.Prepaid || receipt.PlanIds.Count == 0)
         {
             return ([], null);
         }
@@ -404,7 +425,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
                 "A receipt must name at least one service.");
         }
 
-        var (plan, before) = await SettlementOfAsync(planId);
+        var (plans, before) = await SettlementOfAsync(receipt.PlanIds);
 
         // Money going back out may not exceed what a line actually holds. Capping a
         // refund by "BE:PaymentKind:StillOwed" refused every refund on a line paid in full.
@@ -416,13 +437,13 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
             var refund = Spread(collected, chosen, request, refunding: true);
             return (chosen
                 .Where(refund.ContainsKey)
-                .Select(id => new PaymentLineDraft(id, refund[id]))
+                .Select(id => new PaymentLineDraft(id, refund[id]) { TreatmentPlanId = receipt.PlanIds[0] })
                 .ToList(), null);
         }
 
-        var round = new PaymentRound(plan, before, chosen, TermsOf(request.LineTerms));
+        var round = new PaymentRound(plans, before, chosen, TermsOf(request.LineTerms));
         var voucher = request.VoucherId is { } voucherId
-            ? await UseVoucherAsync(round, plan, receipt, voucherId)
+            ? await UseVoucherAsync(round, plans, receipt, voucherId)
             : null;
         return (round.Drafts(Spread(round.Caps(), chosen, request, refunding: false)), voucher);
     }
@@ -513,18 +534,35 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     /// <see cref="ISettleable"/> filter), so a pending receipt never blocks
     /// another and is re-checked when confirmed.
     /// </summary>
-    private async Task<(TreatmentPlan Plan, Dictionary<Guid, LineSettlement> Settled)> SettlementOfAsync(
-        Guid treatmentPlanId)
+    private async Task<(List<TreatmentPlan> Plans, Dictionary<Guid, LineSettlement> Settled)> SettlementOfAsync(
+        IReadOnlyList<Guid> treatmentPlanIds)
     {
         // WithDetails, or plan.Services comes back empty and every line reads
         // as owing nothing.
         var planQuery = await _planRepository.WithDetailsAsync(x => x.Services, x => x.AppliedVouchers);
-        var plan = planQuery.Single(x => x.Id == treatmentPlanId);
+        var found = planQuery.Where(x => treatmentPlanIds.Contains(x.Id)).ToList();
+        var plans = treatmentPlanIds
+            .Select(id => found.FirstOrDefault(plan => plan.Id == id)
+                ?? throw new BusinessException(
+                    BlueDentalDomainErrorCodes.TreatmentManagement.TreatmentPlanNotFound,
+                    "Treatment plan not found."))
+            .ToList();
 
+        // A receipt paying several slips (F-101) is found from each of them.
         var paymentQuery = await _repository.WithDetailsAsync(x => x.Lines);
-        var payments = paymentQuery.Where(payment => payment.TreatmentPlanId == treatmentPlanId).ToList();
+        var payments = paymentQuery.Where(PatientPayment.PaysAnyPlan(treatmentPlanIds)).ToList();
 
-        return (plan, LineSettlement.Of(plan, payments));
+        // Line ids are unique over every slip, so the settlements merge as they are.
+        var settled = new Dictionary<Guid, LineSettlement>();
+        foreach (var plan in plans)
+        {
+            foreach (var (lineId, settlement) in LineSettlement.Of(plan, payments))
+            {
+                settled[lineId] = settlement;
+            }
+        }
+
+        return (plans, settled);
     }
 
     /// <summary>
@@ -535,7 +573,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     /// </summary>
     private async Task<PaymentVoucherUse> UseVoucherAsync(
         PaymentRound round,
-        TreatmentPlan plan,
+        IReadOnlyList<TreatmentPlan> plans,
         ReceiptContext receipt,
         Guid voucherId)
     {
@@ -545,20 +583,22 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
                 "The picked voucher no longer exists.");
 
         var self = receipt.ReceiptId ?? Guid.Empty;
-        List<(Guid VoucherId, Guid? TreatmentPlanId)> onReceipts;
+        List<Guid> onReceipts;
+        List<Guid> onTheseSlips;
         // Every receipt still holding its use: pending and exported ones too,
         // but not a cancelled one — cancelling gave the use back.
         using (DataFilter.Disable<ISettleable>())
         {
             var paymentQuery = await _repository.GetQueryableAsync();
-            onReceipts = paymentQuery
+            var holding = paymentQuery
                 .Where(payment => payment.PatientId == receipt.PatientId
                     && payment.VoucherId != null
                     && payment.Status != PatientPaymentStatus.Cancelled
-                    && payment.Id != self)
-                .Select(payment => new { VoucherId = payment.VoucherId!.Value, payment.TreatmentPlanId })
-                .ToList()
-                .Select(use => (use.VoucherId, use.TreatmentPlanId))
+                    && payment.Id != self);
+            onReceipts = holding.Select(payment => payment.VoucherId!.Value).ToList();
+            onTheseSlips = holding
+                .Where(PatientPayment.PaysAnyPlan(receipt.PlanIds))
+                .Select(payment => payment.VoucherId!.Value)
                 .ToList();
         }
 
@@ -567,10 +607,10 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
             .Where(slip => slip.PatientId == receipt.PatientId)
             .SelectMany(slip => slip.AppliedVouchers)
             .Count(applied => applied.VoucherId == voucherId);
-        var priorUses = onSlips + onReceipts.Count(use => use.VoucherId == voucherId);
+        var priorUses = onSlips + onReceipts.Count(id => id == voucherId);
 
-        var alongsideIds = plan.AppliedVouchers.Select(applied => applied.VoucherId)
-            .Concat(onReceipts.Where(use => use.TreatmentPlanId == plan.Id).Select(use => use.VoucherId))
+        var alongsideIds = plans.SelectMany(plan => plan.AppliedVouchers).Select(applied => applied.VoucherId)
+            .Concat(onTheseSlips)
             .Distinct()
             .ToList();
         List<Voucher> alongside = alongsideIds.Count == 0
@@ -583,7 +623,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
             ClinicCalendar.DateOf(Clock.Now.ToUniversalTime()),
             priorUses,
             alongside,
-            await ServiceGroupsAsync(plan),
+            await ServiceGroupsAsync(plans),
             held);
         if (!held)
         {
@@ -594,9 +634,9 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     }
 
     /// <summary>A service voucher may name the group instead of the service (R-949).</summary>
-    private async Task<Dictionary<Guid, Guid>> ServiceGroupsAsync(TreatmentPlan plan)
+    private async Task<Dictionary<Guid, Guid>> ServiceGroupsAsync(IReadOnlyList<TreatmentPlan> plans)
     {
-        var serviceIds = plan.Services.Select(s => s.ServiceId).Distinct().ToList();
+        var serviceIds = plans.SelectMany(plan => plan.Services).Select(s => s.ServiceId).Distinct().ToList();
         using (DataFilter.Disable<ISoftDelete>())
         {
             var catalogQuery = await _catalog.GetQueryableAsync();
@@ -718,21 +758,22 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
 
     private async Task GuardLinesStillOwedAsync(PatientPayment payment)
     {
-        if (payment.TreatmentPlanId is not { } planId || payment.Lines.Count == 0)
+        if (payment.PlanIds.Count == 0 || payment.Lines.Count == 0)
         {
             return;
         }
 
         var refunding = payment.Kind == PatientPaymentKind.Refund;
-        TreatmentPlan plan;
+        List<TreatmentPlan> plans;
         Dictionary<Guid, LineSettlement> settled;
         using (DataFilter.Enable<ISettleable>())
         {
-            (plan, settled) = await SettlementOfAsync(planId);
+            (plans, settled) = await SettlementOfAsync(payment.PlanIds);
         }
 
         foreach (var lines in payment.Lines.GroupBy(line => line.TreatmentServiceId))
         {
+            var plan = plans.FirstOrDefault(slip => slip.Services.Any(line => line.Id == lines.Key)) ?? plans[0];
             var service = plan.Services.FirstOrDefault(line => line.Id == lines.Key);
             var before = settled.GetValueOrDefault(lines.Key, LineSettlement.None);
             // TN giảm and the voucher (P2910) come off what the line still owes
@@ -752,6 +793,23 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
 
     private async Task ReviseAsync(PatientPayment payment, UpdatePatientPaymentDto input)
     {
+        // F-101: the dialog may add or drop slips; none sent keeps the ones it
+        // pays. The code keeps its ".y" as written — it may already be printed.
+        var planIds = input.TreatmentPlanIds.Count > 0
+            ? input.TreatmentPlanIds.Distinct().ToList()
+            : payment.PlanIds.ToList();
+        if (planIds.Count > 1 && payment.Kind != PatientPaymentKind.Payment)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation,
+                "Only a payment covers several slips.");
+        }
+
+        foreach (var planId in planIds.Except(payment.PlanIds))
+        {
+            await GuardPlanBelongsToPatientAsync(planId, payment.PatientId);
+        }
+
         // A voucher taken off or swapped gives its use back; one kept keeps it.
         var heldVoucherId = payment.VoucherId;
         if (heldVoucherId.HasValue && heldVoucherId != input.VoucherId)
@@ -766,7 +824,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
         using (DataFilter.Enable<ISettleable>())
         {
             allocation = await AllocateAsync(
-                new ReceiptContext(payment.Kind, payment.PatientId, payment.TreatmentPlanId, payment.Id, heldVoucherId),
+                new ReceiptContext(payment.Kind, payment.PatientId, planIds, payment.Id, heldVoucherId),
                 AllocationRequest.Of(input));
         }
 
@@ -928,7 +986,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     /// </summary>
     private async Task GuardRefundsStillCoveredAsync(PatientPayment payment)
     {
-        if (payment.TreatmentPlanId is not { } planId || payment.Lines.Count == 0)
+        if (payment.PlanIds.Count == 0 || payment.Lines.Count == 0)
         {
             return;
         }
@@ -938,7 +996,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
         using (DataFilter.Enable<ISettleable>())
         using (DataFilter.Enable<ISoftDelete>())
         {
-            (_, settled) = await SettlementOfAsync(planId);
+            (_, settled) = await SettlementOfAsync(payment.PlanIds);
         }
 
         // Only money was refunded, never relief (P2910).
@@ -979,7 +1037,7 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
         if (input.PatientId.HasValue)
             query = query.Where(x => x.PatientId == input.PatientId.Value);
         if (input.TreatmentPlanId.HasValue)
-            query = query.Where(x => x.TreatmentPlanId == input.TreatmentPlanId.Value);
+            query = query.Where(PatientPayment.PaysPlan(input.TreatmentPlanId.Value));
         if (input.Kind.HasValue)
             query = query.Where(x => x.Kind == input.Kind.Value);
         if (input.FromDate.HasValue)
@@ -1007,15 +1065,18 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     }
 
     /// <summary>A refund can never give back more than the slip has taken in.</summary>
-    private async Task GuardRefundFitsAsync(RecordPatientPaymentDto input)
+    private async Task GuardRefundFitsAsync(RecordPatientPaymentDto input, Guid? planId)
     {
         var existing = await QueryAsync(new GetPatientPaymentListInput
         {
             PatientId = input.PatientId,
-            TreatmentPlanId = input.TreatmentPlanId
+            TreatmentPlanId = planId
         });
 
-        var net = existing.Sum(x => x.SignedAmount);
+        // A receipt paying several slips (F-101) counts only its part on this one.
+        var net = planId is { } slip
+            ? existing.Sum(x => Math.Sign(x.SignedAmount) * x.AmountForPlan(slip))
+            : existing.Sum(x => x.SignedAmount);
         if (input.Amount > net)
         {
             throw new BusinessException(
@@ -1025,33 +1086,46 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
     }
 
     /// <summary>
-    /// Per-branch, per-year, per-kind sequence, plus the slip's code for a
-    /// payment — see <see cref="PatientPayment.FormatCode"/>.
+    /// A payment: <c>TT-YYMMDD-{6 số mã BN}-xxxx.y</c> (F-101, see
+    /// <see cref="PatientPayment.FormatPaymentCode"/>), numbered per day over
+    /// every branch. A refund or held money: per-branch, per-year, per-kind
+    /// sequence — see <see cref="PatientPayment.FormatCode"/>.
     /// </summary>
-    private async Task<string> GenerateCodeAsync(Guid clinicBranchId, PatientPaymentKind kind, Guid? treatmentPlanId)
+    private async Task<string> GenerateCodeAsync(
+        Guid clinicBranchId,
+        PatientPaymentKind kind,
+        Guid patientId,
+        IReadOnlyCollection<Guid> planIds)
     {
-        var year = Clock.Now.Year;
         // A cancelled receipt keeps its number: the next one must not reuse it.
         using var cancelled = DataFilter.Disable<ISoftDelete>();
         // Nor may a receipt still waiting for its money.
         using var pending = DataFilter.Disable<ISettleable>();
         var query = await _repository.GetQueryableAsync();
+
+        if (kind == PatientPaymentKind.Payment)
+        {
+            var day = ClinicCalendar.DateOf(Clock.Now.ToUniversalTime());
+            // Two receipts written at once wait for each other here, so the
+            // second reads the number the first committed.
+            await LazyServiceProvider.LazyGetRequiredService<IPaymentCodeLock>().WaitForDayAsync(day);
+            var prefix = PatientPayment.DayCodePrefix(day);
+            var taken = query.Where(x => x.Code.StartsWith(prefix)).Select(x => x.Code).ToList();
+            var next = taken.Select(PatientPayment.DaySequenceOf).Max() is { } highest ? highest + 1 : 1;
+
+            var patients = await LazyServiceProvider.LazyGetRequiredService<IRepository<Patient, Guid>>()
+                .GetQueryableAsync();
+            var patientCode = patients.Where(x => x.Id == patientId).Select(x => x.PatientCode).FirstOrDefault();
+            return PatientPayment.FormatPaymentCode(day, patientCode ?? string.Empty, next, Math.Max(1, planIds.Count));
+        }
+
+        var year = Clock.Now.Year;
         var sequence = query.Count(x =>
             x.ClinicBranchId == clinicBranchId
             && x.Kind == kind
             && x.CreationTime.Year == year) + 1;
 
-        string? planCode = null;
-        if (treatmentPlanId.HasValue)
-        {
-            var plans = await _planRepository.GetQueryableAsync();
-            planCode = plans
-                .Where(x => x.Id == treatmentPlanId.Value)
-                .Select(x => x.Code)
-                .FirstOrDefault();
-        }
-
-        return PatientPayment.FormatCode(kind, sequence, year, planCode);
+        return PatientPayment.FormatCode(kind, sequence, year);
     }
 
     private async Task<List<PatientPaymentDto>> MapManyAsync(IReadOnlyCollection<PatientPayment> items)
@@ -1068,8 +1142,8 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
         var users = await _userRepository.GetListByIdsAsync(staffIds);
         var staffNames = users.ToDictionary(u => u.Id, u => u.Name ?? u.UserName);
 
-        var planIds = items.Where(x => x.TreatmentPlanId.HasValue)
-            .Select(x => x.TreatmentPlanId!.Value)
+        var planIds = items.SelectMany(x => x.PlanIds)
+            .Concat(items.Where(x => x.TreatmentPlanId.HasValue).Select(x => x.TreatmentPlanId!.Value))
             .Distinct()
             .ToList();
 
@@ -1081,8 +1155,8 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
         // A line written before P2910 (and every refund line) has no VAT of its
         // own: it is split out of the money at the service's rate, as before.
         var unsplitPlanIds = items
-            .Where(x => x.TreatmentPlanId.HasValue && x.Lines.Any(line => line.TaxAmount == null))
-            .Select(x => x.TreatmentPlanId!.Value)
+            .Where(x => x.Lines.Any(line => line.TaxAmount == null))
+            .SelectMany(x => x.PlanIds)
             .Distinct()
             .ToList();
         var services = unsplitPlanIds.Count == 0
@@ -1134,6 +1208,13 @@ public class PatientPaymentAppService : BlueDentalAppService, IPatientPaymentApp
                 && planCodes.TryGetValue(x.TreatmentPlanId.Value, out var code)
                     ? code
                     : null,
+            TreatmentPlans = x.PlanIds
+                .Select(planId => new PatientPaymentPlanDto
+                {
+                    Id = planId,
+                    Code = planCodes.GetValueOrDefault(planId, string.Empty)
+                })
+                .ToList(),
             CreationTime = x.CreationTime,
             CreatorId = x.CreatorId,
             LastModificationTime = x.LastModificationTime,

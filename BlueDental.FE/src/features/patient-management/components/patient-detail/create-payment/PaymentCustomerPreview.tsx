@@ -39,7 +39,8 @@ export function PaymentCustomerPreview({ payment }: { payment: PaymentForm }) {
           return (
             <li key={line.id}>
               <span>
-                {receiptNameToSend(terms.appliedOf(line.id), plain, rounds.roundOf(line.id)) ?? plain}
+                {receiptNameToSend(terms.appliedOf(line.id), plain, rounds.roundOf(line.id)) ??
+                  plain}
                 {note ? <small>{note}</small> : null}
               </span>
               <b>{formatMoneyUnit(money.amountOf(line.id))}</b>
@@ -47,7 +48,11 @@ export function PaymentCustomerPreview({ payment }: { payment: PaymentForm }) {
           );
         })}
       </ul>
-      <Fact label={t("Patient:Payment:CollectNow")} value={formatMoneyUnit(money.total)} tone="strong" />
+      <Fact
+        label={t("Patient:Payment:CollectNow")}
+        value={formatMoneyUnit(money.total)}
+        tone="strong"
+      />
       <Fact label={t("Patient:Payment:DebtAfter")} value={formatMoneyUnit(money.after)} />
     </section>
   );

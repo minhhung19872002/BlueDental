@@ -1,39 +1,47 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Button, Checkbox, Input } from "antd";
 import { FileSearchOutlined, FileTextOutlined, SearchOutlined } from "@ant-design/icons";
 import { t } from "@/lib/i18n";
 import { matchesSearch } from "@/utils/foldForSearch";
-import { ServiceCard } from "./ServiceCard";
+import { PaymentSlipGroup } from "./PaymentSlipGroup";
 import type { PaymentForm } from "./usePaymentForm";
 
-/** "Dịch vụ": the chosen slip's services that still owe money. */
+/**
+ * "2. Dịch vụ theo từng phiếu" (F-101): each chosen slip's services that still
+ * owe money, a folding group per slip. A newly ticked slip opens its group.
+ */
 export function PaymentServiceList({ payment }: { payment: PaymentForm }) {
-  const { lines, form } = payment;
-  const slipCode = payment.slip?.code ?? null;
+  const { groups, lines, form } = payment;
   const [searching, setSearching] = useState(false);
   const [keyword, setKeyword] = useState("");
-  const visible = useMemo(() => {
-    return lines.filter((line) => matchesSearch(line.serviceName ?? line.code, keyword));
-  }, [keyword, lines]);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const pickedCount = lines.filter((line) => form.picked.includes(line.id)).length;
+  const anySlip = groups.length > 0;
+
+  const setOpen = (slipId: string, open: boolean) =>
+    setFolded((current) => {
+      const next = new Set(current);
+      if (open) next.delete(slipId);
+      else next.add(slipId);
+      return next;
+    });
 
   return (
     <section>
       <h4 className="pd-newpay-head pd-newpay-head--split">
         <span>
           <FileTextOutlined /> {t("Patient:Payment:ServiceHeader")}
-          {slipCode ? <span className="pd-newpay-slipchip">{slipCode}</span> : null}
           <Button
             type="text"
             className="pd-newpay-search"
             icon={<SearchOutlined />}
             aria-label={t("Patient:Payment:SearchService")}
             aria-expanded={searching}
-            disabled={!slipCode}
+            disabled={!anySlip}
             onClick={() => setSearching((on) => !on)}
           />
         </span>
-        {slipCode ? (
+        {anySlip ? (
           <Checkbox
             checked={lines.length > 0 && pickedCount === lines.length}
             indeterminate={pickedCount > 0 && pickedCount < lines.length}
@@ -45,7 +53,7 @@ export function PaymentServiceList({ payment }: { payment: PaymentForm }) {
         ) : null}
       </h4>
 
-      {searching && slipCode ? (
+      {searching && anySlip ? (
         <Input
           autoFocus
           allowClear
@@ -57,22 +65,29 @@ export function PaymentServiceList({ payment }: { payment: PaymentForm }) {
         />
       ) : null}
 
-      {!slipCode ? (
+      {anySlip ? (
+        <div className="pd-newpay-groups">
+          {groups.map((group) => (
+            <PaymentSlipGroup
+              key={group.slip.id}
+              payment={payment}
+              group={group}
+              visible={group.lines.filter((line) =>
+                matchesSearch(line.serviceName ?? line.code, keyword),
+              )}
+              open={!folded.has(group.slip.id)}
+              onOpenChange={(open) => setOpen(group.slip.id, open)}
+            />
+          ))}
+        </div>
+      ) : (
         <div className="pd-newpay-noslip">
           <FileSearchOutlined />
           <b>{t("Patient:Payment:NoSlipTitle")}</b>
           <span>{t("Patient:Payment:NoSlipHint")}</span>
         </div>
-      ) : lines.length === 0 ? (
-        <p className="pd-newpay-empty">{t("Patient:Payment:NoServices")}</p>
-      ) : (
-        <ul className="pd-newpay-lines">
-          {visible.map((line) => (
-            <ServiceCard key={line.id} payment={payment} line={line} />
-          ))}
-        </ul>
       )}
-      {slipCode && pickedCount === 0 ? (
+      {anySlip && pickedCount === 0 ? (
         <p className="pd-newpay-error">{t("Patient:Payment:SelectMinOne")}</p>
       ) : null}
     </section>

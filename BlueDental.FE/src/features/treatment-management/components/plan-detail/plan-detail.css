@@ -1180,19 +1180,15 @@ a.pdt-crumb:hover {
 .tp-eye.pdt-line-restore {
   color: var(--tp-blue);
 }
-/* The receipt code on the Thanh toán tab opens its Phiếu thu page. */
-.pdt-code-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--bd-blue);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
+/* "Thanh toán" of a receipt over several slips (F-101): this slip's part, its total under it. */
+.pdt-amount-split {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
-.pdt-code-link:hover {
-  text-decoration: underline;
+.pdt-amount-split small {
+  color: var(--bd-muted);
+  font-size: 12px;
 }
 /* ── E-invoice under a receipt's status: pill, number, refresh, PDF ── */
 .pdt-status-cell {

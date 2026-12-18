@@ -4,6 +4,7 @@ import type { FormInstance } from "antd";
 import { t } from "@/lib/i18n";
 import { CurrencyInput } from "@/components/CurrencyInput";
 import { FloatingField } from "@/components/FloatingField";
+import { DISCOUNT_BASIS_CONFIG, type VoucherDiscountBasis } from "../api/voucherApi";
 import type { VoucherFormValues } from "../types/voucherForm";
 import { VoucherServicePicker } from "./VoucherServicePicker";
 import { UnlimitedCheckbox } from "./UnlimitedCheckbox";
@@ -55,6 +56,8 @@ function DayChipsInput({ value, onChange, disabled }: DayChipsProps) {
 interface Props {
   form: FormInstance<VoucherFormValues>;
 }
+
+const BASIS_OPTIONS: VoucherDiscountBasis[] = ["total_value", "remaining"];
 
 export function VoucherFormFields({ form }: Props) {
   const discountType = Form.useWatch("discountType", form) ?? "percentage";
@@ -123,17 +126,37 @@ export function VoucherFormFields({ form }: Props) {
         )}
       </div>
 
-      {/* ── Scope ── */}
-      <div className="voucher-scope-label">
-        {t("Voucher:ScopeLabel")} <span className="voucher-required-star">*</span>
-      </div>
-      <div className="voucher-scope-bar">
-        <Form.Item name="scopeTarget" noStyle>
-          <Radio.Group>
-            <Radio value="service">{t("Voucher:ScopeService")}</Radio>
-            <Radio value="treatment">{t("Voucher:ScopeTreatment")}</Radio>
-          </Radio.Group>
-        </Form.Item>
+      {/* ── Scope + discount basis (F-101) ── */}
+      <div className="voucher-scope-row">
+        <div>
+          <div className="voucher-scope-label">
+            {t("Voucher:ScopeLabel")} <span className="voucher-required-star">*</span>
+          </div>
+          <div className="voucher-scope-bar">
+            <Form.Item name="scopeTarget" noStyle>
+              <Radio.Group>
+                <Radio value="service">{t("Voucher:ScopeService")}</Radio>
+                <Radio value="treatment">{t("Voucher:ScopeTreatment")}</Radio>
+              </Radio.Group>
+            </Form.Item>
+          </div>
+        </div>
+        <div>
+          <div className="voucher-scope-label">
+            {t("Voucher:Basis")} <span className="voucher-required-star">*</span>
+          </div>
+          <div className="voucher-scope-bar">
+            <Form.Item name="discountBasis" noStyle>
+              <Radio.Group>
+                {BASIS_OPTIONS.map((basis) => (
+                  <Radio key={basis} value={basis}>
+                    {DISCOUNT_BASIS_CONFIG[basis].label()}
+                  </Radio>
+                ))}
+              </Radio.Group>
+            </Form.Item>
+          </div>
+        </div>
       </div>
 
       {scopeTarget === "service" && <VoucherServicePicker form={form} />}

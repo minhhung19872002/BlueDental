@@ -464,6 +464,13 @@ public static class BlueDentalDomainErrorCodes
         /// Hoàn thành is ticked: un-tick it first (owner 2026-12-12, R-1386).
         /// </summary>
         public const string StageCompletedLocked = "BlueDental:Treatment:0069";
+
+        /// <summary>
+        /// "Xoá phiếu điều trị" on a slip one of whose receipts also pays another
+        /// slip (F-101): deleting it would take the other slip's money with it —
+        /// cancel that receipt first.
+        /// </summary>
+        public const string PlanOnSharedReceipt = "BlueDental:Treatment:0070";
     }
 
     public static class Billing

@@ -1,7 +1,6 @@
 import { useCurrentBranchId } from "@/lib/clinicBranch";
-import { BillingPage, type LedgerRowDialogs } from "@/features/billing/pages/BillingPage";
-import { InvoiceModal } from "@/features/treatment-management/components/InvoiceModal";
-import { PlanReceiptViewer } from "@/features/treatment-management/components/plan-detail/PlanReceiptViewer";
+import { BillingPage } from "@/features/billing/pages/BillingPage";
+import { receiptRowDialogs } from "@/features/treatment-management/components/plan-detail/receiptRowDialogs";
 
 /**
  * /billing — Tài chính → Thanh toán, with the plan's own receipt sheet and
@@ -10,22 +9,5 @@ import { PlanReceiptViewer } from "@/features/treatment-management/components/pl
  */
 export function BillingRoute() {
   const branchId = useCurrentBranchId();
-
-  const dialogs: LedgerRowDialogs = {
-    renderReceipt: (row, onClose) =>
-      row.treatmentPlanId && (
-        <PlanReceiptViewer
-          paymentId={row.id}
-          patientId={row.patientId}
-          treatmentPlanId={row.treatmentPlanId}
-          branchId={branchId}
-          onClose={onClose}
-        />
-      ),
-    renderEInvoice: (row, onClose) => (
-      <InvoiceModal open source={{ patientPaymentId: row.id }} onClose={onClose} />
-    ),
-  };
-
-  return <BillingPage dialogs={dialogs} />;
+  return <BillingPage dialogs={receiptRowDialogs(branchId)} />;
 }

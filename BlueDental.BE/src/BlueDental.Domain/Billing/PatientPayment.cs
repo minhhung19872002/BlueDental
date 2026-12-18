@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -25,7 +26,13 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
     public Guid PatientId { get; private set; }
     public Guid ClinicBranchId { get; private set; }
 
-    /// <summary>Slip this money is for. Null means it is held for the patient.</summary>
+    /// <summary>
+    /// Slip this money is for. Null means it is held for the patient. Since
+    /// F-101 a payment may cover lines of several slips — each line names its
+    /// own (<see cref="PatientPaymentLine.TreatmentPlanId"/>) and this is the
+    /// first of them, the one the receipt opens on. Read a receipt's slips
+    /// through <see cref="PlanIds"/>, <see cref="Pays"/> and <see cref="AmountForPlan"/>.
+    /// </summary>
     public Guid? TreatmentPlanId { get; private set; }
 
     /// <summary>
@@ -302,8 +309,29 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
                 "A voucher share needs the voucher it comes from, and a voucher must take something off.");
         }
 
+        var stamped = lines
+            .Select(line => line.TreatmentPlanId.HasValue ? line : line with { TreatmentPlanId = TreatmentPlanId })
+            .ToList();
+        var planIds = stamped.Select(line => line.TreatmentPlanId).Distinct().ToList();
+        // Only a payment pays several slips (F-101); a refund gives back one
+        // slip's money, and a line always sits on a slip when the receipt has one.
+        if (TreatmentPlanId.HasValue
+            && (planIds.Contains(null) || (Kind != PatientPaymentKind.Payment && planIds.Any(id => id != TreatmentPlanId))))
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation,
+                "Only a payment covers lines of several slips.");
+        }
+
+        // The receipt opens on a slip it pays: a revise that drops every line
+        // of the first slip moves it to the next one's.
+        if (stamped.Count > 0 && !planIds.Contains(TreatmentPlanId))
+        {
+            TreatmentPlanId = stamped[0].TreatmentPlanId;
+        }
+
         _lines.Clear();
-        foreach (var line in lines)
+        foreach (var line in stamped)
         {
             _lines.Add(new PatientPaymentLine(lineIdFactory?.Invoke() ?? Guid.NewGuid(), line));
         }
@@ -389,7 +417,9 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
             }
 
             _lines.Remove(line);
-            _lines.Add(new PatientPaymentLine(lineIdFactory(), toServiceId, take));
+            _lines.Add(new PatientPaymentLine(
+                lineIdFactory(),
+                new PaymentLineDraft(toServiceId, take) { TreatmentPlanId = line.TreatmentPlanId }));
 
             // The stored VAT was the old line's; both pieces back theirs out again.
             var left = line.ToDraft() with { Amount = line.Amount - take, TaxAmount = null };
@@ -403,6 +433,49 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
 
         return moved;
     }
+
+    /// <summary>
+    /// The slips this receipt pays (F-101): its lines' slips in the order they
+    /// first appear, or its own slip when it has no lines (a receipt written
+    /// before lines existed, or money held for the patient: none).
+    /// </summary>
+    public IReadOnlyList<Guid> PlanIds =>
+        _lines.Count == 0
+            ? TreatmentPlanId is { } own ? [own] : []
+            : _lines.Where(line => line.TreatmentPlanId.HasValue)
+                .Select(line => line.TreatmentPlanId!.Value)
+                .Distinct()
+                .ToList();
+
+    /// <summary>Whether this receipt pays anything on <paramref name="planId"/>.</summary>
+    public bool Pays(Guid planId) =>
+        TreatmentPlanId == planId || _lines.Any(line => line.TreatmentPlanId == planId);
+
+    /// <summary>
+    /// The part of <see cref="Amount"/> that went to <paramref name="planId"/>:
+    /// the sum of its lines on that slip, or the whole amount on a receipt
+    /// without lines that belongs to it.
+    /// </summary>
+    public decimal AmountForPlan(Guid planId) =>
+        _lines.Count == 0
+            ? TreatmentPlanId == planId ? Amount : 0m
+            : _lines.Where(line => line.TreatmentPlanId == planId).Sum(line => line.Amount);
+
+    /// <summary>What this receipt let off <paramref name="planId"/>'s lines without money (TN giảm + voucher).</summary>
+    public decimal ReliefForPlan(Guid planId) =>
+        _lines.Where(line => line.TreatmentPlanId == planId).Sum(line => line.Relief);
+
+    /// <summary>
+    /// <see cref="Pays"/> as a query filter, for EF: the receipt's own slip or
+    /// any of its lines' (F-101).
+    /// </summary>
+    public static Expression<Func<PatientPayment, bool>> PaysPlan(Guid planId) =>
+        p => p.TreatmentPlanId == planId || p.Lines.Any(line => line.TreatmentPlanId == planId);
+
+    /// <summary><see cref="PaysPlan"/> for any of <paramref name="planIds"/>.</summary>
+    public static Expression<Func<PatientPayment, bool>> PaysAnyPlan(IReadOnlyCollection<Guid> planIds) =>
+        p => (p.TreatmentPlanId.HasValue && planIds.Contains(p.TreatmentPlanId.Value))
+            || p.Lines.Any(line => line.TreatmentPlanId.HasValue && planIds.Contains(line.TreatmentPlanId.Value));
 
     /// <summary>What this receipt put against one service line.</summary>
     public decimal AmountFor(Guid treatmentServiceId) =>
@@ -439,6 +512,46 @@ public class PatientPayment : FullAuditedAggregateRoot<Guid>, ISettleable
         return kind == PatientPaymentKind.Refund
             ? $"HOANTIEN-{sequence:D2}/{year}"
             : $"TAMUNG-{sequence:D2}/{year}";
+    }
+
+    /// <summary>
+    /// The payment code since F-101 (BA 2026-12-18): <c>TT-YYMMDD-{6 số mã
+    /// BN}-xxxx.y</c>, e.g. <c>TT-261218-262109-0001.2</c> — the day it was
+    /// written (VN), the last six digits of the patient code (zero-padded when
+    /// it has fewer), the day's number counted over every branch and patient,
+    /// and how many slips it pays. Refunds and held money keep <see cref="FormatCode"/>.
+    /// </summary>
+    public static string FormatPaymentCode(DateOnly day, string patientCode, int daySequence, int slipCount)
+    {
+        if (daySequence < 1 || slipCount < 1)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation,
+                "A payment code counts from 1 and names at least one slip.");
+        }
+
+        var digits = new string((patientCode ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+        var patient = digits.Length >= 6 ? digits[^6..] : digits.PadLeft(6, '0');
+        return $"{DayCodePrefix(day)}{patient}-{daySequence:D4}.{slipCount}";
+    }
+
+    /// <summary>What every payment code written on <paramref name="day"/> starts with.</summary>
+    public static string DayCodePrefix(DateOnly day) =>
+        $"TT-{day.ToString("yyMMdd", System.Globalization.CultureInfo.InvariantCulture)}-";
+
+    /// <summary>The day's number in a <see cref="FormatPaymentCode"/> code, or null for any other code.</summary>
+    public static int? DaySequenceOf(string code)
+    {
+        var parts = (code ?? string.Empty).Split('-');
+        if (parts.Length != 4 || parts[0] != "TT")
+        {
+            return null;
+        }
+
+        var number = parts[3].Split('.')[0];
+        return int.TryParse(number, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var sequence)
+            ? sequence
+            : null;
     }
 
     public PatientPayment RequestRedInvoice(bool requested)

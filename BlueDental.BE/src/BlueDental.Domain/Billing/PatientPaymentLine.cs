@@ -29,6 +29,14 @@ public class PatientPaymentLine : Entity<Guid>
     public Guid TreatmentServiceId { get; private set; }
 
     /// <summary>
+    /// The slip the service line is on (F-101): one receipt may pay lines of
+    /// several slips. Stamped from the receipt's own slip when the draft names
+    /// none; null only on a line of a receipt with no slip. Backfilled from the
+    /// receipt by migration MultiSlipReceiptsF101.
+    /// </summary>
+    public Guid? TreatmentPlanId { get; private set; }
+
+    /// <summary>
     /// The money this line takes of the receipt total. Zero only on a line the
     /// receipt settles wholly by <see cref="Relief"/>.
     /// </summary>
@@ -97,6 +105,7 @@ public class PatientPaymentLine : Entity<Guid>
         }
 
         TreatmentServiceId = draft.TreatmentServiceId;
+        TreatmentPlanId = draft.TreatmentPlanId;
         Amount = draft.Amount;
         ReceiptName = Trimmed(draft.ReceiptName, nameof(draft.ReceiptName), MaxReceiptNameLength);
         CashierDiscount = draft.CashierDiscount;
@@ -112,6 +121,7 @@ public class PatientPaymentLine : Entity<Guid>
     internal PaymentLineDraft ToDraft() =>
         new(TreatmentServiceId, Amount)
         {
+            TreatmentPlanId = TreatmentPlanId,
             ReceiptName = ReceiptName,
             CashierDiscount = CashierDiscount,
             CashierDiscountReason = CashierDiscountReason,
@@ -129,6 +139,9 @@ public class PatientPaymentLine : Entity<Guid>
 /// </summary>
 public sealed record PaymentLineDraft(Guid TreatmentServiceId, decimal Amount)
 {
+    /// <summary>The slip of the service line (F-101); null = the receipt's own slip.</summary>
+    public Guid? TreatmentPlanId { get; init; }
+
     public string? ReceiptName { get; init; }
 
     public decimal CashierDiscount { get; init; }

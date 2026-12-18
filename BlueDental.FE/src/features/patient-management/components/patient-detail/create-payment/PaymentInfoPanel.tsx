@@ -1,7 +1,10 @@
 import { Input } from "antd";
 import { DollarOutlined } from "@ant-design/icons";
 import { FloatingLabel } from "@/components/FloatingLabel";
-import type { PaymentAccountKindCode, PaymentAccountOption } from "@/hooks/usePaymentAccountOptions";
+import type {
+  PaymentAccountKindCode,
+  PaymentAccountOption,
+} from "@/hooks/usePaymentAccountOptions";
 import { t } from "@/lib/i18n";
 import { PaymentAmountInput } from "./PaymentAmountInput";
 import { PaymentCollectBox } from "./PaymentCollectBox";
@@ -47,7 +50,12 @@ export function PaymentInfoPanel({ payment, heldForPatient, accountKind, account
         <div className="pd-newpay-modes">
           {MODE_KEYS.map(([key, label]) => (
             <label key={key} className={form.mode === key ? "active" : undefined}>
-              <input type="radio" name="pd-split-mode" checked={form.mode === key} onChange={() => update({ mode: key })} />
+              <input
+                type="radio"
+                name="pd-split-mode"
+                checked={form.mode === key}
+                onChange={() => update({ mode: key })}
+              />
               <span className="pd-newpay-radio" />
               {t(label)}
             </label>
@@ -56,7 +64,9 @@ export function PaymentInfoPanel({ payment, heldForPatient, accountKind, account
         <PaymentAmountInput payment={payment} />
         <PaymentVoucherPicker voucher={payment.voucher} />
         <PaymentCollectBox money={money} />
-        {money.overpaid ? <p className="pd-newpay-error">{t("Patient:Payment:AmountExceedsBalance")}</p> : null}
+        {money.overpaid ? (
+          <p className="pd-newpay-error">{t("Patient:Payment:AmountExceedsBalance")}</p>
+        ) : null}
         <div className="pd-newpay-notewrap">
           <FloatingLabel label={t("Patient:Payment:NoteLabel")} floated={form.note.length > 0}>
             <Input.TextArea

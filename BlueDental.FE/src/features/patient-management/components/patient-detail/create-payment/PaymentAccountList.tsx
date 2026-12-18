@@ -20,7 +20,9 @@ export function PaymentAccountList({ kind, accounts, value, onChange }: Props) {
       <div className="pd-newpay-acchead">
         <span>{t("Patient:Payment:Select")}</span>
         <span>{bank ? t("Patient:Payment:BankName") : t("Patient:Payment:MomoPhone")}</span>
-        <span>{bank ? t("Patient:Payment:AccountNumber") : t("Patient:Payment:AccountHolder")}</span>
+        <span>
+          {bank ? t("Patient:Payment:AccountNumber") : t("Patient:Payment:AccountHolder")}
+        </span>
       </div>
       {accounts.length === 0 ? (
         <p className="pd-newpay-empty">

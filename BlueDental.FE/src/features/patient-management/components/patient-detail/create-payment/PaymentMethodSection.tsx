@@ -13,7 +13,10 @@ import {
   paymentMethodLabels,
   type PaymentMethodKind,
 } from "@/features/treatment-management/api/treatmentPlanApi";
-import type { PaymentAccountKindCode, PaymentAccountOption } from "@/hooks/usePaymentAccountOptions";
+import type {
+  PaymentAccountKindCode,
+  PaymentAccountOption,
+} from "@/hooks/usePaymentAccountOptions";
 import { t } from "@/lib/i18n";
 import { formatMoneyUnit } from "@/utils/format";
 import { PaymentAccountList } from "./PaymentAccountList";
@@ -53,7 +56,9 @@ export function PaymentMethodSection({ payment, heldForPatient, accountKind, acc
           >
             <i>{METHOD_ICONS[kind]}</i>
             {methodLabels[kind]}
-            {kind === PAYMENT_METHOD.OutstandingDebt ? <em>{formatMoneyUnit(heldForPatient)}</em> : null}
+            {kind === PAYMENT_METHOD.OutstandingDebt ? (
+              <em>{formatMoneyUnit(heldForPatient)}</em>
+            ) : null}
           </button>
         ))}
       </div>

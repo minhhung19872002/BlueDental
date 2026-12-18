@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import dayjs from "dayjs";
 import {
   PAYMENT_METHOD,
@@ -6,14 +6,16 @@ import {
   type PatientPaymentDto,
   type PaymentMethodKind,
   type TreatmentPlanSlipDto,
+  type TreatmentServiceDto,
 } from "@/features/treatment-management/api/treatmentPlanApi";
-import { payableLines } from "./paymentDialogModel";
+import { owing, payableLines } from "./paymentDialogModel";
 
 /** Chia Tiền Tự Động / Chia Tiền Thủ Công. */
 export type SplitMode = "auto" | "manual";
 
 export interface PaymentFormState {
-  slipId: string | null;
+  /** The slips the receipt pays (F-101), in the order they were ticked; the first is its primary. */
+  slipIds: string[];
   picked: string[];
   mode: SplitMode;
   amount: number | undefined;
@@ -39,22 +41,35 @@ export interface PaymentFieldOptions {
   initialSlipId: string | null;
   focusServiceId: string | null;
   revision: PatientPaymentDto | null;
-  /** The patient's slips; the chosen one is read from here so its money is current. */
+  /** The patient's slips; the chosen ones are read from here so their money is current. */
   slips: TreatmentPlanSlipDto[];
   /** Used until the list arrives. */
   fallbackSlip: TreatmentPlanSlipDto | null;
 }
 
-function initialState({ initialSlipId, focusServiceId, revision }: PaymentFieldOptions): PaymentFormState {
+/** The slips a reopened receipt pays — every one it names, else its primary. */
+function slipIdsOf(revision: PatientPaymentDto, initialSlipId: string | null): string[] {
+  if (revision.treatmentPlans.length > 0) return revision.treatmentPlans.map((plan) => plan.id);
+  const primary = revision.treatmentPlanId ?? initialSlipId;
+  return primary ? [primary] : [];
+}
+
+function initialState({
+  initialSlipId,
+  focusServiceId,
+  revision,
+}: PaymentFieldOptions): PaymentFormState {
   if (revision) {
     // The receipt as it was written; a pending one counts nowhere, so every
     // line's Còn nợ is still the whole of what it owes.
     return {
-      slipId: revision.treatmentPlanId ?? initialSlipId,
+      slipIds: slipIdsOf(revision, initialSlipId),
       picked: revision.lines.map((line) => line.treatmentServiceId),
       mode: revision.splitMode === SPLIT_MODE.Manual ? "manual" : "auto",
       amount: revision.amount,
-      manual: Object.fromEntries(revision.lines.map((line) => [line.treatmentServiceId, line.amount])),
+      manual: Object.fromEntries(
+        revision.lines.map((line) => [line.treatmentServiceId, line.amount]),
+      ),
       method: revision.method,
       accountId: revision.paymentAccountId ?? undefined,
       note: revision.note ?? "",
@@ -63,7 +78,7 @@ function initialState({ initialSlipId, focusServiceId, revision }: PaymentFieldO
     };
   }
   return {
-    slipId: initialSlipId,
+    slipIds: initialSlipId ? [initialSlipId] : [],
     picked: focusServiceId ? [focusServiceId] : [],
     mode: "auto",
     amount: undefined,
@@ -89,28 +104,93 @@ export function usePaymentFields(options: PaymentFieldOptions) {
     if (open) setForm(initialState(options));
   }
 
-  const update = (patch: Partial<PaymentFormState>) => setForm((current) => ({ ...current, ...patch }));
+  const update = (patch: Partial<PaymentFormState>) =>
+    setForm((current) => ({ ...current, ...patch }));
 
-  const slip =
-    slips.find((item) => item.id === form.slipId) ??
-    (fallbackSlip?.id === form.slipId ? fallbackSlip : null);
-  const lines = payableLines(slip, revision);
+  const groups = useMemo(
+    () => groupsOf(form.slipIds, slips, fallbackSlip, revision),
+    [form.slipIds, slips, fallbackSlip, revision],
+  );
+  const lines = groups.flatMap((group) => group.lines);
+  const chosen = lines.filter((line) => form.picked.includes(line.id));
 
   return {
     form,
     update,
-    slip,
+    /** The chosen slips, each with the services the dialog can collect on. */
+    groups,
     lines,
-    chosen: lines.filter((line) => form.picked.includes(line.id)),
-    /** Another slip's services replace the ticks and every typed figure. */
-    chooseSlip: (slipId: string) => update({ slipId, picked: [], manual: {}, amount: undefined }),
+    chosen,
+    /** The slips the receipt is written for: those with a ticked service, in the order they were ticked. */
+    paidSlipIds: groups
+      .filter((group) => group.lines.some((line) => form.picked.includes(line.id)))
+      .map((group) => group.slip.id),
+    /**
+     * Ticking slips ticks the services they still owe; unticking takes their
+     * services off with what was typed for them. The amount starts over.
+     */
+    toggleSlips: (toggled: TreatmentPlanSlipDto[], on: boolean) =>
+      setForm((current) => toggleSlipsIn(current, toggled, on)),
     chooseMethod: (method: PaymentMethodKind) => update({ method, accountId: undefined }),
     pick: (id: string, on: boolean) =>
       setForm((current) => ({
         ...current,
         picked: on ? [...current.picked, id] : current.picked.filter((x) => x !== id),
       })),
-    pickAll: (on: boolean) => update({ picked: on ? lines.map((line) => line.id) : [] }),
+    /** Ticks or unticks every service in `among` — all chosen slips' when left out. */
+    pickAll: (on: boolean, among: TreatmentServiceDto[] = lines) =>
+      setForm((current) => {
+        const ids = new Set(among.map((line) => line.id));
+        const rest = current.picked.filter((id) => !ids.has(id));
+        return { ...current, picked: on ? [...rest, ...ids] : rest };
+      }),
+  };
+}
+
+/** One chosen slip and its services the dialog can collect on. */
+export interface SlipGroup {
+  slip: TreatmentPlanSlipDto;
+  lines: TreatmentServiceDto[];
+}
+
+function groupsOf(
+  slipIds: string[],
+  slips: TreatmentPlanSlipDto[],
+  fallbackSlip: TreatmentPlanSlipDto | null,
+  revision: PatientPaymentDto | null,
+): SlipGroup[] {
+  return slipIds
+    .map(
+      (id) =>
+        slips.find((item) => item.id === id) ?? (fallbackSlip?.id === id ? fallbackSlip : null),
+    )
+    .filter((slip): slip is TreatmentPlanSlipDto => slip !== null)
+    .map((slip) => ({ slip, lines: payableLines(slip, revision) }));
+}
+
+function toggleSlipsIn(
+  current: PaymentFormState,
+  toggled: TreatmentPlanSlipDto[],
+  on: boolean,
+): PaymentFormState {
+  const ids = new Set(toggled.map((slip) => slip.id));
+  if (on) {
+    const added = toggled.filter((slip) => !current.slipIds.includes(slip.id));
+    const owed = added.flatMap((slip) => slip.services.filter(owing).map((line) => line.id));
+    return {
+      ...current,
+      slipIds: [...current.slipIds, ...added.map((slip) => slip.id)],
+      picked: [...new Set([...current.picked, ...owed])],
+      amount: undefined,
+    };
+  }
+  const dropped = new Set(toggled.flatMap((slip) => slip.services.map((line) => line.id)));
+  return {
+    ...current,
+    slipIds: current.slipIds.filter((id) => !ids.has(id)),
+    picked: current.picked.filter((id) => !dropped.has(id)),
+    manual: Object.fromEntries(Object.entries(current.manual).filter(([id]) => !dropped.has(id))),
+    amount: undefined,
   };
 }
 
