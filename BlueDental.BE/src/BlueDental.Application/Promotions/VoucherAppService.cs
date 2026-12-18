@@ -103,7 +103,7 @@ public class VoucherAppService : ApplicationService, IVoucherAppService
             input.UsageLimit, input.PerCustomerLimit,
             input.IsExclusive, input.CustomerTargets,
             input.IsDaysOfWeekLimited, input.DaysOfWeek,
-            input.DisplayOnNfcDental, branchId);
+            input.DisplayOnNfcDental, branchId, input.DiscountBasis);
 
         await _repository.InsertAsync(voucher, autoSave: true);
         return MapToDto(voucher);
@@ -165,7 +165,8 @@ public class VoucherAppService : ApplicationService, IVoucherAppService
                 item?.IsDaysOfWeekLimited ?? input.IsDaysOfWeekLimited,
                 item?.DaysOfWeek ?? input.DaysOfWeek,
                 item?.DisplayOnNfcDental ?? input.DisplayOnNfcDental,
-                branchId);
+                branchId,
+                item?.DiscountBasis ?? input.DiscountBasis);
 
             vouchers.Add(voucher);
         }
@@ -216,6 +217,9 @@ public class VoucherAppService : ApplicationService, IVoucherAppService
             input.IsDaysOfWeekLimited,
             input.DaysOfWeek.ToList(),
             input.DisplayOnNfcDental);
+
+        if (input.DiscountBasis != null)
+            voucher.ChangeDiscountBasis(ParseDiscountBasis(input.DiscountBasis));
 
         voucher.Reschedule(
             DateOnly.FromDateTime(input.StartDate),
@@ -329,7 +333,7 @@ public class VoucherAppService : ApplicationService, IVoucherAppService
         int? usageLimit, int? perCustomerLimit,
         bool isExclusive, string[] customerTargets,
         bool isDaysOfWeekLimited, int[] daysOfWeek,
-        bool displayOnNfcDental, Guid branchId)
+        bool displayOnNfcDental, Guid branchId, string discountBasisStr)
     {
         var discountType = ParseDiscountType(discountTypeStr);
         var scopeTarget = ParseScopeTarget(scopeTargetStr);
@@ -356,7 +360,8 @@ public class VoucherAppService : ApplicationService, IVoucherAppService
             isDaysOfWeekLimited: isDaysOfWeekLimited,
             daysOfWeek: daysOfWeek.ToList(),
             displayOnNfcDental: displayOnNfcDental,
-            description: description);
+            description: description,
+            discountBasis: ParseDiscountBasis(discountBasisStr));
     }
 
     /// <summary>A blank end date is "Không giới hạn" (R-1279).</summary>
@@ -406,6 +411,17 @@ public class VoucherAppService : ApplicationService, IVoucherAppService
             $"Invalid scope target: {value}")
     };
 
+    private static VoucherDiscountBasis ParseDiscountBasis(string value) => value switch
+    {
+        "total_value" => VoucherDiscountBasis.TotalValue,
+        "remaining" => VoucherDiscountBasis.Remaining,
+        _ => throw new BusinessException(BlueDentalDomainErrorCodes.Promotions.InvalidVoucherTransition,
+            $"Invalid discount basis: {value}")
+    };
+
+    private static string MapDiscountBasis(VoucherDiscountBasis basis) =>
+        basis == VoucherDiscountBasis.TotalValue ? "total_value" : "remaining";
+
     private static string MapDiscountType(DiscountType dt) => dt switch
     {
         DiscountType.Percentage => "percentage",
@@ -446,6 +462,7 @@ public class VoucherAppService : ApplicationService, IVoucherAppService
         MinOrderValue = entity.MinOrderValue,
         MaxDiscountAmount = entity.MaxDiscountAmount,
         ScopeTarget = MapScopeTarget(entity.ScopeTarget),
+        DiscountBasis = MapDiscountBasis(entity.DiscountBasis),
         TargetIds = entity.TargetIds.Select(x => x.ToString()).ToList(),
         StartDate = entity.ValidFrom.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
         EndDate = entity.ValidTo?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),

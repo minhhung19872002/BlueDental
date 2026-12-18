@@ -16,6 +16,8 @@ public class VoucherDto : FullAuditedEntityDto<Guid>
     public decimal? MinOrderValue { get; set; }
     public decimal? MaxDiscountAmount { get; set; }
     public string ScopeTarget { get; set; } = string.Empty;
+    /// <summary>"Cơ sở tính giảm giá" (F-101): "total_value" (Tổng giá trị dịch vụ) or "remaining" (Số tiền còn lại).</summary>
+    public string DiscountBasis { get; set; } = string.Empty;
     public List<string> TargetIds { get; set; } = [];
     public DateTime StartDate { get; set; }
     /// <summary>Null = no end date ("Không giới hạn", R-1279).</summary>
@@ -58,6 +60,8 @@ public class CreateVoucherDto
 
     [Required]
     public string ScopeTarget { get; set; } = "service";
+    /// <summary>"Cơ sở tính giảm giá" (F-101): "total_value" (Tổng giá trị dịch vụ) or "remaining" (Số tiền còn lại).</summary>
+    public string DiscountBasis { get; set; } = "total_value";
 
     public List<string> TargetIds { get; set; } = [];
     public decimal? MinOrderValue { get; set; }
@@ -96,6 +100,7 @@ public class VoucherBatchItemDto
     public decimal? DiscountValue { get; set; }
     public decimal? MaxDiscountAmount { get; set; }
     public string? ScopeTarget { get; set; }
+    public string? DiscountBasis { get; set; }
     public List<string>? TargetIds { get; set; }
     public decimal? MinOrderValue { get; set; }
     public DateTime? StartDate { get; set; }
@@ -131,6 +136,8 @@ public class CreateVoucherBatchDto
 
     [Required]
     public string ScopeTarget { get; set; } = "service";
+    /// <summary>"Cơ sở tính giảm giá" (F-101): "total_value" (Tổng giá trị dịch vụ) or "remaining" (Số tiền còn lại).</summary>
+    public string DiscountBasis { get; set; } = "total_value";
 
     public List<string> TargetIds { get; set; } = [];
     public decimal? MinOrderValue { get; set; }
@@ -178,6 +185,8 @@ public class UpdateVoucherDto
 
     [Required]
     public string ScopeTarget { get; set; } = "service";
+    /// <summary>"Cơ sở tính giảm giá" (F-101); null keeps the voucher's.</summary>
+    public string? DiscountBasis { get; set; }
 
     public List<string> TargetIds { get; set; } = [];
     public decimal? MinOrderValue { get; set; }

@@ -132,7 +132,7 @@ export function PlanPaymentsTab({ patient, plan, branchId }: Props) {
   const pageRows = receipts.slice(pagination.skipCount, pagination.skipCount + pagination.pageSize);
   const showTotal = countedTotal(t("Treatment:Payment:PaymentNoun"));
 
-  // The code and 👁 open the receipt on its own page, Tài chính → Phiếu thu (P2610).
+  // 👁 opens the receipt on its own page, Tài chính → Phiếu thu (P2610).
   const handleView = (payment: PatientPaymentDto) => navigate(receiptPagePath(payment.id, branchId));
   const handleAggregate = () => setReceipt(aggregateReceiptOf(plan, new Date()));
 
@@ -159,7 +159,7 @@ export function PlanPaymentsTab({ patient, plan, branchId }: Props) {
     renderEInvoice,
   };
   const columns = useMemo(
-    () => buildPaymentColumns(plan, rowActions),
+    () => buildPaymentColumns(plan, branchId, rowActions),
     [plan, branchId, canUpdate, canDelete, canFinalize, eInvoiceQuery.data, sync.isPending, sync.variables, download.isPending, download.variables], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
@@ -185,7 +185,7 @@ export function PlanPaymentsTab({ patient, plan, branchId }: Props) {
           payments={pageRows}
           total={receipts.length}
           pagination={pagination}
-          cardRows={(payment) => paymentCardRows(payment, plan, renderEInvoice)}
+          cardRows={(payment) => paymentCardRows(payment, plan, branchId, renderEInvoice)}
           actions={rowActions}
           showTotal={showTotal}
         />

@@ -12,6 +12,7 @@ import {
   type TreatmentPlanSlipDto,
 } from "../../api/treatmentPlanApi";
 import { ActionTooltip } from "@/components/ActionTooltip";
+import { ReceiptSlipLinks } from "@/components/ReceiptSlipLinks";
 import { moneyText } from "../plan/planTypes";
 import { dash, paymentServiceNames } from "./planDetailTypes";
 
@@ -46,12 +47,27 @@ function StatusPill({ payment }: { payment: PatientPaymentDto }) {
   );
 }
 
-/** The receipt code opens it on Tài chính → Phiếu thu, as 👁 does (P2610). */
-function codeLink(payment: PatientPaymentDto, onView: (payment: PatientPaymentDto) => void) {
+/** Every slip the receipt pays (F-101); an older receipt names only its own. */
+function slipsOf(payment: PatientPaymentDto, plan: TreatmentPlanSlipDto) {
+  if (payment.treatmentPlans.length > 0) return payment.treatmentPlans;
+  return [{ id: payment.treatmentPlanId ?? plan.id, code: payment.treatmentPlanCode ?? plan.code }];
+}
+
+/**
+ * "Thanh toán" on this slip's tab: what the receipt put on this slip. A
+ * receipt of several slips (F-101) shows its own total underneath.
+ */
+function amountCell(payment: PatientPaymentDto, plan: TreatmentPlanSlipDto) {
+  if (slipsOf(payment, plan).length < 2) return moneyText(payment.amount);
+  const mine = new Set(plan.services.map((service) => service.id));
+  const share = payment.lines
+    .filter((line) => mine.has(line.treatmentServiceId))
+    .reduce((sum, line) => sum + line.amount, 0);
   return (
-    <button type="button" className="pdt-code-link" onClick={() => onView(payment)}>
-      {payment.code}
-    </button>
+    <span className="pdt-amount-split">
+      {moneyText(share)}
+      <small>{t("Treatment:Payment:ReceiptTotalOf", moneyText(payment.amount))}</small>
+    </span>
   );
 }
 
@@ -187,22 +203,32 @@ function rowActions(payment: PatientPaymentDto, allActions: PaymentRowActions) {
   );
 }
 
-/** Tab "Thanh toán": the nine columns of production's receipt table. */
+/**
+ * Tab "Thanh toán": production's nine columns plus "Số phiếu điều trị"
+ * (F-101). The code is plain text — 👁 opens the receipt.
+ */
 export function buildPaymentColumns(
   plan: TreatmentPlanSlipDto,
+  branchId: string,
   actions: PaymentRowActions,
 ): TableColumnsType<PatientPaymentDto> {
   const methods = paymentMethodLabels();
   return [
-    // "THANHTOAN-01/DT01/2026" on one line.
-    { key: "code", title: t("Treatment:Payment:PaymentCode"), width: 208, render: (_, p) => codeLink(p, actions.onView) },
+    // "TT-261218-000123-0001.2" on one line.
+    { key: "code", title: t("Treatment:Payment:PaymentCode"), width: 208, render: (_, p) => p.code },
+    {
+      key: "slips",
+      title: t("Treatment:Payment:SlipCodes"),
+      width: 168,
+      render: (_, p) => <ReceiptSlipLinks patientId={p.patientId} branchId={branchId} slips={slipsOf(p, plan)} />,
+    },
     // "Ngày thanh toán" — the day the money was taken, which the cashier may
     // date back (owner 2026-10-14); it replaced "Ngày tạo" (creationTime). The
     // day only: a backdated receipt's clock time is just when it was entered.
     { key: "paidAt", title: t("Treatment:Payment:PaidDate"), width: 132, render: (_, p) => formatDate(p.paidAt) },
     { key: "services", title: t("Treatment:Payment:TreatmentServices"), width: 200, render: (_, p) => paymentServiceNames(p, plan) },
     { key: "planTotal", title: t("Treatment:Payment:PlanTotal"), width: 120, align: "right", render: () => moneyText(plan.totalAmount) },
-    { key: "amount", title: t("Treatment:Payment:Payment"), width: 112, align: "right", render: (_, p) => moneyText(p.amount) },
+    { key: "amount", title: t("Treatment:Payment:Payment"), width: 132, align: "right", render: (_, p) => amountCell(p, plan) },
     { key: "method", title: t("Treatment:Payment:PaymentMethod"), width: 188, render: (_, p) => methods[p.method] },
     { key: "note", title: t("Treatment:Common:Note"), width: 160, render: (_, p) => dash(p.note) },
     // The widest pill ("Đã xuất phiếu thu"); a filed e-invoice widens it to fit.
@@ -223,17 +249,20 @@ export function buildPaymentColumns(
 export function paymentCardRows(
   payment: PatientPaymentDto,
   plan: TreatmentPlanSlipDto,
+  branchId: string,
   renderEInvoice?: (payment: PatientPaymentDto) => ReactNode,
 ) {
   const methods = paymentMethodLabels();
+  const slips = <ReceiptSlipLinks patientId={payment.patientId} branchId={branchId} slips={slipsOf(payment, plan)} />;
   const rows: RecordCardRow[] = [
     { key: "code", label: t("Treatment:Payment:PaymentCode"), value: payment.code },
+    { key: "slips", label: t("Treatment:Payment:SlipCodes"), value: slips },
     { key: "paidAt", label: t("Treatment:Payment:PaidDate"), value: formatDate(payment.paidAt) },
     { key: "services", label: t("Treatment:Payment:TreatmentServices"), value: paymentServiceNames(payment, plan) },
     { key: "planTotal", label: t("Treatment:Payment:PlanTotal"), value: moneyText(plan.totalAmount) },
   ];
   const moreRows: RecordCardRow[] = [
-    { key: "amount", label: t("Treatment:Payment:Payment"), value: moneyText(payment.amount) },
+    { key: "amount", label: t("Treatment:Payment:Payment"), value: amountCell(payment, plan) },
     { key: "method", label: t("Treatment:Payment:PaymentMethod"), value: methods[payment.method] },
     { key: "note", label: t("Treatment:Common:Note"), value: dash(payment.note) },
     { key: "status", label: t("Common:Status"), value: statusCell(payment, renderEInvoice) },

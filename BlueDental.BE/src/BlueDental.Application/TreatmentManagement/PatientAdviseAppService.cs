@@ -92,10 +92,10 @@ public class PatientAdviseAppService : ApplicationService, IPatientAdviseAppServ
             return;
         }
 
-        var planIds = plans.Select(p => (Guid?)p.Id).ToList();
+        var planIds = plans.Select(p => p.Id).ToList();
         var paymentQuery = await _paymentRepository.WithDetailsAsync(x => x.Lines);
         var payments = await AsyncExecuter.ToListAsync(
-            paymentQuery.Where(p => planIds.Contains(p.TreatmentPlanId)));
+            paymentQuery.Where(PatientPayment.PaysAnyPlan(planIds)));
 
         var reliefByAdvise = new Dictionary<Guid, decimal>();
         foreach (var plan in plans)

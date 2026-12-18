@@ -248,7 +248,7 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
         await _branchAccess.CheckAsync(request.ClinicBranchId);
         var source = new InvoiceSource(
             request.ClinicBranchId, request.PatientId, RequestIkeyOf(request.Id), request.Amount,
-            ElectronicInvoicePaymentMethod.CashOrTransfer, null, null, null, Request: request);
+            ElectronicInvoicePaymentMethod.CashOrTransfer, null, null, [], Request: request);
         return await SendRequestSourceAsync(source, buyer);
     }
 
@@ -452,7 +452,7 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
             // and every relief (P2910) — as the exported PDF and the iPad say.
             SlipTotal: sheet != null
                 ? sheet.Remaining + sheet.Amount
-                : source.Slip?.PayableAmount ?? source.MaxAmount,
+                : source.Slips.Count > 0 ? source.Slips.Sum(s => s.PayableAmount) : source.MaxAmount,
             PayerName: patient.FullName,
             IssueDate: input.ArisingDate is { } day
                 ? DateOnly.FromDateTime(day)
@@ -751,13 +751,46 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
     {
         var clash = source.Plan != null
             ? await _invoices.AnyAsync(ElectronicInvoice.BillsSlipOtherWay(source.Plan.Id, wholeSlip: true))
-            : source.Payment?.TreatmentPlanId is { } planId
-              && await _invoices.AnyAsync(ElectronicInvoice.BillsSlipOtherWay(planId, wholeSlip: false));
+              || await SharedReceiptInvoicedAsync(source.Plan.Id)
+            : await AnySlipBilledWholeAsync(source.Payment?.PlanIds ?? []);
 
         if (clash)
         {
             throw new BusinessException(BlueDentalDomainErrorCodes.EInvoicing.SourceAlreadyInvoiced);
         }
+    }
+
+    private async Task<bool> AnySlipBilledWholeAsync(IReadOnlyList<Guid> planIds)
+    {
+        foreach (var planId in planIds)
+        {
+            if (await _invoices.AnyAsync(ElectronicInvoice.BillsSlipOtherWay(planId, wholeSlip: false)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// A receipt invoice carries its first slip only, so one over several slips
+    /// (F-101) that was invoiced bills the others too.
+    /// </summary>
+    private async Task<bool> SharedReceiptInvoicedAsync(Guid planId)
+    {
+        var paymentQuery = await _payments.WithDetailsAsync(x => x.Lines);
+        var receiptIds = await AsyncExecuter.ToListAsync(paymentQuery
+            .Where(PatientPayment.PaysPlan(planId))
+            .Where(p => p.TreatmentPlanId != planId)
+            .Select(p => p.Id));
+        if (receiptIds.Count == 0)
+        {
+            return false;
+        }
+
+        return await _invoices.AnyAsync(x => x.PatientPaymentId != null && receiptIds.Contains(x.PatientPaymentId.Value)
+            && x.Status != ElectronicInvoiceStatus.Cancelled && x.Status != ElectronicInvoiceStatus.NotSent);
     }
 
     /// <summary>The receipt or slip, branch-checked, with what bounds its invoice.</summary>
@@ -791,13 +824,18 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
                 throw new BusinessException(BlueDentalDomainErrorCodes.Billing.PaymentNotCompleted);
             }
 
-            var plan = payment.TreatmentPlanId is { } id ? await LoadPlanAsync(id) : null;
+            var slips = new List<TreatmentPlan>();
+            foreach (var id in payment.PlanIds)
+            {
+                slips.Add(await LoadPlanAsync(id));
+            }
+
             return new InvoiceSource(
                 payment.ClinicBranchId, payment.PatientId, IkeyOf(payment.Id), payment.Amount,
                 payment.Method == PaymentMethodKind.Cash
                     ? ElectronicInvoicePaymentMethod.Cash
                     : ElectronicInvoicePaymentMethod.Transfer,
-                payment, null, plan);
+                payment, null, slips);
         }
 
         var slip = await LoadPlanAsync(treatmentPlanId!.Value);
@@ -807,14 +845,14 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
             // VAT included: the slip is invoiced at what the patient pays for it,
             // less what its paid receipts let it off (P2910).
             slip.BranchId, slip.PatientId, PlanIkeyOf(slip.Id), slip.PayableAmount - slip.ReliefOffPayable(settled),
-            ElectronicInvoicePaymentMethod.CashOrTransfer, null, slip, slip, settled);
+            ElectronicInvoicePaymentMethod.CashOrTransfer, null, slip, [slip], settled);
     }
 
     /// <summary>What the slip's paid receipts did to each of its lines.</summary>
     private async Task<Dictionary<Guid, LineSettlement>> SettlementOfAsync(TreatmentPlan slip)
     {
         var paymentQuery = await _payments.WithDetailsAsync(x => x.Lines);
-        var payments = await AsyncExecuter.ToListAsync(paymentQuery.Where(x => x.TreatmentPlanId == slip.Id));
+        var payments = await AsyncExecuter.ToListAsync(paymentQuery.Where(PatientPayment.PaysPlan(slip.Id)));
         return LineSettlement.Of(slip, payments);
     }
 
@@ -949,12 +987,8 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
 
     private static List<ReceiptPart> ReceiptParts(InvoiceSource source)
     {
-        if (source.Slip == null)
-        {
-            return [];
-        }
-
-        var services = source.Slip.Services.ToDictionary(s => s.Id);
+        // A receipt over several slips (F-101) names services from all of them.
+        var services = source.Slips.SelectMany(s => s.Services).ToDictionary(s => s.Id);
         return source.Payment!.Lines
             .Where(l => services.ContainsKey(l.TreatmentServiceId) && l.Amount > 0m)
             .Select(l => new ReceiptPart(services[l.TreatmentServiceId], l.Amount, l.TaxAmount))
@@ -1067,8 +1101,8 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
 
     /// <summary>
     /// What is being invoiced. <see cref="Plan"/> is the slip billed whole;
-    /// <see cref="Slip"/> is the slip the lines are named from (a receipt's
-    /// own slip too); <see cref="Request"/> a request without a receipt (R-1379).
+    /// <see cref="Slips"/> are the slips the lines are named from (every slip a
+    /// receipt pays, F-101); <see cref="Request"/> a request without a receipt (R-1379).
     /// </summary>
     private sealed record InvoiceSource(
         Guid ClinicBranchId,
@@ -1078,7 +1112,7 @@ public class ElectronicInvoiceAppService : BlueDentalAppService, IElectronicInvo
         ElectronicInvoicePaymentMethod PaymentMethod,
         PatientPayment? Payment,
         TreatmentPlan? Plan,
-        TreatmentPlan? Slip,
+        IReadOnlyList<TreatmentPlan> Slips,
         IReadOnlyDictionary<Guid, LineSettlement>? Settled = null,
         InvoiceRequest? Request = null);
 }

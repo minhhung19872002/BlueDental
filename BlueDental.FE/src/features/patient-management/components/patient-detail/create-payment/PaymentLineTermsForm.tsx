@@ -4,7 +4,12 @@ import { CurrencyInput } from "@/components/CurrencyInput";
 import type { TreatmentServiceDto } from "@/features/treatment-management/api/treatmentPlanApi";
 import { t } from "@/lib/i18n";
 import { formatMoneyUnit } from "@/utils/format";
-import { cashierDiscountOf, defaultReceiptName, type DiscountUnit, type LineTerms } from "./paymentRounds";
+import {
+  cashierDiscountOf,
+  defaultReceiptName,
+  type DiscountUnit,
+  type LineTerms,
+} from "./paymentRounds";
 
 interface Props {
   line: TreatmentServiceDto;
@@ -69,7 +74,11 @@ export function PaymentLineTermsForm({ line, round, draft, onEdit, onApply, onRe
               onChange={(value) => onEdit({ value: value ?? undefined })}
             />
           )}
-          <div className="pd-newpay-unit" role="group" aria-label={t("Patient:Payment:DiscountUnit")}>
+          <div
+            className="pd-newpay-unit"
+            role="group"
+            aria-label={t("Patient:Payment:DiscountUnit")}
+          >
             {UNITS.map(([unit, label]) => (
               <button
                 type="button"

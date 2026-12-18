@@ -36,7 +36,9 @@ export function PaymentVoucherPicker({ voucher }: { voucher: RoundVoucher }) {
       {voucher.applied ? (
         <b className="pd-newpay-voucher-off">−{formatMoneyUnit(voucher.price.total)}</b>
       ) : (
-        <small className="pd-newpay-hint">{t("Patient:Payment:VoucherCount", voucher.offered.length)}</small>
+        <small className="pd-newpay-hint">
+          {t("Patient:Payment:VoucherCount", voucher.offered.length)}
+        </small>
       )}
     </div>
   );

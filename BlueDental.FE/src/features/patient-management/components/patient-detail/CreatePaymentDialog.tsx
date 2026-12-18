@@ -16,12 +16,12 @@ import {
   type PaymentMethodKind,
   type TreatmentPlanSlipDto,
 } from "@/features/treatment-management/api/treatmentPlanApi";
-import { owingSlipOptions } from "./create-payment/paymentDialogModel";
+import { slipOptions } from "./create-payment/paymentDialogModel";
 import { PaymentDateField } from "./create-payment/PaymentDateField";
 import { PaymentInfoPanel } from "./create-payment/PaymentInfoPanel";
 import { Fact } from "./create-payment/PaymentSelectedTotals";
 import { PaymentServiceList } from "./create-payment/PaymentServiceList";
-import { PaymentSlipPicker } from "./create-payment/PaymentSlipPicker";
+import { PaymentSlipChecklist } from "./create-payment/PaymentSlipChecklist";
 import { PaymentSteps } from "./create-payment/PaymentSteps";
 import { usePaymentForm } from "./create-payment/usePaymentForm";
 import { useSavePayment } from "./create-payment/useSavePayment";
@@ -56,7 +56,8 @@ const ACCOUNT_KIND_BY_METHOD: Partial<Record<PaymentMethodKind, PaymentAccountKi
 };
 
 /**
- * "Tạo phiếu thanh toán": ① the slip, ② its services that still owe money,
+ * "Tạo phiếu thanh toán": ① the slips — one receipt may pay several of the
+ * patient's (F-101) — ② their services that still owe money,
  * then how much and how; the step bar runs on to the receipt's journey
  * (P2610). Laid out from the reference's own dialog (1024px, two columns);
  * the slip picker and steps follow the owner's mock (2026-10-12).
@@ -87,9 +88,9 @@ export function CreatePaymentDialog({
     fallbackSlip: plan,
     heldForPatient,
   });
-  const slipOptions = useMemo(
-    () => owingSlipOptions(slips, payment.form.slipId),
-    [slips, payment.form.slipId],
+  const options = useMemo(
+    () => slipOptions(slips, payment.form.slipIds),
+    [slips, payment.form.slipIds],
   );
 
   const accountKind = ACCOUNT_KIND_BY_METHOD[payment.form.method] ?? null;
@@ -130,23 +131,34 @@ export function CreatePaymentDialog({
             onClick={submit.request}
           >
             {/* Lưu corrects a reopened receipt; a new one is written and opened on its page. */}
-            {t(revision ? "Common:Save" : "Patient:Payment:CreateSubmit")}
+            {revision
+              ? t("Common:Save")
+              : t("Patient:Payment:CreateSubmitCount", payment.chosen.length)}
           </Button>
         </div>
       }
     >
-      <PaymentSteps slipChosen={payment.slip !== null} serviceChosen={payment.chosen.length > 0} />
+      <PaymentSteps
+        slipChosen={payment.groups.length > 0}
+        serviceChosen={payment.chosen.length > 0}
+      />
       <div className="pd-newpay-grid">
         <div className="pd-newpay-col">
           <section>
             <h4 className="pd-newpay-head">
               <FileTextOutlined /> {t("Patient:Payment:SummaryHeader")}
             </h4>
-            <Fact label={t("Patient:Payment:Description")} value={t("Patient:Payment:DefaultDescription", paidOn)} />
+            <Fact
+              label={t("Patient:Payment:Description")}
+              value={t("Patient:Payment:DefaultDescription", paidOn)}
+            />
             {revision ? (
               <Fact label={t("Patient:Payment:DateLabel")} value={paidOn} />
             ) : (
-              <PaymentDateField value={payment.form.paidOn} onChange={(day) => payment.update({ paidOn: day })} />
+              <PaymentDateField
+                value={payment.form.paidOn}
+                onChange={(day) => payment.update({ paidOn: day })}
+              />
             )}
           </section>
 
@@ -155,12 +167,12 @@ export function CreatePaymentDialog({
               <FileTextOutlined /> {t("Patient:Payment:SlipHeader")}
               <span className="pd-newpay-required">*</span>
             </h4>
-            <PaymentSlipPicker
-              options={slipOptions}
-              value={payment.form.slipId}
+            <PaymentSlipChecklist
+              options={options}
+              value={payment.form.slipIds}
               loading={plansQuery.isLoading}
               locked={revision !== null}
-              onChange={payment.chooseSlip}
+              onToggle={payment.toggleSlips}
             />
           </section>
 

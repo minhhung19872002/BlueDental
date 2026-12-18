@@ -5,10 +5,10 @@ import {
   type TreatmentServiceDto,
 } from "@/features/treatment-management/api/treatmentPlanApi";
 
-/** "Chưa thanh toán" = nothing collected on the slip yet; otherwise "Thanh toán một phần". */
-export type SlipPaymentState = "unpaid" | "partial";
+/** "Chưa thanh toán", "Thanh toán một phần", or "Đã thanh toán" once nothing is owed. */
+export type SlipPaymentState = "unpaid" | "partial" | "paid";
 
-/** One row of the "Số phiếu cần thanh toán" dropdown. */
+/** One row of "Chọn phiếu điều trị". */
 export interface SlipOption {
   slip: TreatmentPlanSlipDto;
   state: SlipPaymentState;
@@ -16,9 +16,11 @@ export interface SlipOption {
   debt: number;
   /** How many of its services still owe something. */
   owingCount: number;
+  /** Whether it can be ticked: it still owes and is not cancelled. */
+  payable: boolean;
 }
 
-const owing = (line: TreatmentServiceDto) => line.outstandingAmount > 0;
+export const owing = (line: TreatmentServiceDto) => line.outstandingAmount > 0;
 
 /**
  * "Giá gốc" of a line: the giá gốc the slip holds for it times the quantity —
@@ -57,24 +59,29 @@ export function payableLines(
   return (slip?.services ?? []).filter((line) => owing(line) || onReceipt.has(line.id));
 }
 
+function stateOf(slip: TreatmentPlanSlipDto, debt: number): SlipPaymentState {
+  if (debt <= 0) return "paid";
+  return slip.payment.totalPaid > 0 ? "partial" : "unpaid";
+}
+
 /**
- * The patient's slips that still owe money, newest first as the list comes.
- * A fully paid or cancelled slip is not offered (owner 2026-10-12); the slip
- * the dialog was opened on stays listed so its code still shows.
+ * The patient's slips for "Chọn phiếu điều trị" (F-101), newest first as the
+ * list comes. A cancelled slip is left out; a fully paid one is listed under
+ * "Tất cả" but cannot be ticked. Slips already chosen stay listed whatever
+ * they owe, so a reopened receipt still shows its own.
  */
-export function owingSlipOptions(slips: TreatmentPlanSlipDto[], keepId: string | null): SlipOption[] {
+export function slipOptions(slips: TreatmentPlanSlipDto[], keepIds: string[]): SlipOption[] {
   return slips
+    .filter((slip) => keepIds.includes(slip.id) || slip.status !== PLAN_STATUS.Cancelled)
     .map((slip) => {
       const owingLines = slip.services.filter(owing);
+      const debt = owingLines.reduce((sum, line) => sum + line.outstandingAmount, 0);
       return {
         slip,
-        state: slip.payment.totalPaid > 0 ? ("partial" as const) : ("unpaid" as const),
-        debt: owingLines.reduce((sum, line) => sum + line.outstandingAmount, 0),
+        state: stateOf(slip, debt),
+        debt,
         owingCount: owingLines.length,
+        payable: debt > 0 && slip.status !== PLAN_STATUS.Cancelled,
       };
-    })
-    .filter(
-      (option) =>
-        option.slip.id === keepId || (option.debt > 0 && option.slip.status !== PLAN_STATUS.Cancelled),
-    );
+    });
 }

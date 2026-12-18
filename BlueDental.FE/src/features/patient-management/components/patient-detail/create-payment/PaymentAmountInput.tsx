@@ -26,7 +26,8 @@ export function PaymentAmountInput({ payment }: { payment: PaymentForm }) {
       </>
     );
   }
-  if (chosen.length === 0) return <p className="pd-newpay-empty">{t("Patient:Payment:SelectServiceFirst")}</p>;
+  if (chosen.length === 0)
+    return <p className="pd-newpay-empty">{t("Patient:Payment:SelectServiceFirst")}</p>;
   return (
     <div className="pd-newpay-manual">
       {chosen.map((line) => (
@@ -34,7 +35,11 @@ export function PaymentAmountInput({ payment }: { payment: PaymentForm }) {
           <span>
             {line.serviceName ?? line.code}
             <small>
-              {t("Patient:Payment:ManualLineHint", rounds.roundOf(line.id), formatMoneyUnit(money.capOf(line.id)))}
+              {t(
+                "Patient:Payment:ManualLineHint",
+                rounds.roundOf(line.id),
+                formatMoneyUnit(money.capOf(line.id)),
+              )}
             </small>
           </span>
           <CurrencyInput

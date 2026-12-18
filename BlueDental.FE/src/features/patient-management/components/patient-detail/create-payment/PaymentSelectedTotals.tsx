@@ -4,7 +4,15 @@ import { formatMoneyUnit } from "@/utils/format";
 import type { RoundTotals } from "./paymentRoundMoney";
 
 /** One "Nội dung — value" line of a fact block. */
-export function Fact({ label, value, tone }: { label: string; value: string; tone?: "strong" | "debt" }) {
+export function Fact({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "strong" | "debt";
+}) {
   return (
     <div className="pd-newpay-fact">
       <span>{label}</span>

@@ -8,6 +8,7 @@ using BlueDental.EInvoicing;
 using BlueDental.Labo;
 using BlueDental.PatientManagement;
 using BlueDental.Promotions;
+using Volo.Abp;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Linq;
@@ -52,7 +53,7 @@ public class TreatmentPlanDeletion(
     {
         var lineIds = plan.Services.Select(s => s.Id).ToList();
 
-        var paymentIds = await DeleteWhereAsync(paymentRepository, p => p.TreatmentPlanId == plan.Id);
+        var paymentIds = await DeleteReceiptsAsync(plan.Id);
         await DeleteWhereAsync(invoiceRepository, i =>
             i.TreatmentPlanId == plan.Id
             || (i.PatientPaymentId.HasValue && paymentIds.Contains(i.PatientPaymentId.Value)));
@@ -73,6 +74,32 @@ public class TreatmentPlanDeletion(
         await ReleaseAdvisesAsync(plan.Id);
 
         await planRepository.DeleteAsync(plan, autoSave: true);
+    }
+
+    /// <summary>
+    /// The slip's receipts and refunds. One that also pays another slip (F-101)
+    /// would take that slip's money along: a live one stops the deletion, a
+    /// cancelled one counts nowhere and stays for the other slip's history.
+    /// </summary>
+    private async Task<List<Guid>> DeleteReceiptsAsync(Guid planId)
+    {
+        var query = await paymentRepository.WithDetailsAsync(p => p.Lines);
+        var receipts = await asyncExecuter.ToListAsync(query.Where(PatientPayment.PaysPlan(planId)));
+        var shared = receipts.Where(r => r.PlanIds.Any(id => id != planId)).ToList();
+        if (shared.Any(r => r.Status != PatientPaymentStatus.Cancelled))
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.TreatmentManagement.PlanOnSharedReceipt,
+                "A receipt of this slip also pays another slip.");
+        }
+
+        var own = receipts.Except(shared).ToList();
+        if (own.Count > 0)
+        {
+            await paymentRepository.DeleteManyAsync(own, autoSave: true);
+        }
+
+        return own.Select(r => r.Id).ToList();
     }
 
     private static async Task<List<Guid>> DeleteWhereAsync<TEntity>(

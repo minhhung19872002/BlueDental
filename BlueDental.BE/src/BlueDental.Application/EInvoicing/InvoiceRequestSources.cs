@@ -121,7 +121,7 @@ public class InvoiceRequestSources(
 
     public async Task<Dictionary<Guid, string>> ServiceNamesAsync(IReadOnlyCollection<PatientPayment> receipts)
     {
-        var planIds = receipts.Select(r => r.TreatmentPlanId).OfType<Guid>().Distinct().ToList();
+        var planIds = receipts.SelectMany(r => r.PlanIds).Distinct().ToList();
         var planQuery = await plans.WithDetailsAsync(x => x.Services);
         var slips = await executer.ToListAsync(planQuery.Where(p => planIds.Contains(p.Id)));
         var services = slips.SelectMany(p => p.Services).ToDictionary(s => s.Id);

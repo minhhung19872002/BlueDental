@@ -772,6 +772,9 @@ namespace BlueDental.Migrations
                     b.Property<decimal?>("TaxAmount")
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<Guid?>("TreatmentPlanId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TreatmentServiceId")
                         .HasColumnType("uuid");
 
@@ -781,6 +784,8 @@ namespace BlueDental.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PatientPaymentId");
+
+                    b.HasIndex("TreatmentPlanId");
 
                     b.HasIndex("TreatmentServiceId");
 
@@ -6958,6 +6963,9 @@ namespace BlueDental.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<short>("DiscountBasis")
+                        .HasColumnType("smallint");
 
                     b.Property<short>("DiscountType")
                         .HasColumnType("smallint");

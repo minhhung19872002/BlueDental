@@ -556,4 +556,34 @@ public class PatientPaymentTests
             .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.PaymentAlreadyCompleted);
         payment.ReceiptSnapshot!.CreatorName.ShouldBe("Thu Ngân");
     }
+
+    [Theory]
+    [InlineData("DH262109", 1, 2, "TT-261218-262109-0001.2")]
+    [InlineData("BN1234567890", 37, 1, "TT-261218-567890-0037.1")]
+    [InlineData("BN42", 12345, 3, "TT-261218-000042-12345.3")]
+    public void The_payment_code_is_day_patient_number_and_slip_count(
+        string patientCode, int sequence, int slips, string expected)
+    {
+        // F-101 (BA 2026-12-18): TT-YYMMDD-{last 6 digits of Mã BN}-xxxx.y
+        var code = PatientPayment.FormatPaymentCode(new DateOnly(2026, 12, 18), patientCode, sequence, slips);
+
+        code.ShouldBe(expected);
+        code.ShouldStartWith(PatientPayment.DayCodePrefix(new DateOnly(2026, 12, 18)));
+        PatientPayment.DaySequenceOf(code).ShouldBe(sequence);
+    }
+
+    [Theory]
+    [InlineData("THANHTOAN-26-0001")]
+    [InlineData("HOANTIEN-0001")]
+    [InlineData("TT-261218-262109-ABCD.1")]
+    [InlineData("")]
+    public void Codes_of_another_shape_have_no_day_number(string code) =>
+        PatientPayment.DaySequenceOf(code).ShouldBeNull();
+
+    [Fact]
+    public void A_payment_code_counts_from_one_and_names_a_slip()
+    {
+        Should.Throw<BusinessException>(() => PatientPayment.FormatPaymentCode(new DateOnly(2026, 12, 18), "DH1", 0, 1));
+        Should.Throw<BusinessException>(() => PatientPayment.FormatPaymentCode(new DateOnly(2026, 12, 18), "DH1", 1, 0));
+    }
 }

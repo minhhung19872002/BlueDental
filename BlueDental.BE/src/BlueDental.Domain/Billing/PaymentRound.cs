@@ -13,15 +13,17 @@ namespace BlueDental.Billing;
 public sealed record PaymentLineTerms(string? ReceiptName, decimal CashierDiscount, string? CashierDiscountReason);
 
 /// <summary>
-/// One đợt of a slip (P2910): the lines a receipt pays, the TN giảm on each,
+/// One đợt (P2910): the lines a receipt pays — on one slip or, since F-101,
+/// on several slips of the same patient and branch — the TN giảm on each,
 /// the payment-time voucher spread over them, and from those the most each
-/// line may still collect and the VAT inside its money. It reads the slip as
-/// its paid receipts left it (<c>before</c>), so a pending receipt never
+/// line may still collect and the VAT inside its money. It reads the slips as
+/// their paid receipts left them (<c>before</c>), so a pending receipt never
 /// counts and is checked again when it is confirmed.
 /// </summary>
 public sealed class PaymentRound
 {
-    private readonly TreatmentPlan _plan;
+    private readonly Guid _branchId;
+    private readonly Dictionary<Guid, TreatmentPlan> _planOf = new();
     private readonly IReadOnlyDictionary<Guid, LineSettlement> _before;
     private readonly IReadOnlyDictionary<Guid, PaymentLineTerms> _terms;
     private readonly List<TreatmentService> _lines;
@@ -33,13 +35,46 @@ public sealed class PaymentRound
         IReadOnlyDictionary<Guid, LineSettlement> before,
         IReadOnlyCollection<Guid> chosen,
         IReadOnlyDictionary<Guid, PaymentLineTerms> terms)
+        : this([Check.NotNull(plan, nameof(plan))], before, chosen, terms)
     {
-        _plan = Check.NotNull(plan, nameof(plan));
+    }
+
+    /// <param name="plans">The slips the receipt pays (F-101): one patient's, all of one branch.</param>
+    /// <param name="before">Each line's settlement on its slip, keyed by line id.</param>
+    /// <param name="chosen">The lines the receipt pays, in the order the cashier ticked them; one on none of the slips owes nothing.</param>
+    public PaymentRound(
+        IReadOnlyCollection<TreatmentPlan> plans,
+        IReadOnlyDictionary<Guid, LineSettlement> before,
+        IReadOnlyCollection<Guid> chosen,
+        IReadOnlyDictionary<Guid, PaymentLineTerms> terms)
+    {
+        Check.NotNull(plans, nameof(plans));
+        if (plans.Count == 0
+            || plans.Select(plan => plan.PatientId).Distinct().Count() > 1
+            || plans.Select(plan => plan.BranchId).Distinct().Count() > 1)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation,
+                "A receipt pays slips of one patient at one branch.");
+        }
+
+        _branchId = plans.First().BranchId;
         _before = Check.NotNull(before, nameof(before));
         _terms = Check.NotNull(terms, nameof(terms));
+
+        var lineOf = new Dictionary<Guid, TreatmentService>();
+        foreach (var plan in plans.DistinctBy(plan => plan.Id))
+        {
+            foreach (var line in plan.Services)
+            {
+                lineOf[line.Id] = line;
+                _planOf[line.Id] = plan;
+            }
+        }
+
         _lines = chosen.Distinct()
-            .Select(id => plan.Services.FirstOrDefault(line => line.Id == id))
-            .OfType<TreatmentService>()
+            .Where(lineOf.ContainsKey)
+            .Select(id => lineOf[id])
             .ToList();
 
         if (terms.Keys.Any(id => _lines.All(line => line.Id != id)))
@@ -51,7 +86,7 @@ public sealed class PaymentRound
 
         // TN giảm comes off before VAT, so it can take at most what the line
         // still owes before VAT.
-        if (_lines.Any(line => DiscountOf(line) > _plan.PreTaxOutstandingOf(line, Before(line))))
+        if (_lines.Any(line => DiscountOf(line) > PlanOf(line).PreTaxOutstandingOf(line, Before(line))))
         {
             throw new BusinessException(BlueDentalDomainErrorCodes.Billing.ReliefExceedsOutstanding);
         }
@@ -60,11 +95,14 @@ public sealed class PaymentRound
     /// <summary>
     /// Takes <paramref name="voucher"/> on this đợt: the slip's voucher rules
     /// (branch, target services, exclusive, per-customer limit) and the
-    /// voucher's own (published, dates, uses, minimum order) on what the lines
-    /// it reaches still owe before VAT once this đợt's TN giảm is off — the
-    /// owner's "Còn nợ" base, even when the customer pays only part. The
-    /// discount is split evenly over those lines, the odd đồng on the last;
-    /// what a line has no room for goes to the others.
+    /// voucher's own (published, dates, uses, minimum order) on its "Cơ sở tính
+    /// giảm giá" (F-101) over the lines it reaches — "Số tiền còn lại": what they
+    /// still owe before VAT once this đợt's TN giảm is off (the owner's "Còn nợ"
+    /// base, even when the customer pays only part); "Tổng giá trị dịch vụ":
+    /// their whole value before VAT, paid part included. Either way the
+    /// discount never exceeds what those lines still owe, and is split evenly
+    /// over them, the odd đồng on the last; what a line has no room for goes
+    /// to the others.
     /// </summary>
     /// <param name="priorUses">This patient's other uses of the voucher, on slips and live receipts.</param>
     /// <param name="alongside">The other vouchers already on the slip and its live receipts.</param>
@@ -80,7 +118,7 @@ public sealed class PaymentRound
         Check.NotNull(voucher, nameof(voucher));
         Check.NotNull(alongside, nameof(alongside));
 
-        if (voucher.ClinicBranchId.HasValue && voucher.ClinicBranchId.Value != _plan.BranchId)
+        if (voucher.ClinicBranchId.HasValue && voucher.ClinicBranchId.Value != _branchId)
         {
             throw NotApplicable($"Voucher {voucher.Code} belongs to another branch.");
         }
@@ -97,20 +135,24 @@ public sealed class PaymentRound
                 $"This patient has already used voucher {voucher.Code} {voucher.PerCustomerLimit} time(s).");
         }
 
-        var room = _lines
+        var reached = _lines
             .Where(line => voucher.ScopeTarget != VoucherScopeTarget.Service
                 || TreatmentPlan.Targets(voucher, line, serviceGroups))
-            .ToDictionary(
-                line => line.Id,
-                line => _plan.PreTaxOutstandingOf(line, Before(line).With(0m, DiscountOf(line), 0m)));
-        var orderAmount = room.Values.Sum();
-        if (orderAmount <= 0m)
+            .ToList();
+        var room = reached.ToDictionary(
+            line => line.Id,
+            line => PlanOf(line).PreTaxOutstandingOf(line, Before(line).With(0m, DiscountOf(line), 0m)));
+        var owed = room.Values.Sum();
+        if (owed <= 0m)
         {
             throw NotApplicable($"Voucher {voucher.Code} reaches nothing this receipt still owes.");
         }
 
+        var orderAmount = voucher.DiscountBasis == VoucherDiscountBasis.TotalValue
+            ? reached.Sum(line => PlanOf(line).ChargedAmountOf(line))
+            : owed;
         var discount = held ? voucher.CalculateDiscount(orderAmount) : voucher.Redeem(onDate, orderAmount);
-        foreach (var (lineId, share) in SplitEvenly(Math.Min(Vnd.Round(discount), orderAmount), room))
+        foreach (var (lineId, share) in SplitEvenly(Math.Min(Vnd.Round(discount), owed), room))
         {
             _voucherShares[lineId] = share;
         }
@@ -122,7 +164,7 @@ public sealed class PaymentRound
     public IReadOnlyDictionary<Guid, decimal> Caps() =>
         _lines.ToDictionary(
             line => line.Id,
-            line => _plan.OutstandingOf(line, Before(line).With(0m, ReliefOf(line), 0m)));
+            line => PlanOf(line).OutstandingOf(line, Before(line).With(0m, ReliefOf(line), 0m)));
 
     /// <summary>
     /// The receipt's lines once <paramref name="cash"/> is split over them, each
@@ -140,13 +182,16 @@ public sealed class PaymentRound
         var terms = _terms.GetValueOrDefault(line.Id);
         return new PaymentLineDraft(line.Id, amount)
         {
+            TreatmentPlanId = PlanOf(line).Id,
             ReceiptName = terms?.ReceiptName,
             CashierDiscount = DiscountOf(line),
             CashierDiscountReason = terms?.CashierDiscountReason,
             VoucherShare = _voucherShares.GetValueOrDefault(line.Id),
-            TaxAmount = _plan.RoundTaxOf(line, Before(line), ReliefOf(line), amount)
+            TaxAmount = PlanOf(line).RoundTaxOf(line, Before(line), ReliefOf(line), amount)
         };
     }
+
+    private TreatmentPlan PlanOf(TreatmentService line) => _planOf[line.Id];
 
     private LineSettlement Before(TreatmentService line) => _before.GetValueOrDefault(line.Id, LineSettlement.None);
 

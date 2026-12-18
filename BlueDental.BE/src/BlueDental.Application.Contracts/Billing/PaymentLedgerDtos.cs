@@ -23,6 +23,12 @@ public class PaymentLedgerItemDto
     public string? TreatmentPlanCode { get; set; }
     public string? TreatmentPlanTitle { get; set; }
 
+    /// <summary>
+    /// Every slip the receipt pays, the first one first (F-101); the column
+    /// "Kế hoạch điều trị" lists them one per line.
+    /// </summary>
+    public List<TreatmentManagement.PatientPaymentPlanDto> TreatmentPlans { get; set; } = [];
+
     /// <summary>The services this receipt paid, comma-joined from Danh mục dịch vụ.</summary>
     public string ServiceNames { get; set; } = string.Empty;
 
@@ -72,6 +78,12 @@ public class GetPaymentLedgerInput : PagedAndSortedResultRequestDto
 
     /// <summary>Only receipts paid this way; the totals follow it (R-1071).</summary>
     public PaymentMethodKind? Method { get; set; }
+
+    /// <summary>
+    /// Only this patient's receipts: the patient record's "Phiếu thanh toán" tab
+    /// (F-101). The branch scope still applies.
+    /// </summary>
+    public Guid? PatientId { get; set; }
 }
 
 /// <summary>

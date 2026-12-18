@@ -46,7 +46,12 @@ function StatusPill({ status }: { status: PatientPaymentStatus }) {
 }
 
 /** The relief chips of a đợt: its voucher share, its TN giảm and, for the cashier, why. */
-function ReliefChips({ voucherCode, voucherShare, discount, reason }: {
+function ReliefChips({
+  voucherCode,
+  voucherShare,
+  discount,
+  reason,
+}: {
   voucherCode: string | null;
   voucherShare: number;
   discount: number;
@@ -61,7 +66,9 @@ function ReliefChips({ voucherCode, voucherShare, discount, reason }: {
         </span>
       ) : null}
       {discount > 0 ? (
-        <span className="pd-newpay-chip">{t("Patient:Payment:CashierDiscountChip", formatMoneyUnit(discount))}</span>
+        <span className="pd-newpay-chip">
+          {t("Patient:Payment:CashierDiscountChip", formatMoneyUnit(discount))}
+        </span>
       ) : null}
       {discount > 0 && reason ? <em>{t("Patient:Payment:ReasonValue", reason)}</em> : null}
     </span>
@@ -73,7 +80,13 @@ function ReliefChips({ voucherCode, voucherShare, discount, reason }: {
  * through above what it does collect — on every đợt, written or being
  * written (owner 2026-11-03, R-1137).
  */
-function RoundAmount({ amount, beforeDiscount }: { amount: number; beforeDiscount: number | null }) {
+function RoundAmount({
+  amount,
+  beforeDiscount,
+}: {
+  amount: number;
+  beforeDiscount: number | null;
+}) {
   if (beforeDiscount === null) return <b>{formatMoneyUnit(amount)}</b>;
   return (
     <>
@@ -99,23 +112,35 @@ export function PaymentRoundHistory({ history, current, serviceName, taxPercent 
   const methodLabels = paymentMethodLabels();
   const settled = history.filter(({ receipt }) => receipt.status === PAYMENT_STATUS.Completed);
   const paid = settled.reduce((sum, { line }) => sum + line.amount, 0);
-  const relief = settled.reduce((sum, { line }) => sum + (line.cashierDiscount ?? 0) + (line.voucherShare ?? 0), 0);
+  const relief = settled.reduce(
+    (sum, { line }) => sum + (line.cashierDiscount ?? 0) + (line.voucherShare ?? 0),
+    0,
+  );
 
   return (
     <div className="pd-newpay-history">
       <button type="button" aria-expanded={open} onClick={() => setOpen((on) => !on)}>
         {open ? <DownOutlined /> : <RightOutlined />}
-        {t(current ? "Patient:Payment:HistoryHeaderNow" : "Patient:Payment:HistoryHeader", history.length)}
+        {t(
+          current ? "Patient:Payment:HistoryHeaderNow" : "Patient:Payment:HistoryHeader",
+          history.length,
+        )}
       </button>
       {open ? (
         <>
           <ol>
             {history.map(({ receipt, line }, index) => (
               <li key={receipt.id}>
-                <span className="pd-newpay-history-round">{t("Patient:Payment:RoundValue", index + 1)}</span>
+                <span className="pd-newpay-history-round">
+                  {t("Patient:Payment:RoundValue", index + 1)}
+                </span>
                 <span className="pd-newpay-history-main">
                   <b>{line.receiptName ?? serviceName}</b>
-                  <small>{[formatDate(receipt.paidAt), receipt.code, methodLabels[receipt.method]].join(" · ")}</small>
+                  <small>
+                    {[formatDate(receipt.paidAt), receipt.code, methodLabels[receipt.method]].join(
+                      " · ",
+                    )}
+                  </small>
                   <ReliefChips
                     voucherCode={receipt.voucherCode}
                     voucherShare={line.voucherShare ?? 0}
@@ -124,14 +149,19 @@ export function PaymentRoundHistory({ history, current, serviceName, taxPercent 
                   />
                 </span>
                 <span className="pd-newpay-history-money">
-                  <RoundAmount amount={line.amount} beforeDiscount={earlierBeforeDiscount(line, taxPercent)} />
+                  <RoundAmount
+                    amount={line.amount}
+                    beforeDiscount={earlierBeforeDiscount(line, taxPercent)}
+                  />
                   <StatusPill status={receipt.status} />
                 </span>
               </li>
             ))}
             {current ? (
               <li className="pd-newpay-history-now">
-                <span className="pd-newpay-history-round">{t("Patient:Payment:RoundValue", current.round)}</span>
+                <span className="pd-newpay-history-round">
+                  {t("Patient:Payment:RoundValue", current.round)}
+                </span>
                 <span className="pd-newpay-history-main">
                   <b>{current.name}</b>
                   <small>{t("Patient:Payment:ThisReceipt", current.paidOn)}</small>

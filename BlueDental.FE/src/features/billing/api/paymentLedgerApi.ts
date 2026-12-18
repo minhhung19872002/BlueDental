@@ -64,6 +64,8 @@ export interface PaymentLedgerItemDto {
   treatmentPlanId: string | null;
   treatmentPlanCode: string | null;
   treatmentPlanTitle: string | null;
+  /** Every slip the receipt pays (F-101), the first being `treatmentPlanId`. */
+  treatmentPlans: { id: string; code: string }[];
   serviceNames: string;
   amount: number;
   method: LedgerMethod;
@@ -89,6 +91,8 @@ export interface PaymentLedgerParams {
   toDate?: string;
   /** Only receipts paid this way; the totals follow it. */
   method?: LedgerMethod;
+  /** Only this patient's receipts (the patient record's "Phiếu thanh toán" tab, F-101). */
+  patientId?: string;
   skipCount?: number;
   maxResultCount?: number;
 }

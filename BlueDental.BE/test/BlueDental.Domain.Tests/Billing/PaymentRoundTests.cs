@@ -54,12 +54,13 @@ public class PaymentRoundTests
         List<Guid>? targets = null,
         Guid? branchId = null,
         bool exclusive = false,
-        int? perCustomerLimit = null) =>
+        int? perCustomerLimit = null,
+        VoucherDiscountBasis basis = VoucherDiscountBasis.Remaining) =>
         Voucher.Issue(
             Guid.NewGuid(), "TT26", "Ưu đãi thanh toán", type, value,
             new DateOnly(2026, 10, 1), new DateOnly(2026, 12, 31), scope,
             clinicBranchId: branchId, targetIds: targets, isExclusive: exclusive,
-            perCustomerLimit: perCustomerLimit).Publish();
+            perCustomerLimit: perCustomerLimit, discountBasis: basis).Publish();
 
     private static PaymentVoucherUse Use(PaymentRound round, Voucher voucher, int priorUses = 0, bool held = false) =>
         round.UseVoucher(voucher, Today, priorUses, [], null, held);
@@ -290,6 +291,88 @@ public class PaymentRoundTests
         receipt.Amount.ShouldBe(0m);
         receipt.Relief.ShouldBe(1_000_000m);
         plan.OutstandingOf(freed, LineSettlement.Of(plan, [receipt])[freed.Id]).ShouldBe(0m);
+    }
+
+    [Fact]
+    public void A_total_value_voucher_takes_its_percent_on_the_whole_value_paid_part_included()
+    {
+        // F-101: "Tổng giá trị dịch vụ" — 20tr before VAT, 15tr already paid,
+        // 10 % → 2tr, but the line owes only 5tr before VAT so it may take all 2tr.
+        var plan = Open();
+        var line = Line(plan, 20_000_000m, ServiceTaxRate.Ten);
+        var payments = new List<PatientPayment>
+        {
+            Paid(plan, Round(plan, Unpaid, [line]).Drafts(Cash((line, 16_500_000m))))
+        };
+
+        var total = Round(plan, LineSettlement.Of(plan, payments), [line]);
+        Use(total, AVoucher(DiscountType.Percentage, 10m, basis: VoucherDiscountBasis.TotalValue));
+        total.Drafts(Cash((line, 0m))).Single().VoucherShare.ShouldBe(2_000_000m);
+
+        var remaining = Round(plan, LineSettlement.Of(plan, payments), [line]);
+        Use(remaining, AVoucher(DiscountType.Percentage, 10m));
+        remaining.Drafts(Cash((line, 0m))).Single().VoucherShare.ShouldBe(500_000m);
+    }
+
+    [Fact]
+    public void A_total_value_voucher_never_takes_more_than_the_lines_still_owe()
+    {
+        // 50 % of 10tr is 5tr, but only 1tr is left before VAT.
+        var plan = Open();
+        var line = Line(plan, 10_000_000m);
+        var payments = new List<PatientPayment>
+        {
+            Paid(plan, Round(plan, Unpaid, [line]).Drafts(Cash((line, 9_000_000m))))
+        };
+        var round = Round(plan, LineSettlement.Of(plan, payments), [line]);
+
+        Use(round, AVoucher(DiscountType.Percentage, 50m, basis: VoucherDiscountBasis.TotalValue));
+
+        round.Drafts(Cash((line, 0m))).Single().VoucherShare.ShouldBe(1_000_000m);
+        round.Caps()[line.Id].ShouldBe(0m);
+    }
+
+    [Fact]
+    public void One_receipt_pays_lines_of_two_slips_and_each_line_names_its_slip()
+    {
+        // F-101: one phiếu thu over several phiếu điều trị of one patient.
+        var first = Open();
+        var second = TreatmentPlan.Open(
+            Guid.NewGuid(), first.PatientId, Guid.NewGuid(), first.BranchId, "DT02", "Kế hoạch điều trị 2");
+        var a = Line(first, 1_000_000m);
+        var b = Line(second, 2_000_000m, ServiceTaxRate.Ten);
+
+        var round = new PaymentRound([first, second], Unpaid, [a.Id, b.Id], new Dictionary<Guid, PaymentLineTerms>());
+        var drafts = round.Drafts(Cash((a, 1_000_000m), (b, 2_200_000m)));
+
+        drafts.Single(d => d.TreatmentServiceId == a.Id).TreatmentPlanId.ShouldBe(first.Id);
+        drafts.Single(d => d.TreatmentServiceId == b.Id).TreatmentPlanId.ShouldBe(second.Id);
+        drafts.Single(d => d.TreatmentServiceId == b.Id).TaxAmount.ShouldBe(200_000m);
+
+        var receipt = Paid(first, drafts);
+        receipt.PlanIds.ShouldBe([first.Id, second.Id]);
+        receipt.Pays(second.Id).ShouldBeTrue();
+        receipt.AmountForPlan(first.Id).ShouldBe(1_000_000m);
+        receipt.AmountForPlan(second.Id).ShouldBe(2_200_000m);
+        OutstandingOn(second, b, receipt).ShouldBe(0m);
+    }
+
+    private static decimal OutstandingOn(TreatmentPlan plan, TreatmentService line, PatientPayment receipt) =>
+        plan.OutstandingOf(line, LineSettlement.Of(plan, [receipt])[line.Id]);
+
+    [Fact]
+    public void A_receipt_over_slips_of_two_patients_or_two_branches_is_refused()
+    {
+        var first = Open();
+        var otherPatient = TreatmentPlan.Open(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), first.BranchId, "DT02", "KH");
+        var otherBranch = TreatmentPlan.Open(Guid.NewGuid(), first.PatientId, Guid.NewGuid(), Guid.NewGuid(), "DT03", "KH");
+        var none = new Dictionary<Guid, PaymentLineTerms>();
+
+        foreach (var other in new[] { otherPatient, otherBranch })
+        {
+            Should.Throw<BusinessException>(() => new PaymentRound([first, other], Unpaid, [], none))
+                .Code.ShouldBe(BlueDentalDomainErrorCodes.Billing.InvalidPaymentAllocation);
+        }
     }
 
     [Fact]

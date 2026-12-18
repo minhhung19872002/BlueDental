@@ -56,7 +56,11 @@ const without = (map: TermsByLine, id: string): TermsByLine =>
  * the card — and put back to how the dialog opened by Khôi phục. Only applied
  * terms price the receipt. Everything starts over when the dialog opens.
  */
-export function useRoundTerms(open: boolean, revision: PatientPaymentDto | null, focusId: string | null) {
+export function useRoundTerms(
+  open: boolean,
+  revision: PatientPaymentDto | null,
+  focusId: string | null,
+) {
   const [state, setState] = useState(() => startOf(revision, focusId));
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -73,23 +77,32 @@ export function useRoundTerms(open: boolean, revision: PatientPaymentDto | null,
     isExpanded: (id: string) => state.expanded.includes(id),
     /** The cards whose typed terms differ from what is applied. */
     dirtyIds: (ids: string[]) =>
-      ids.filter((id) => state.drafts[id] !== undefined && !sameTerms(state.drafts[id], appliedOf(id))),
+      ids.filter(
+        (id) => state.drafts[id] !== undefined && !sameTerms(state.drafts[id], appliedOf(id)),
+      ),
     edit: (id: string, patch: Partial<LineTerms>) =>
       setState((current) => ({
         ...current,
-        drafts: { ...current.drafts, [id]: { ...(current.drafts[id] ?? current.applied[id] ?? BLANK_TERMS), ...patch } },
+        drafts: {
+          ...current.drafts,
+          [id]: { ...(current.drafts[id] ?? current.applied[id] ?? BLANK_TERMS), ...patch },
+        },
       })),
     apply: (id: string) =>
       setState((current) => ({
         ...current,
-        applied: current.drafts[id] ? { ...current.applied, [id]: current.drafts[id] } : current.applied,
+        applied: current.drafts[id]
+          ? { ...current.applied, [id]: current.drafts[id] }
+          : current.applied,
         drafts: without(current.drafts, id),
         expanded: current.expanded.filter((key) => key !== id),
       })),
     restore: (id: string) =>
       setState((current) => ({
         ...current,
-        applied: current.initial[id] ? { ...current.applied, [id]: current.initial[id] } : without(current.applied, id),
+        applied: current.initial[id]
+          ? { ...current.applied, [id]: current.initial[id] }
+          : without(current.applied, id),
         drafts: without(current.drafts, id),
       })),
     expand: (id: string, on: boolean) =>
@@ -103,7 +116,10 @@ export function useRoundTerms(open: boolean, revision: PatientPaymentDto | null,
     foldAll: () => setState((current) => ({ ...current, expanded: [] })),
     /** Open the given cards — the ones a blocked save points at. */
     unfold: (ids: string[]) =>
-      setState((current) => ({ ...current, expanded: [...new Set([...current.expanded, ...ids])] })),
+      setState((current) => ({
+        ...current,
+        expanded: [...new Set([...current.expanded, ...ids])],
+      })),
   };
 }
 

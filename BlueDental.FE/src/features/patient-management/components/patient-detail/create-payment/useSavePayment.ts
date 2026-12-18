@@ -29,8 +29,8 @@ const UNAPPLIED_TERMS = "Patient:Payment:UnappliedTerms";
 
 /** First thing standing in the way of saving, or null when the form can go. */
 function blocker(payment: PaymentForm, needsAccount: boolean): string | null {
-  const { slip, chosen, money, terms, form } = payment;
-  if (!slip) return "Patient:Payment:SlipPlaceholder";
+  const { groups, chosen, money, terms, form } = payment;
+  if (groups.length === 0) return "Patient:Payment:SlipPlaceholder";
   if (chosen.length === 0) return "Patient:Payment:SelectMinOne";
   if (terms.dirtyIds(chosen.map((line) => line.id)).length > 0) return UNAPPLIED_TERMS;
   // A đợt its TN giảm and voucher settle may collect nothing (P2910).
@@ -55,7 +55,11 @@ function lineTermsOf({ money, terms, rounds }: PaymentForm): PaymentLineTermsDto
     const applied = terms.appliedOf(line.id);
     return {
       treatmentServiceId: line.id,
-      receiptName: receiptNameToSend(applied, line.serviceName ?? line.code, rounds.roundOf(line.id)),
+      receiptName: receiptNameToSend(
+        applied,
+        line.serviceName ?? line.code,
+        rounds.roundOf(line.id),
+      ),
       cashierDiscount: discount,
       cashierDiscountReason: discount > 0 ? applied.reason.trim() || null : null,
     };
@@ -101,20 +105,22 @@ export function useSavePayment(payment: PaymentForm, options: Options) {
     await update.mutateAsync({
       id: current.id,
       ...figures(),
+      treatmentPlanIds: payment.paidSlipIds,
       note: note.trim() || null,
       paymentAccountId: needsAccount ? (accountId ?? null) : null,
     });
     toast.success(t("Treatment:Payment:UpdateSuccess"));
   };
 
-  /** Writes the receipt and answers its id. */
-  const saveNew = async (planId: string): Promise<string> => {
+  /** Writes the receipt over the slips with a ticked service and answers its id. */
+  const saveNew = async (planIds: string[]): Promise<string> => {
     const { note, accountId, paidOn } = payment.form;
     const created = await record.mutateAsync({
       ...figures(),
       patientId,
       clinicBranchId: branchId,
-      treatmentPlanId: planId,
+      treatmentPlanId: planIds[0],
+      treatmentPlanIds: planIds,
       kind: PAYMENT_KIND.Payment,
       staffId,
       paidAt: paidAtOf(paidOn),
@@ -141,8 +147,8 @@ export function useSavePayment(payment: PaymentForm, options: Options) {
         await saveRevision(revision);
         onSaved();
         onClose();
-      } else if (payment.slip) {
-        const createdId = await saveNew(payment.slip.id);
+      } else {
+        const createdId = await saveNew(payment.paidSlipIds);
         onSaved();
         onClose();
         navigate(receiptPagePath(createdId, branchId));

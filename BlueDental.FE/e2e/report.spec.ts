@@ -327,8 +327,8 @@ test.describe("Báo cáo", () => {
     expect(payment.rows.length).toBeGreaterThan(1);
     const [, firstPayment] = payment.rows;
     expect(firstPayment[0]).toMatch(DATE_CELL);
-    // Reference code shape: THANHTOAN-<seq>/DT<plan seq>/<year>.
-    expect(String(firstPayment[1])).toMatch(/^THANHTOAN-\d{2,}\/DT\d{2,}\/\d{4}$/);
+    // Reference code shape: THANHTOAN-<seq>/DT<plan seq>/<year>; since F-101 (R-1389) a new receipt is TT-YYMMDD-<6 số BN>-xxxx.y.
+    expect(String(firstPayment[1])).toMatch(/^(THANHTOAN-\d{2,}\/DT\d{2,}\/\d{4}|TT-\d{6}-\d{6}-\d{4}\.\d+)$/);
     for (const amountColumn of [8, 9, 10, 11]) {
       expect(typeof firstPayment[amountColumn]).toBe("number");
     }
@@ -368,7 +368,7 @@ test.describe("Báo cáo", () => {
     // A deposit row shows its own voucher (staging: THANHTOAN-31/DT32/2026 on a slip;
     // a slip-less local top-up keeps the TAMUNG assumption) and a signed, coloured amount.
     const depositRow = tableRow(page, "Tạm ứng phát sinh").first();
-    await expect(depositRow.locator(".report-voucher-code")).toHaveText(/^(THANHTOAN|TAMUNG)-\d{2,}\//);
+    await expect(depositRow.locator(".report-voucher-code")).toHaveText(/^((THANHTOAN|TAMUNG)-\d{2,}\/|TT-\d{6}-\d{6}-\d{4}\.\d+$)/);
     await expect(depositRow.locator(".report-money--green")).toHaveText(/^\+[\d.]+ đ$/);
     await expect(depositRow.locator(".report-money--blue")).toHaveText(/^[\d.]+ đ$/);
     await shot(page, "report-tab1-prepaid", true);

@@ -378,7 +378,7 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
         // as one it collected money on.
         var paymentQuery = await _paymentRepository.WithDetailsAsync(x => x.Lines);
         var settled = LineSettlement
-            .Of(plan, paymentQuery.Where(p => p.TreatmentPlanId == plan.Id).ToList())
+            .Of(plan, paymentQuery.Where(PatientPayment.PaysPlan(plan.Id)).ToList())
             .GetValueOrDefault(line.Id, LineSettlement.None);
         var paidOnLine = settled.Cash + settled.Relief;
 
@@ -517,8 +517,10 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
     private async Task GuardNothingWrittenAgainstAsync(Guid planId, Guid serviceLineId)
     {
         var payments = await _paymentRepository.WithDetailsAsync(x => x.Lines);
+        // A service line id belongs to one slip, so any receipt naming it counts,
+        // whichever slip it was opened from (F-101).
         var paid = await AsyncExecuter.AnyAsync(payments.Where(p =>
-            p.TreatmentPlanId == planId && p.Lines.Any(l => l.TreatmentServiceId == serviceLineId)));
+            p.Lines.Any(l => l.TreatmentServiceId == serviceLineId)));
         if (paid)
         {
             throw new BusinessException(
@@ -830,7 +832,8 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
         // GetListAsync leaves them unloaded — the money would then move nowhere.
         var receiptQuery = await _paymentRepository.WithDetailsAsync(x => x.Lines);
         var receipts = receiptQuery
-            .Where(p => p.TreatmentPlanId == plan.Id && p.Kind == PatientPaymentKind.Payment)
+            .Where(PatientPayment.PaysPlan(plan.Id))
+            .Where(p => p.Kind == PatientPaymentKind.Payment)
             .OrderBy(p => p.PaidAt)
             .ToList();
 

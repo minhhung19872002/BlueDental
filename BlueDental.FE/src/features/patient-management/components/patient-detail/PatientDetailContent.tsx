@@ -4,6 +4,7 @@ import { PatientAppointmentTab } from "./PatientAppointmentTab";
 import { PatientConsultingTab } from "./PatientConsultingTab";
 import { PatientImageTab } from "./image/PatientImageTab";
 import { PatientDebtTab } from "./PatientDebtTab";
+import { PatientPaymentSlipsTab } from "./PatientPaymentSlipsTab";
 import { PatientProfileTab } from "./PatientProfileTab";
 import { PatientCareTab } from "./care/PatientCareTab";
 import { PatientLaboTab } from "./labo/PatientLaboTab";
@@ -25,6 +26,8 @@ export function PatientDetailContent({ activeTab, patient }: Props) {
           <TreatmentPlanPanel patientId={id} patient={patient} />
         </section>
       );
+    case "payment-slips":
+      return <PatientPaymentSlipsTab patientId={id} />;
     case "appointment":
       return <PatientAppointmentTab patientId={id} />;
     case "image":

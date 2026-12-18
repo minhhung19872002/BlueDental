@@ -53,19 +53,24 @@ public class PaymentReceiptContents(
     /// VAT inside its money — and Số tiền còn lại = the slip's payable total
     /// once the relief of the other paid receipts and of this one is off, its
     /// VAT re-figured (P2910), − what the others collected − this receipt.
+    /// A receipt paying several slips (F-101) names them all, lists their lines
+    /// slip after slip, and adds the figures up over them, each slip counting
+    /// only its own part of a receipt that pays it with others.
     /// </summary>
     public async Task<PaymentReceiptSnapshot> TakeAsync(PatientPayment payment, Guid? creatorId)
     {
-        var planId = payment.TreatmentPlanId!.Value;
+        var planIds = payment.PlanIds;
         var planQuery = await plans.WithDetailsAsync(x => x.Services);
-        var plan = planQuery.Single(x => x.Id == planId);
+        var found = planQuery.Where(x => planIds.Contains(x.Id)).ToList();
+        var slips = planIds.Select(id => found.Single(x => x.Id == id)).ToList();
 
         var patient = await patients.GetAsync(payment.PatientId);
-        var serviceNames = await ServiceNamesAsync(plan);
+        var serviceNames = await ServiceNamesAsync(slips);
 
-        var lines = plan.Services
-            .OrderBy(s => s.SortOrder)
-            .ThenByDescending(s => s.CreationTime)
+        var lines = slips
+            .SelectMany(plan => plan.Services
+                .OrderBy(s => s.SortOrder)
+                .ThenByDescending(s => s.CreationTime))
             .Select(s => (Line: s, Parts: payment.Lines.Where(l => l.TreatmentServiceId == s.Id).ToList()))
             .Where(x => x.Parts.Sum(l => l.Settled) > 0m)
             .Select(x => new PaymentReceiptSnapshotLine(
@@ -78,17 +83,19 @@ public class PaymentReceiptContents(
 
         var paymentQuery = await payments.GetQueryableAsync();
         var others = paymentQuery
-            .Where(x => x.TreatmentPlanId == planId && x.Id != payment.Id)
+            .Where(PatientPayment.PaysAnyPlan(planIds))
+            .Where(x => x.Id != payment.Id)
             .ToList();
-        var paidBefore = others.Sum(x => x.SignedAmount);
-        var reliefBefore = others.Sum(x => x.Relief);
-        var slipTotal = plan.PayableAmount - plan.ReliefOffPayable(LineSettlement.Of(plan, others.Append(payment)));
+        var paidBefore = slips.Sum(plan => others.Sum(x => Math.Sign(x.SignedAmount) * x.AmountForPlan(plan.Id)));
+        var reliefBefore = slips.Sum(plan => others.Sum(x => x.ReliefForPlan(plan.Id)));
+        var slipTotal = slips.Sum(plan =>
+            plan.PayableAmount - plan.ReliefOffPayable(LineSettlement.Of(plan, others.Append(payment))));
 
         var names = await FullNamesAsync([creatorId]);
         return PaymentReceiptSnapshot.Take(
             patient.PatientCode,
             patient.FullName,
-            plan.Code,
+            string.Join(", ", slips.Select(plan => plan.Code)),
             ClinicCalendar.DateOf(payment.PaidAt),
             payment.Method,
             payment.Amount,
@@ -108,13 +115,14 @@ public class PaymentReceiptContents(
     public async Task<List<PaymentReceiptDiscountDto>> CashierDiscountsOfAsync(PatientPayment payment)
     {
         var discounted = payment.Lines.Where(l => l.CashierDiscount > 0m).ToList();
-        if (discounted.Count == 0 || payment.TreatmentPlanId is not { } planId)
+        var planIds = payment.PlanIds;
+        if (discounted.Count == 0 || planIds.Count == 0)
         {
             return [];
         }
 
         var planQuery = await plans.WithDetailsAsync(x => x.Services);
-        var serviceNames = await ServiceNamesAsync(planQuery.Single(x => x.Id == planId));
+        var serviceNames = await ServiceNamesAsync(planQuery.Where(x => planIds.Contains(x.Id)).ToList());
         return discounted
             .Select(l => new PaymentReceiptDiscountDto
             {
@@ -126,10 +134,11 @@ public class PaymentReceiptContents(
     }
 
     /// <summary>Each line of the slip under the name it was sold as (R-1385), else its code.</summary>
-    private async Task<Dictionary<Guid, string>> ServiceNamesAsync(TreatmentPlan plan)
+    private async Task<Dictionary<Guid, string>> ServiceNamesAsync(IReadOnlyCollection<TreatmentPlan> slips)
     {
-        var names = await SoldServiceNames.OfAsync(plan.Services, catalog, dataFilter);
-        return plan.Services.ToDictionary(s => s.Id, s => names.GetValueOrDefault(s.Id) ?? s.Code);
+        var services = slips.SelectMany(plan => plan.Services).ToList();
+        var names = await SoldServiceNames.OfAsync(services, catalog, dataFilter);
+        return services.ToDictionary(s => s.Id, s => names.GetValueOrDefault(s.Id) ?? s.Code);
     }
 
     /// <summary>Staff as the printed sheets name them: họ + tên, else the login.</summary>

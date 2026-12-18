@@ -81,16 +81,17 @@ async function sendForBranch(page: Page, branchId: string, url: string, method: 
 test.describe.serial("Tài chính → Phiếu thu", () => {
   let receipt: Receipt | null = null;
 
-  test("the number on the Thanh toán tab opens the receipt page; its steps follow the status", async ({ page }) => {
+  test("👁 on the Thanh toán tab opens the receipt page; its steps follow the status", async ({ page }) => {
     await login(page);
     const { slip } = await openNewSlip(page);
     await page.getByRole("tab", { name: "Thanh toán", exact: true }).click();
     const written = await writeOnFirstLine(page);
     receipt = written;
 
-    // ── The receipt's number on its row is a link to its page ───────────────
+    // ── The number is plain text since F-101; 👁 opens the receipt page ─────
     const row = page.locator(".ant-table-row", { hasText: written.code });
-    await row.locator(".pdt-code-link", { hasText: written.code }).click();
+    await expect(row.getByRole("link", { name: written.code })).toHaveCount(0);
+    await row.getByRole("button", { name: `Xem phiếu ${written.code}`, exact: true }).click();
     await expectReceiptPage(page, written);
     await expect(page.locator(".rcpt-crumbs")).toContainText("Tài chính");
     await expect(page.locator(".rcpt-head-meta")).toContainText(slip.code);

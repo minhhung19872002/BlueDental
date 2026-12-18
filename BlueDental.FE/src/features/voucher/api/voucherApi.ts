@@ -5,6 +5,12 @@ import { getLocale, t } from "@/lib/i18n";
 
 export type VoucherStatus = "active" | "expired" | "out_of_uses";
 export type VoucherScopeTarget = "service" | "treatment";
+/**
+ * "Cơ sở tính giảm giá" (F-101) of a voucher used at payment time:
+ * "total_value" = Tổng giá trị dịch vụ (before VAT, paid part included),
+ * "remaining" = Số tiền còn lại (what the services still owe before VAT).
+ */
+export type VoucherDiscountBasis = "total_value" | "remaining";
 export type VoucherDiscountType = "percentage" | "fixed_amount";
 export type CustomerTarget = "new" | "returning";
 
@@ -20,6 +26,11 @@ export const SCOPE_TARGET_CONFIG: Record<VoucherScopeTarget, { label: () => stri
   treatment: { label: () => t("Voucher:ScopeTreatment") },
 };
 
+export const DISCOUNT_BASIS_CONFIG: Record<VoucherDiscountBasis, { label: () => string }> = {
+  total_value: { label: () => t("Voucher:BasisTotalValue") },
+  remaining: { label: () => t("Voucher:BasisRemaining") },
+};
+
 export interface VoucherDto {
   id: string;
   name: string;
@@ -31,6 +42,7 @@ export interface VoucherDto {
   minOrderValue: number | null;
   maxDiscountAmount: number | null;
   scopeTarget: VoucherScopeTarget;
+  discountBasis: VoucherDiscountBasis;
   targetIds: string[];
   startDate: string;
   /** Null = no end date ("Không giới hạn", R-1279). */
@@ -63,6 +75,7 @@ export interface CreateVoucherInput {
   discountValue: number;
   maxDiscountAmount?: number | null;
   scopeTarget: string;
+  discountBasis: VoucherDiscountBasis;
   targetIds: string[];
   minOrderValue?: number | null;
   startDate: string;
@@ -92,6 +105,7 @@ export interface VoucherBatchItemInput {
   discountValue?: number;
   maxDiscountAmount?: number | null;
   scopeTarget?: string;
+  discountBasis?: VoucherDiscountBasis;
   targetIds?: string[];
   minOrderValue?: number | null;
   startDate?: string;
@@ -115,6 +129,7 @@ export interface CreateVoucherBatchInput {
   discountValue: number;
   maxDiscountAmount?: number | null;
   scopeTarget: string;
+  discountBasis: VoucherDiscountBasis;
   targetIds: string[];
   minOrderValue?: number | null;
   startDate: string;
@@ -145,6 +160,7 @@ export interface UpdateVoucherInput {
   discountValue: number;
   description?: string;
   scopeTarget: string;
+  discountBasis: VoucherDiscountBasis;
   targetIds: string[];
   minOrderValue?: number | null;
   maxDiscountAmount?: number | null;

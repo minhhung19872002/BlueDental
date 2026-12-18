@@ -4,24 +4,38 @@ import { Eye, FileText } from "lucide-react";
 import { ActionTooltip } from "@/components/ActionTooltip";
 import { formatDateTime, formatVND } from "@/utils/format";
 import { t } from "@/lib/i18n";
-import { branchCodeOf } from "@/lib/clinicBranch";
-import { NEW_PAYMENT_PARAM } from "@/lib/receiptTab";
-import { ledgerAccountLine, ledgerMethodLabels, type PaymentLedgerItemDto } from "../api/paymentLedgerApi";
-
-/**
- * The plan's Thanh toán tab, where the receipt was written. Spelled out here
- * because billing may not import treatment-management's `planDetailPath`.
- * `newPayment` lands with "Tạo phiếu thanh toán" already open.
- */
-export function planPaymentPath(patientId: string, planId: string, branchId: string, newPayment = false): string {
-  const params = new URLSearchParams({ planTab: "payment-v2" });
-  if (newPayment) params.set(NEW_PAYMENT_PARAM, "1");
-  const branchCode = branchCodeOf(branchId);
-  if (branchCode) params.set("branch", branchCode);
-  return `/patient/${patientId}/treatment-plan/${planId}?${params.toString()}`;
-}
+import { planPaymentPath } from "@/lib/receiptTab";
+import { ReceiptSlipLinks } from "@/components/ReceiptSlipLinks";
+import {
+  ledgerAccountLine,
+  ledgerMethodLabels,
+  type PaymentLedgerItemDto,
+} from "../api/paymentLedgerApi";
 
 const dash = (value: string | null | undefined) => value || "—";
+
+/**
+ * Kế hoạch điều trị: every slip the receipt pays, one per line, each opening
+ * its own Thanh toán tab (F-101). A receipt of one slip keeps its title under it.
+ */
+function LedgerPlans({ row, branchId }: { row: PaymentLedgerItemDto; branchId: string }) {
+  if (!row.treatmentPlanId) return "—";
+  const plans =
+    row.treatmentPlans.length > 0
+      ? row.treatmentPlans
+      : [{ id: row.treatmentPlanId, code: row.treatmentPlanCode ?? "" }];
+  if (plans.length === 1) {
+    return (
+      <Link to={planPaymentPath(row.patientId, plans[0].id, branchId)}>
+        <div>{plans[0].code}</div>
+        {row.treatmentPlanTitle && (
+          <div className="billing-ledger-sub">{row.treatmentPlanTitle}</div>
+        )}
+      </Link>
+    );
+  }
+  return <ReceiptSlipLinks patientId={row.patientId} branchId={branchId} slips={plans} />;
+}
 
 export interface LedgerRowActions {
   /** Omitted without patient.read and treatmentConsultation.read: the sheet reads both. */
@@ -102,17 +116,7 @@ export function buildPaymentLedgerColumns(
       title: t("Billing:Ledger:Plan"),
       key: "plan",
       width: 180,
-      render: (_: unknown, row) => {
-        if (!row.treatmentPlanId) return "—";
-        return (
-          <Link to={planPaymentPath(row.patientId, row.treatmentPlanId, branchId)}>
-            <div>{row.treatmentPlanCode}</div>
-            {row.treatmentPlanTitle && (
-              <div className="billing-ledger-sub">{row.treatmentPlanTitle}</div>
-            )}
-          </Link>
-        );
-      },
+      render: (_: unknown, row) => <LedgerPlans row={row} branchId={branchId} />,
     },
     {
       title: t("Billing:Ledger:Services"),
@@ -128,7 +132,9 @@ export function buildPaymentLedgerColumns(
       key: "amount",
       width: 112,
       align: "right",
-      render: (value: number) => <strong className="billing-ledger-amount">{formatVND(value)}</strong>,
+      render: (value: number) => (
+        <strong className="billing-ledger-amount">{formatVND(value)}</strong>
+      ),
     },
     {
       title: t("Billing:PaymentMethodLabel"),

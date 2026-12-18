@@ -20,7 +20,8 @@ public sealed record LineSettlement(decimal Cash, decimal Relief, decimal Tax)
     {
         var services = plan.Services.ToDictionary(s => s.Id);
         var settled = new Dictionary<Guid, LineSettlement>();
-        foreach (var payment in payments.Where(p => p.TreatmentPlanId == plan.Id))
+        // A receipt may pay lines of several slips (F-101): only this slip's lines count.
+        foreach (var payment in payments.Where(p => p.Pays(plan.Id)))
         {
             var sign = payment.Kind == PatientPaymentKind.Refund ? -1m : 1m;
             foreach (var line in payment.Lines)

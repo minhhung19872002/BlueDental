@@ -493,6 +493,12 @@ export interface PaymentLineTermsDto {
   cashierDiscountReason?: string | null;
 }
 
+/** A slip a receipt pays: its id and code (F-101). */
+export interface PatientPaymentPlanDto {
+  id: string;
+  code: string;
+}
+
 export interface PatientPaymentDto {
   id: string;
   patientId: string;
@@ -511,7 +517,10 @@ export interface PatientPaymentDto {
   /** Which of the clinic's accounts took the money; only Ngân hàng and Ví momo carry one. */
   paymentAccountId: string | null;
   staffName: string | null;
+  /** The first slip's code; `treatmentPlans` lists every slip. */
   treatmentPlanCode: string | null;
+  /** Every slip this receipt pays (F-101), in the order its lines name them. */
+  treatmentPlans: PatientPaymentPlanDto[];
   status: PatientPaymentStatus;
   /** When the receipt was written ("Ngày tạo"); `paidAt` is when it was confirmed. */
   creationTime: string;
@@ -565,6 +574,11 @@ export interface RecordPaymentInput {
   patientId: string;
   clinicBranchId: string;
   treatmentPlanId?: string;
+  /**
+   * F-101: the slips one payment covers, all the patient's at this branch;
+   * the first is the one the receipt opens on. Left out = `treatmentPlanId` alone.
+   */
+  treatmentPlanIds?: string[];
   /**
    * Every service this one receipt covers — the reference posts a single
    * payment naming them all rather than one payment each.
@@ -727,6 +741,8 @@ const treatmentApi = {
  * thanh toán" dialog again, since a pending receipt may change in every figure.
  */
 export interface UpdatePaymentInput {
+  /** The slips the receipt pays (F-101); empty keeps the ones it pays now. */
+  treatmentPlanIds?: string[];
   treatmentServiceIds: string[];
   splitMode: PaymentSplitMode;
   items: PatientPaymentLineDto[];

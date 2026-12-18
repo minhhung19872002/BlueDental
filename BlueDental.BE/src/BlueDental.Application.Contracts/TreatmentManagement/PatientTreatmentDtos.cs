@@ -541,7 +541,12 @@ public class PatientPaymentDto : FullAuditedEntityDto<Guid>
     public Guid StaffId { get; set; }
     public string? Note { get; set; }
     public string? StaffName { get; set; }
+
+    /// <summary>The first slip's code; see <see cref="TreatmentPlans"/> for every slip.</summary>
     public string? TreatmentPlanCode { get; set; }
+
+    /// <summary>Every slip this receipt pays (F-101), in the order its lines name them.</summary>
+    public List<PatientPaymentPlanDto> TreatmentPlans { get; set; } = new();
 
     /// <summary>Tài khoản nhận tiền, on Ngân hàng and Ví momo payments.</summary>
     public Guid? PaymentAccountId { get; set; }
@@ -579,6 +584,13 @@ public class PatientPaymentDto : FullAuditedEntityDto<Guid>
 
     /// <summary>Giảm giá thu ngân over every line.</summary>
     public decimal CashierDiscountTotal { get; set; }
+}
+
+/// <summary>A slip a receipt pays: its id and code (F-101).</summary>
+public class PatientPaymentPlanDto
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -709,6 +721,12 @@ public class ExportPatientPaymentDto
 /// </summary>
 public class UpdatePatientPaymentDto
 {
+    /// <summary>
+    /// The slips the receipt pays (F-101); empty keeps the ones it pays now.
+    /// See <see cref="RecordPatientPaymentDto.TreatmentPlanIds"/>.
+    /// </summary>
+    public List<Guid> TreatmentPlanIds { get; set; } = new();
+
     /// <summary>Services for Chia Tiền Tự Động; see <see cref="RecordPatientPaymentDto.TreatmentServiceIds"/>.</summary>
     public List<Guid> TreatmentServiceIds { get; set; } = new();
 
@@ -741,6 +759,13 @@ public class RecordPatientPaymentDto
     public Guid PatientId { get; set; }
     public Guid ClinicBranchId { get; set; }
     public Guid? TreatmentPlanId { get; set; }
+
+    /// <summary>
+    /// F-101: the slips one payment covers, all the patient's and of this
+    /// branch; the first is the one the receipt opens on. Empty means
+    /// <see cref="TreatmentPlanId"/> alone. A refund pays back one slip only.
+    /// </summary>
+    public List<Guid> TreatmentPlanIds { get; set; } = new();
 
     /// <summary>
     /// Every service this one receipt covers. Required for a payment or refund

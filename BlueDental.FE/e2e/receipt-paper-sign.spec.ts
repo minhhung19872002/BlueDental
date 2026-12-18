@@ -402,7 +402,7 @@ test.describe.serial("In phiếu thu để ký tay & chữ ký kế toán", () =
 
     // In the same tab, no reload: open it, sign on paper, export Ký tay trực tiếp —
     // "Đã thanh toán" at once (BA 2026-12-03, R-1367).
-    await row.getByRole("button", { name: receipt.code, exact: true }).click();
+    await row.getByRole("button", { name: `Xem phiếu ${receipt.code}`, exact: true }).click();
     await expectReceiptPage(page, receipt);
     await exportOnPaperInUi(page, receipt);
 
