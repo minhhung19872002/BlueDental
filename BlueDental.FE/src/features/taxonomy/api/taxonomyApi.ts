@@ -380,6 +380,8 @@ export interface CatalogEntryQuery {
   filter?: string;
   /** Dịch vụ only — "Dịch vụ lẻ" or "Combo"; unset lists both. */
   isCombo?: boolean;
+  /** false leaves soft-deleted rows out; unset lists them with the live ones. */
+  isDeleted?: boolean;
   skipCount: number;
   maxResultCount: number;
 }
@@ -458,6 +460,7 @@ export function useCatalogEntries(
         taxonomyId: query.taxonomyId,
         filter: query.filter?.trim() || undefined,
         isCombo: query.isCombo,
+        isDeleted: query.isDeleted,
         skipCount: query.skipCount,
         maxResultCount: query.maxResultCount,
       }),
@@ -469,7 +472,8 @@ export function useCatalogEntries(
 
 /**
  * The numbers on "Tất cả / Dịch vụ lẻ / Combo", counted by the server under
- * the same group and search as the table — Dịch vụ only.
+ * the same group and search as the table — Dịch vụ only. Deleted services are
+ * not counted, as the table no longer shows them (BA 2026-12-21).
  */
 export function useCatalogEntryKindCounts(
   branchId: string | undefined,
@@ -487,6 +491,7 @@ export function useCatalogEntryKindCounts(
         group,
         taxonomyId: taxonomyId ?? undefined,
         filter: term || undefined,
+        isDeleted: false,
       }),
     placeholderData: (previous) => previous,
     enabled: enabled && Boolean(taxonomyId),

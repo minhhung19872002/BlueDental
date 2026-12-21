@@ -1428,8 +1428,9 @@ Những thứ đã dựng và đã có test bảo vệ:
   `ServiceDialog`, `MedicineDialog`, `RichCatalogDialog`, `PrescriptionTemplateDialog`,
   `MedicalRecordTemplateDialog`, `SimpleCatalogDialog`.
 - Tờ A4 bệnh án mẫu: 3 trang, 17 ô nhập, dựng theo đúng bản in của bản gốc.
-- Xoá mềm: cặp "Đang hoạt động" / "Đã xoá" là **một** trạng thái; dòng đã xoá vẫn
-  nằm trong bảng, chỉ mất nút xoá, và lấy lại được.
+- Xoá mềm: cặp "Đang hoạt động" / "Đã xoá" là **một** trạng thái; từ R-1391
+  (BA + chủ dự án 2026-12-21) dòng đã xoá **ẩn hẳn** khỏi bảng, không lấy lại trên
+  màn hình, tên được dùng lại — xem `docs/clone/pages/taxonomy.md` "Mục đã xoá".
 - Ảnh QR cho phương thức thanh toán (upload thật lên MinIO).
 - Phân quyền theo chi nhánh, có test cách ly chi nhánh.
 

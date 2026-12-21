@@ -5,8 +5,8 @@ import { login, runId } from "./fixtures/auth";
  * BA 2026-12-11 (replaces bug list 2026-10-06 #11 / R-749's refusal): a service
  * a treatment slip or a consultation already uses may be deleted too — "xoá
  * cho không chọn dịch vụ này lần sau nữa". Whichever door the delete comes
- * through (the bin icon or the dialog's "Đã xoá" status), the row is struck
- * through, no picker offers it again and the server refuses it on a new
+ * through (the bin icon or the dialog's "Đã xoá" status), the row leaves the
+ * table (BA 2026-12-21, it used to stay struck through), no picker offers it again and the server refuses it on a new
  * consultation or slip line, while the slips that already hold it keep its name.
  *
  * BA rule (R-771): a service that only sits in combos may be deleted, but the
@@ -175,9 +175,11 @@ test.describe("Danh mục > Dịch vụ — xoá dịch vụ đang được sử
     await expect(confirm).toBeHidden();
     await expect(page.getByText(IN_USE_MESSAGE)).toHaveCount(0);
 
+    // Off the table (BA 2026-12-21), marked deleted on the server.
+    await expect(usedRow).toHaveCount(0);
     await page.reload();
-    await expect(usedRow.locator(".bd-cat-name--deleted")).toHaveText(usedName);
-    await expect(usedRow.getByRole("button", { name: /^Xoá / })).toHaveCount(0);
+    await expect(page.getByRole("row", { name: new RegExp(parkedName) })).toBeVisible();
+    await expect(usedRow).toHaveCount(0);
     expect(await isDeleted(page, taxonomyId, used.body.id)).toBe(true);
 
     // ── The other door: the dialog's "Đã xoá" status is the same delete ──────
@@ -216,7 +218,7 @@ test.describe("Danh mục > Dịch vụ — xoá dịch vụ đang được sử
     expect(await offered(page, taxonomyId)).toContain(used.body.id);
   });
 
-  test("bug 21: the delete confirm shows the service code and says the row is only struck through", async ({ page }) => {
+  test("bug 21: the delete confirm shows the service code and says the row is hidden", async ({ page }) => {
     const id = runId();
     const group = await call<{ id: string }>(page, "POST", TAXONOMIES, {
       clinicBranchId: BRANCH, group: "care_service", name: `DUNG-TEST Xoá mềm ${id}`, sortOrder: 0,
@@ -233,16 +235,18 @@ test.describe("Danh mục > Dịch vụ — xoá dịch vụ đang được sử
 
     const confirm = page.getByRole("dialog").filter({ hasText: "Xác nhận xoá dịch vụ" });
     await expect(confirm).toContainText(`Bạn có chắc muốn xoá dịch vụ ${name} (mã ${entry.body.code}) không?`);
-    await expect(confirm).toContainText("Mục này chỉ bị gạch ngang, có thể khôi phục lại.");
+    await expect(confirm).toContainText("Mục này sẽ được ẩn khỏi danh mục; dữ liệu đã dùng mục này vẫn giữ nguyên.");
     await expect(confirm).not.toContainText("không thể hoàn tác");
+    await expect(confirm).not.toContainText("gạch ngang");
 
-    // …and that is what happens: the row stays, struck through, without its bin.
+    // …and that is what happens: the row leaves the table (BA 2026-12-21),
+    // while the server keeps it as a soft-deleted record.
     await confirm.getByRole("button", { name: /Xoá$/ }).click();
     await expect(confirm).toBeHidden();
+    await expect(row).toHaveCount(0);
     await page.reload();
-    await expect(row).toBeVisible();
-    await expect(row.locator(".bd-cat-name--deleted")).toHaveText(name);
-    await expect(row.getByRole("button", { name: /^Xoá / })).toHaveCount(0);
+    await expect(page.locator(".bd-cat-count")).toHaveText("0 bản ghi");
+    await expect(row).toHaveCount(0);
     expect(await isDeleted(page, group.body.id, entry.body.id)).toBe(true);
   });
 

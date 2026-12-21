@@ -190,6 +190,179 @@ test.describe("Danh mục", () => {
     await expect(page.locator("tbody tr.ant-table-row td:nth-child(2) p.bd-cat-name")).toHaveText([`A ${id}`, `B ${id}`]);
   });
 
+  test("a deleted service leaves the table, and its group still reorders (bug: Không tìm thấy mục danh mục)", async ({ page }) => {
+    // BA 2026-12-21: a deleted service is hidden from the screen, with no way
+    // back from it. Before, it stayed struck through, and the order sent back
+    // named it — the server missed it and refused every move on that page with
+    // Catalogs:0013.
+    const id = runId();
+    const groupName = `NHÓM SORT XOA ${id}`;
+
+    await page.goto("/taxonomy/service");
+    await expect(page.locator(".bd-cat-card")).toBeVisible();
+    const group = await postJson<{ id: string }>(page, "/api/v1/app/taxonomies", {
+      clinicBranchId: BRANCH_ONE,
+      group: "care_service",
+      name: groupName,
+    });
+    const created: { id: string }[] = [];
+    for (const [index, name] of [`C1 ${id}`, `C2 ${id}`, `C3 ${id}`].entries()) {
+      created.push(
+        await postJson<{ id: string }>(page, "/api/v1/app/catalog-entries", {
+          taxonomyId: group.id,
+          name,
+          price: 10000,
+          sortOrder: index,
+        }),
+      );
+    }
+
+    const removed = await page.evaluate(
+      async ({ url, branch }) => {
+        const xsrf = document.cookie
+          .split("; ")
+          .find((c) => c.startsWith("XSRF-TOKEN="))
+          ?.substring("XSRF-TOKEN=".length);
+        const res = await fetch(url, {
+          method: "DELETE",
+          credentials: "include",
+          headers: {
+            "X-Clinic-Branch-Id": branch,
+            ...(xsrf ? { RequestVerificationToken: decodeURIComponent(xsrf) } : {}),
+          },
+        });
+        return res.status;
+      },
+      { url: `/api/v1/app/catalog-entries/${created[1].id}`, branch: BRANCH_ONE },
+    );
+    expect(removed).toBeLessThan(300);
+
+    await page.getByLabel("Tìm nhóm...").fill(groupName);
+    await page.getByRole("button", { name: groupName, exact: true }).click();
+
+    const names = page.locator("tbody tr.ant-table-row td:nth-child(2) p.bd-cat-name");
+    await expect(names).toHaveText([`C1 ${id}`, `C3 ${id}`]);
+    await expect(page.locator("tbody .bd-cat-name--deleted")).toHaveCount(0);
+    // The counts over the table agree with it.
+    await expect(page.locator(".bd-cat-count")).toHaveText("2 bản ghi");
+    await expect(page.getByText("Tất cả (2)")).toBeVisible();
+
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/v1/app/catalog-entries/reorder") &&
+          res.request().method() === "POST",
+      ),
+      (async () => {
+        await page.locator("tbody tr.ant-table-row").nth(1).locator("td:first-child button").focus();
+        await page.keyboard.press("ArrowUp");
+      })(),
+    ]);
+    expect(saved.ok(), await saved.text()).toBe(true);
+    await expect(page.getByText("Không tìm thấy mục danh mục.")).toHaveCount(0);
+
+    await page.reload();
+    await expect(names).toHaveText([`C3 ${id}`, `C1 ${id}`]);
+
+    // A page opened before the delete still carries the row; its order is
+    // taken too, rather than refused.
+    const stale = await page.evaluate(
+      async ({ url, branch, body }) => {
+        const xsrf = document.cookie
+          .split("; ")
+          .find((c) => c.startsWith("XSRF-TOKEN="))
+          ?.substring("XSRF-TOKEN=".length);
+        const res = await fetch(url, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Clinic-Branch-Id": branch,
+            ...(xsrf ? { RequestVerificationToken: decodeURIComponent(xsrf) } : {}),
+          },
+          body: JSON.stringify(body),
+        });
+        return { status: res.status, text: await res.text() };
+      },
+      {
+        url: "/api/v1/app/catalog-entries/reorder",
+        branch: BRANCH_ONE,
+        body: {
+          clinicBranchId: BRANCH_ONE,
+          group: "care_service",
+          taxonomyId: group.id,
+          items: [
+            { id: created[0].id, order: 0 },
+            { id: created[1].id, order: 1 },
+            { id: created[2].id, order: 2 },
+          ],
+        },
+      },
+    );
+    expect(stale.status, stale.text).toBeLessThan(300);
+    await page.reload();
+    await expect(names).toHaveText([`C1 ${id}`, `C3 ${id}`]);
+  });
+
+  test("a deleted entry no longer holds its name: a new one may take it", async ({ page }) => {
+    // Hidden with no way back, a deleted row must not refuse its own name.
+    const id = runId();
+    await page.goto("/taxonomy/service");
+    await expect(page.locator(".bd-cat-card")).toBeVisible();
+    const group = await postJson<{ id: string }>(page, "/api/v1/app/taxonomies", {
+      clinicBranchId: BRANCH_ONE,
+      group: "care_service",
+      name: `NHÓM TEN XOA ${id}`,
+    });
+    const name = `Trùng tên ${id}`;
+    const first = await postJson<{ id: string }>(page, "/api/v1/app/catalog-entries", {
+      taxonomyId: group.id,
+      name,
+      price: 10000,
+    });
+
+    const send = (method: string, url: string, body?: unknown) =>
+      page.evaluate(
+        async ({ method, url, body, branch }) => {
+          const xsrf = document.cookie
+            .split("; ")
+            .find((c) => c.startsWith("XSRF-TOKEN="))
+            ?.substring("XSRF-TOKEN=".length);
+          const res = await fetch(url, {
+            method,
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept-Language": "vi",
+              "X-Clinic-Branch-Id": branch,
+              ...(xsrf ? { RequestVerificationToken: decodeURIComponent(xsrf) } : {}),
+            },
+            body: body === undefined ? undefined : JSON.stringify(body),
+          });
+          return { status: res.status, text: await res.text() };
+        },
+        { method, url, body, branch: BRANCH_ONE },
+      );
+
+    // Still live: the name is taken.
+    const twin = await send("POST", "/api/v1/app/catalog-entries", { taxonomyId: group.id, name, price: 10000 });
+    expect(twin.status, twin.text).toBeGreaterThanOrEqual(400);
+
+    expect((await send("DELETE", `/api/v1/app/catalog-entries/${first.id}`)).status).toBeLessThan(300);
+    const again = await send("POST", "/api/v1/app/catalog-entries", { taxonomyId: group.id, name, price: 20000 });
+    expect(again.status, again.text).toBe(200);
+
+    // Bringing the old one back over the live one is refused, not doubled.
+    const restore = await send("PUT", `/api/v1/app/catalog-entries/${first.id}`, {
+      taxonomyId: group.id, name, price: 10000, sortOrder: 0, isActive: true, isDeleted: false,
+    });
+    expect(restore.status, restore.text).toBeGreaterThanOrEqual(400);
+
+    await page.goto(`/taxonomy/service?group=${group.id}`);
+    await expect(page.locator("tbody tr.ant-table-row td:nth-child(2) p.bd-cat-name")).toHaveText([name]);
+    await expect(page.getByRole("row", { name: new RegExp(name) })).toContainText("20.000");
+  });
+
   test("drags a table row, and saves the whole order in one call", async ({ page }) => {
     const id = runId();
     const groupName = `NHÓM KEO ${id}`;
