@@ -65,7 +65,7 @@ export function buildPatientLaboColumns(actions: LaboRowActionHandlers): TableCo
     {
       title: t("Patient:Labo:ReturnFile"),
       dataIndex: "images",
-      width: 160,
+      width: 76,
       align: "center",
       render: (value: LaboOrderDto["images"]) => (
         <LaboImagesButton images={value} label={t("Patient:Labo:ViewFile")} />

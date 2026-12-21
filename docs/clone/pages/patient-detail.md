@@ -1820,7 +1820,7 @@ committed): `reference-private/labo/ref-labo-*.png`.
 | 6 | Vật liệu | `material.name` |
 | 7 | Số răng | `toothContents` joined with `, ` |
 | 8 | Số lượng | number of teeth |
-| 9 | File Labo gửi về | Button `Xem file -` (disabled) when `images` is empty; with images the button opens a lightbox (see labo.md, not observed with data here) Staging (2026-09-08) draws it as a yellow folder icon on every row. Local: the folder, greyed while `attachmentUrl` is empty, opening the file in a new tab otherwise (R-314) |
+| 9 | File Labo gửi về | Button `Xem file -` (disabled) when `images` is empty; with images the button opens a lightbox (see labo.md, not observed with data here) Staging (2026-09-08) draws it as a yellow folder icon on every row. Local: the folder, greyed while `attachmentUrl` is empty, opening the file in a new tab otherwise (R-314). Local title **File**, 76px, cells keep their 15px bold (BA 2026-12-21, R-1394) |
 | 10 | Thao tác | three icon buttons: `Xem chi tiết` (eye), `Tiếp tục công đoạn` (plus), `Bảo hành` (green gift/shield icon) Local: eye, plus and shield as the text icon buttons with tooltips the other patient tables use; the eye opens the read-only modal below (R-318) |
 
 Pill labels and tones for the ten status codes: `docs/clone/pages/labo.md` §2.5.

@@ -85,13 +85,13 @@ export function buildLaboOrderColumns({ branchId, onDetail }: Options): ColumnsT
     {
       key: "toothNumbers",
       title: t("Labo:Orders:Teeth"),
-      width: 100,
+      width: 180,
       render: (_, row) => dash(row.toothNumbers),
     },
     {
       key: "attachment",
       title: t("Labo:Orders:ClinicFile"),
-      width: 168,
+      width: 76,
       align: "center",
       render: (_, row) => (
         <LaboImagesButton images={row.images.filter((image) => !isWarrantyCardPhoto(image))} label={t("Labo:Orders:ViewClinicFile")} />
