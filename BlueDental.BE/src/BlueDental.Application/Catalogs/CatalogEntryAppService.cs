@@ -95,23 +95,24 @@ public class CatalogEntryAppService : ApplicationService, ICatalogEntryAppServic
     }
 
     /// <summary>
-    /// A soft-deleted row stays in the list for the catalogs whose dialog can
-    /// bring it back — it simply loses its delete action. Anywhere else the
-    /// flag has no way to be cleared again, so those rows stay hidden.
+    /// On the catalogs whose dialog carries "Đã xoá", the list can still reach
+    /// a soft-deleted row when the caller asks for one (isDeleted unset or
+    /// true). The Danh mục screen itself asks for live rows only (BA + owner
+    /// 2026-12-21); anywhere else deleted rows stay hidden.
     /// </summary>
     private IDisposable? ShowDeletedRowsOf(string? group) =>
         TaxonomyGroups.IsSoftDeletable(group ?? string.Empty) ? _softDeleteFilter.Disable() : null;
 
     /// <summary>
-    /// One name per entry within a group — the key the Excel import finds rows by.
-    /// A deleted row counts only where the catalog still shows it (and can bring
-    /// it back): elsewhere it is gone for good and must not block its own name.
+    /// One name per live entry within a group — the key the Excel import finds
+    /// rows by (a live row wins over a deleted twin there). A deleted row is
+    /// off the screen with no way back, so it must not block its own name.
     /// </summary>
     private async Task EnsureNameFreeAsync(Guid taxonomyId, string name, Guid? exceptId)
     {
         var group = (await _taxonomyRepository.GetAsync(taxonomyId)).Group;
         List<string> taken;
-        using (TaxonomyGroups.IsSoftDeletable(group) ? _softDeleteFilter.Disable() : _softDeleteFilter.Enable())
+        using (_softDeleteFilter.Enable())
         {
             var query = await _repository.GetQueryableAsync();
             taken = await AsyncExecuter.ToListAsync(query
@@ -278,9 +279,12 @@ public class CatalogEntryAppService : ApplicationService, ICatalogEntryAppServic
             entry.MoveTo(target.Id);
         }
 
-        // Checked on a rename or a move only, so a row that already shared its
-        // name before the rule existed can still be edited otherwise.
-        if (!CatalogNames.Same(entry.Name, input.Name) || entryMoved)
+        // Checked on a rename, a move or a restore only, so a row that already
+        // shared its name before the rule existed can still be edited otherwise.
+        // A restore counts: a deleted row no longer holds its name, so a live
+        // one may have taken it since.
+        var restoring = entry.IsDeleted && !input.IsDeleted && TaxonomyGroups.IsSoftDeletable(entry.Group);
+        if (!CatalogNames.Same(entry.Name, input.Name) || entryMoved || restoring)
         {
             await EnsureNameFreeAsync(entry.TaxonomyId, input.Name, entry.Id);
         }
@@ -426,6 +430,12 @@ public class CatalogEntryAppService : ApplicationService, ICatalogEntryAppServic
         {
             return;
         }
+
+        // A page that still holds a soft-deleted row (a screen opened before
+        // they were hidden, or one deleted by someone else meanwhile) sends it
+        // back in the order; reading with the filter on missed it and refused
+        // the whole drag with Catalogs:0013.
+        using var _ = ShowDeletedRowsOf(input.Group);
 
         var ids = input.Items.Select(x => x.Id).Distinct().ToList();
         var query = await _repository.GetQueryableAsync();

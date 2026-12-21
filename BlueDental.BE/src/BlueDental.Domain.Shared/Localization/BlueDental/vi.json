@@ -6151,7 +6151,7 @@
     "Taxonomy:Catalog:UpdatedSuccess": "Đã cập nhật",
     "Taxonomy:Catalog:DeletedSuccess": "Đã xoá",
     "Taxonomy:Catalog:DeleteCode": "mã {0}",
-    "Taxonomy:Catalog:SoftDeleteNote": "Mục này chỉ bị gạch ngang, có thể khôi phục lại.",
+    "Taxonomy:Catalog:SoftDeleteNote": "Mục này sẽ được ẩn khỏi danh mục; dữ liệu đã dùng mục này vẫn giữ nguyên.",
     "Taxonomy:Catalog:InCombos": "Dịch vụ đang được sử dụng trong combo: {0}. Nếu xoá, dịch vụ sẽ bị gỡ khỏi các combo này và giá combo giảm theo.",
     "Taxonomy:Catalog:LastInCombos": "Dịch vụ là thành phần duy nhất của combo: {0}. Hãy sửa hoặc xoá combo trước.",
     "Taxonomy:Catalog:OnlyWhenEditing": "Chỉ dùng khi sửa bản ghi đã có",

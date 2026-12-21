@@ -25,6 +25,7 @@ interface Entry {
   id: string;
   name: string;
   taxonomyId: string;
+  isDeleted: boolean;
   restoration: { kind: number; brand: string | null; origin: string | null; warranty: string | null } | null;
   error?: { code?: string };
 }
@@ -52,7 +53,7 @@ test.describe("Danh mục — Vật liệu nha khoa", () => {
     await login(page);
   });
 
-  test("a material is filed under its fixed group, corrected, moved, deleted and brought back", async ({ page }) => {
+  test("a material is filed under its fixed group, corrected, moved and deleted", async ({ page }) => {
     const name = `Vật liệu E2E ${runId()}`;
 
     await page.goto("/taxonomy/dental-material");
@@ -105,21 +106,21 @@ test.describe("Danh mục — Vật liệu nha khoa", () => {
     await expect(row).toContainText("10 năm");
     expect((await entryNamed(page, name))?.restoration?.kind).toBe(1);
 
-    // A soft delete keeps the row and takes its bin away; "Đang hoạt động" brings it back.
-    await row.getByRole("button", { name: `Xoá ${name}` }).click();
-    await page.getByRole("dialog", { name: /Xác nhận xoá/ }).getByRole("button", { name: "Xoá" }).click();
-    await expect(row.getByRole("button", { name: `Xoá ${name}` })).toHaveCount(0);
-    await row.getByRole("button", { name: `Chỉnh sửa ${name}` }).click();
-    dialog = page.getByRole("dialog", { name: "Cập nhật vật liệu" });
-    await dialog.getByText("Đang hoạt động", { exact: true }).click();
-    await expect(dialog.getByRole("checkbox", { name: "Đang hoạt động" })).toBeChecked();
-    await dialog.getByRole("button", { name: "Lưu" }).click();
-    await expect(row.getByRole("button", { name: `Xoá ${name}` })).toBeVisible();
-
     await page.reload();
     await page.getByRole("navigation", { name: /^Nhóm / }).getByText("Răng sứ", { exact: true }).click();
     const reloaded = page.getByRole("row", { name: new RegExp(name) });
     await expect(reloaded).toContainText("10 năm");
+
+    // A soft delete takes the row off the table (BA 2026-12-21), while the
+    // server keeps it marked deleted rather than gone.
+    await reloaded.getByRole("button", { name: `Xoá ${name}` }).click();
+    await page.getByRole("dialog", { name: /Xác nhận xoá/ }).getByRole("button", { name: "Xoá" }).click();
+    await expect(reloaded).toHaveCount(0);
+    await page.reload();
+    await page.getByRole("navigation", { name: /^Nhóm / }).getByText("Răng sứ", { exact: true }).click();
+    await expect(page.locator(".bd-cat-count")).toBeVisible();
+    await expect(reloaded).toHaveCount(0);
+    expect((await entryNamed(page, name))?.isDeleted).toBe(true);
   });
 
   test("the server keeps the groups fixed, the kind to the group and the details to this catalog", async ({ page }) => {

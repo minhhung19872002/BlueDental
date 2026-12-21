@@ -134,6 +134,9 @@ function CatalogWorkspace({ tab }: { tab: TaxonomyTab }) {
     taxonomyId: grouped ? (selectedGroupId ?? undefined) : undefined,
     filter: debouncedKeyword,
     isCombo: isService ? isComboParam(serviceKind) : undefined,
+    // A deleted row leaves the table on every tab, with no way back from the
+    // screen (BA + owner 2026-12-21; replaces the struck-through row of R-1383).
+    isDeleted: false,
     skipCount: pagination.skipCount,
     maxResultCount: pagination.maxResultCount,
   });

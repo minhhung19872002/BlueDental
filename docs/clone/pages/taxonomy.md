@@ -677,6 +677,25 @@ BlueDental dùng chung `ConfirmDeleteDialog` cho nhóm, mục danh mục, thẻ 
 phương thức thanh toán. Chỉ hộp của *nhóm* được quan sát; các danh mục khác dùng
 lại đúng khung đó với danh từ tương ứng — ghi nhận là suy diễn.
 
+### Mục đã xoá — ẩn hẳn (BA + chủ dự án 2026-12-21, R-1391)
+
+Áp dụng cho 7 danh mục xoá mềm (`TaxonomyGroups.SoftDeletable`): Dịch vụ,
+Chẩn đoán, Dữ liệu tư vấn, Nguồn đến, Lịch sử bệnh, Nghề nghiệp, Vật liệu nha khoa.
+Thay cách R-1383 (dòng gạch ngang, khôi phục được).
+
+- Xoá (thùng rác, hoặc tick "Đã xoá" trong dialog rồi Lưu) → dòng **biến khỏi bảng**,
+  cả sau khi tải lại. Số "N bản ghi", "Tất cả (N)" và phân trang chỉ đếm mục còn dùng
+  (màn gọi `isDeleted=false`). Không còn khôi phục trên màn hình.
+- Hộp xác nhận xoá: "Mục này sẽ được ẩn khỏi danh mục; dữ liệu đã dùng mục này vẫn giữ
+  nguyên." Hồ sơ / phiếu đã dùng mục vẫn giữ nguyên (server vẫn giữ dòng, `IsDeleted`).
+- Tên của mục đã xoá **được dùng lại** cho mục mới. Khôi phục qua API (`isDeleted:false`)
+  bị từ chối nếu đã có mục đang dùng trùng tên.
+- Nhập Excel trùng tên một mục đã xoá (không có mục đang dùng cùng tên) vẫn khôi phục
+  mục đó như trước.
+- Kéo-thả sắp xếp: server đọc cả mục đã xoá của nhóm, nên trang mở từ trước (còn giữ
+  dòng đã xoá) hay dòng vừa bị người khác xoá không làm hỏng lượt kéo. Trước đây lỗi
+  "Không tìm thấy mục danh mục." (`Catalogs:0013`) khi trang có dòng đã xoá.
+
 ### Thứ tự danh sách
 
 Nhóm và mục danh mục sắp theo `Mức độ ưu tiên` tăng dần, **rồi theo thời gian tạo
@@ -867,7 +886,7 @@ Không có trên bản gốc. Owner yêu cầu: master data cho "Loại" ở m�
   - Tên loại (bắt buộc), Nhóm vật liệu (bắt buộc, mặc định là nhóm đang chọn).
   - Hãng, Xuất xứ, Bảo hành (chữ tự do, ví dụ "15 năm", "Trọn đời").
   - Mức độ ưu tiên, cặp Đang hoạt động / Đã xoá.
-- **Xoá mềm** như Dịch vụ: dòng đã xoá vẫn nằm trong bảng, mất nút xoá, khôi phục được. Phiếu đã in giữ tên loại vì phiếu lưu cả tên.
+- **Xoá mềm** như Dịch vụ: từ R-1391 dòng đã xoá ẩn khỏi bảng (xem "Mục đã xoá — ẩn hẳn"). Phiếu đã in giữ tên loại vì phiếu lưu cả tên.
 - **Quyền:** dùng chung subject `catalogService`.
 - **Không có Xuất / Nhập Excel.**
 - **Thanh tab:** đủ 12 tab thì thanh tab Danh mục giữ một dòng và cuộn ngang (`.taxonomy-tabs`). Để hai dòng thì thẻ bảng bị đẩy khỏi màn hình thấp (`taxonomy.spec` "scrolls inside its table").

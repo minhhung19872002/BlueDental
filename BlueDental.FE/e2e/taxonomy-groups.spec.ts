@@ -409,7 +409,7 @@ test.describe("Danh mục — màn hình đơn giản", () => {
     await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
   });
 
-  test('"Đã xoá" parks the record, and "Đang hoạt động" brings it back', async ({ page }) => {
+  test('"Đã xoá" takes the record off the screen for good', async ({ page }) => {
     const id = runId();
     const groupName = `NGHE ${id}`;
     const name = `Kỹ sư ${id}`;
@@ -442,27 +442,12 @@ test.describe("Danh mục — màn hình đơn giản", () => {
     await dialog.getByRole("button", { name: /Lưu$/ }).click();
     await expect(dialog).toBeHidden();
 
-    // Soft, not gone: the row keeps its place and loses only its delete action.
-    await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: /^Xoá / })).toHaveCount(0);
-    await expect(row.getByRole("button", { name: /^Chỉnh sửa / })).toBeVisible();
-
-    // The server said so, not the page.
+    // BA 2026-12-21: a deleted record leaves the table (it used to stay,
+    // struck through, to be brought back) — and the server says so, not the page.
+    await expect(row).toHaveCount(0);
     await page.reload();
-    await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: /^Xoá / })).toHaveCount(0);
-
-    // ── Bring it back ──────────────────────────────────────────────────────
-    await row.getByRole("button", { name: /^Chỉnh sửa / }).click();
-    dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("Đã xoá")).toBeChecked();
-    await dialog.getByLabel("Đang hoạt động").click();
-    await expect(dialog.getByLabel("Đã xoá")).not.toBeChecked();
-    await dialog.getByRole("button", { name: /Lưu$/ }).click();
-    await expect(dialog).toBeHidden();
-
-    await page.reload();
-    await expect(row.getByRole("button", { name: /^Xoá / })).toBeVisible();
+    await expect(page.locator(".bd-cat-count")).toHaveText("0 bản ghi");
+    await expect(row).toHaveCount(0);
   });
 
   test("the bin icon is a soft delete too, on a catalog that offers the pair", async ({
@@ -485,12 +470,13 @@ test.describe("Danh mục — màn hình đơn giản", () => {
     await row.getByRole("button", { name: /^Xoá / }).click();
 
     const confirm = page.getByRole("dialog");
+    await expect(confirm).toContainText("Mục này sẽ được ẩn khỏi danh mục; dữ liệu đã dùng mục này vẫn giữ nguyên.");
     await confirm.getByRole("button", { name: /Xoá$/ }).click();
     await expect(confirm).toBeHidden();
 
-    // Still there, still editable — the delete can be taken back.
+    // Hidden from the table, after a reload too (BA 2026-12-21).
+    await expect(row).toHaveCount(0);
     await page.reload();
-    await expect(row).toBeVisible();
-    await expect(row.getByRole("button", { name: /^Xoá / })).toHaveCount(0);
+    await expect(row).toHaveCount(0);
   });
 });

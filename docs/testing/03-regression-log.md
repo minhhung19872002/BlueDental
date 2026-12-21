@@ -17323,6 +17323,40 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - FE `tsc -b` sạch. Hồi quy mức 2 trên build production (`vite preview` :8193, workers=1): `medical-record-contract-from-orthodontic` + `medical-record-sheet-facts` + `patient-medical-record` = 59 test, 56 xanh lần đầu. 3 đỏ: (1) "every form draws the whole of its printed original" — mẫu 2 đếm 147 ô, spec còn 146 từ trước R-1372 (dòng "1. Quá trình bệnh lý"; `outpatientDental.ts` không đổi so với HEAD) → spec sửa 146→147 và mẫu 3 184→185 (ô 115), chạy lại xanh; (2) "Toàn bộ shows every sheet…" — `net::ERR_NO_BUFFER_SPACE` lúc `page.goto` (mạng máy), chạy lại xanh; (3) "picking the day prints it on the sheet" (mẫu 5) — đỏ có sẵn đã ghi ở R-1052/R-1097/R-1331, không liên quan mẫu 3.
 - Mức retest: 2 (một mẫu bệnh án). Không migration — chỉ deploy lại FE.
 
+## R-1391 — Danh mục: kéo-thả lỗi "Không tìm thấy mục danh mục." + ẩn hẳn mục đã xoá (BA + chủ dự án 2026-12-21)
+
+- Lỗi BA: Danh mục › Dịch vụ › nhóm CHỈNH NHA (48 bản ghi), trang 2, kéo một dòng → toast "Không tìm thấy mục danh mục." (`BlueDental:Catalogs:0013`).
+  - Nguyên nhân: bảng có liệt kê dòng đã xoá (R-1383), nhưng `ReorderAsync` đọc mục khi bộ lọc xoá mềm đang bật. Trang nào có một dòng đã xoá thì số mục đọc được ít hơn số id gửi lên → 0013.
+  - Sửa: `ReorderAsync` đọc dưới `ShowDeletedRowsOf(group)`, nên request cũ (trang chưa tải lại, vẫn còn id đã xoá) cũng lưu được.
+- Yêu cầu BA: "Mấy dịch vụ đã xóa, thì cho ẩn trên giao diện luôn nha". Chủ dự án chọn:
+  - Ẩn hẳn, bỏ lấy lại trên màn hình.
+  - Áp dụng cho cả 7 tab xoá mềm: Dịch vụ, Chẩn đoán, Dữ liệu tư vấn, Nguồn đến, Lịch sử bệnh, Nghề nghiệp, Vật liệu nha khoa.
+  - Thay quyết định hiển thị dòng đã xoá của R-1383.
+- BE (`CatalogEntryAppService`):
+  - `EnsureNameFreeAsync` luôn kiểm tra khi bộ lọc xoá mềm bật, nên mục đã xoá không còn giữ tên và có thể tạo mục mới trùng tên đó.
+  - `UpdateAsync` lấy lại một mục đã xoá (`isDeleted:false`) sẽ kiểm tra tên. Nếu đã có mục đang hoạt động cùng tên thì từ chối.
+  - Câu ghi chú `Taxonomy:Catalog:SoftDeleteNote` (vi/en) đổi thành "Mục này sẽ được ẩn khỏi danh mục; dữ liệu đã dùng mục này vẫn giữ nguyên."
+  - Không đụng import Excel: vẫn ưu tiên dòng đang hoạt động và vẫn lấy lại dòng đã xoá cùng tên. Không migration.
+- FE: `useCatalogEntries` và `useCatalogEntryKindCounts` gửi `isDeleted: false` (`taxonomyApi.ts`, `TaxonomyPage.tsx`). Số bản ghi và phân trang chỉ đếm dòng đang hoạt động. Class `bd-cat-name--deleted` không còn dùng nhưng chưa xoá (màn hình đã chốt §17, để dọn sau).
+- Spec:
+  - `taxonomy.spec.ts` thêm 2 test:
+    - "a deleted service leaves the table, and its group still reorders": kéo bằng bàn phím, rồi gửi một POST reorder cũ có cả id đã xoá → 204.
+    - "a deleted entry no longer holds its name": tạo mới trùng tên được; PUT lấy lại mục đã xoá khi đã có mục sống cùng tên → bị từ chối.
+  - Sửa theo hành vi mới: `taxonomy-groups.spec.ts` ("Đã xoá"/thùng rác làm ẩn dòng, câu ghi chú mới), `taxonomy-dental-material.spec.ts`, `taxonomy-service-in-use.spec.ts`.
+- Kiểm tra:
+  - BE build 0 lỗi. Application.Tests lọc Catalogs **62/62**.
+  - FE `tsc -b` sạch.
+  - Tái hiện lỗi: test reorder mới **đỏ** trên host cũ (HEAD, 0013) và **xanh** trên host đã sửa.
+  - Hồi quy mức 3 trên build production (host riêng :5011 + `vite preview` :8097, không chặn API, workers=1): `taxonomy*`, `payment-qr`, `branch-*` = 106 test, **97 xanh**, 9 đỏ. Mọi test mới hoặc đã sửa đều xanh. 9 đỏ:
+    - `branch-switcher` ×3: trong lúc chạy, một người khác (không phải spec nào) đổi tên chi nhánh 2 trong DB local thành "… Premium - Chi nhánh 2". Dữ liệu đó để nguyên.
+    - `taxonomy-dialogs` "warranty and labo suppliers" + "the API refuses a labo supplier…": `currentBranchId` lấy phần tử đầu của `/clinic-branches/accessible`. Danh sách này xếp theo tên, nên chi nhánh test "DANHTEST01" đứng đầu, mà chi nhánh này không có nhóm và NCC.
+    - `taxonomy-groups` "saving while the save is in flight": race có sẵn. Một GET nhóm bắt đầu trước POST và trả về khi chưa có nhóm mới, sau đó không có refetch nào. Nhóm vẫn được tạo đúng.
+    - Locator "Khác" trùng "Khách đã đến": đỏ có sẵn từ R-1383.
+    - `taxonomy-import-api` 403: đỏ có sẵn.
+    - `taxonomy.spec` "scrollbar is the app's own": error boundary hiện một lần, chạy lại thì xanh (flaky).
+    - Chứng minh có sẵn: build FE của HEAD (worktree tạm) chạy trên :8099 với cùng host → 3 test `taxonomy-dialogs` ×2 và `taxonomy-groups` in-flight đỏ y hệt.
+- Mức retest: 3 (feature /taxonomy + luật tên dùng chung của mọi danh mục xoá mềm). Không migration — deploy BE + FE.
+
 ## R-1392 — Phiếu tư vấn và xác nhận đồng ý điều trị (mẫu 5): ô tick "PHTL" sau "Ghép mô mềm" (BA 2026-12-21)
 
 - Yêu cầu BA (ảnh khoanh ô trống cuối hàng 2 của mục III. Phương pháp điều trị): "thêm "PHTL"". Chủ dự án: ghi đúng "PHTL", chỉ mẫu 5 (mẫu 6 cũng có "Ghép mô mềm" — không đụng), tick không mở thêm phần nào.
