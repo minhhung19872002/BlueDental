@@ -134,6 +134,12 @@ Staging on 2026-09-23 shows **eleven**: a leading `Mã phiếu labo` and a
 
 Note: "Ngày gửi" is `createdAt`, not a separate sent-date field.
 
+Local (BA 2026-12-21, R-1394): the folder column's title reads **File** (76px,
+just the folder), Răng is 180px so eight teeth sit on one line, and the cells
+are back to the ordinary 13px table text (R-1232's 15px bold stays only on the
+patient's Labo tab). The ten columns fill the 1489px card at 1600px with no
+horizontal scroll, so the sticky Thao tác no longer covers the folder.
+
 Empty state: `Không có dữ liệu`.
 Pagination: page sizes 5 / 10 / 20 (default) / 25 / 50 / 100; footer reads
 `Hiển thị <from>–<to> trên <count> mẫu labo`; `Trước` / page numbers / `Sau`.

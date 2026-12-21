@@ -25,7 +25,7 @@ const HEADERS = [
   "Bác sĩ chỉ định",
   "Loại phục hình",
   "Răng",
-  "File phòng khám gửi về",
+  "File",
   "Thao tác",
 ];
 

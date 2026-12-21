@@ -17431,3 +17431,12 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
   - Ảnh chụp: hàng Chức vụ | Chức danh | Danh xưng; mẫu 6 điền đủ. Danh xưng dài (vd "ThS.BS.CKII. NGUYỄN THỊ PHƯƠNG THẢO") xuống 2 dòng, căn giữa dưới PHẪU THUẬT VIÊN — chấp nhận.
 - Lưu ý: Danh xưng có chữ viết tắt trong tên ("BS. Nguyễn T. Hoa") → "Hoa" (theo quy tắc dấu chấm cuối); sửa tay ô text.1 nếu gặp.
 - Mức retest: 2 (nhân viên + mẫu 6) — BE + FE đều phải deploy lại; không migration.
+
+## R-1394 — Labo: cột "File" gọn, cột Răng rộng ra, /labo bỏ chữ to (BA 2026-12-21)
+
+- Yêu cầu BA (2 ảnh): (1) tab Labo trong hồ sơ bệnh nhân — cột "FILE LABO GỬI VỀ" đổi tên "FILE", độ rộng vừa đủ, cỡ chữ giữ nguyên; (2) /labo › Mẫu Labo — cột "FILE PHÒNG KHÁM GỬI VỀ" đổi tên "FILE", cột "Răng" rộng ra, "set kích thước chữ về ban đầu". Chủ dự án chốt (2): bỏ chữ to 15px đậm của R-1232 ở mọi tab /labo, về 13px thường như các bảng khác; tab Labo bệnh nhân giữ 15px đậm (R-1231).
+- Localization (BE vi/en): `Labo:Orders:ClinicFile` và `Patient:Labo:ReturnFile` = "File" (tiêu đề in hoa bằng CSS). Tooltip/aria của nút thư mục (`ViewClinicFile`, `ViewFile`) không đổi.
+- Cột: /labo File 168 → 76, Răng 100 → 180; tab bệnh nhân File 160 → 76. Răng 180 vì 8 răng "11, 12, …, 24" đo được 165px ở 13px + 12px đệm; 220 hay 190 làm tổng bảng vượt khung 1489px (Mã số tự giãn 132 → 147 theo mã LABO-…), bảng cuộn ngang và cột Thao tác (dính phải) che mất cột File.
+- CSS `labo-order-dialog.css`: 4 luật `:is(.pd-labo-table, .bd-labo-page)` → `.pd-labo-table`.
+- Kiểm tra (stack riêng: host publish ra scratch chạy :5010 + DB thật, build production `vite preview` :8097, không chặn API, workers=1): `labo-orders-actions` (tiêu đề cột đổi "File") + `labo-tab-list` + `labo.spec` 19/19 xanh; chạy lại 5/5 sau khi chốt Răng 180. Đo computed ở 1600px: /labo ô 13px/400, tiêu đề 11.5px không đổi, cột File 76, Răng 180, scrollWidth = clientWidth = 1489; tab bệnh nhân ô 15px/600, tiêu đề "File", không cuộn ngang. Ảnh chụp hai màn khớp ảnh BA.
+- Mức retest: 1 (tiêu đề + độ rộng + CSS, không đổi hành vi). BE cần deploy lại (localization là embedded resource), không migration.
