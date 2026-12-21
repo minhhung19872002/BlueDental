@@ -309,8 +309,9 @@ test.describe("Bệnh án", () => {
       { form: "Phiếu Tư Vấn Tổng Quát", blanks: 22, boxes: 0, pages: 1 },
       // The reference's 82, less the cost table's eighth line: seven and Tổng, as on paper (2026-10-16).
       // Since 2026-10-16: "Loại" comes from Danh mục (Zirconia…Khác and the implant's typed type
-      // became one blank each) and "Niềng răng" joined Phương pháp điều trị.
-      { form: "Phiếu tư vấn và xác nhận đồng ý điều trị", blanks: 75, boxes: 17, pages: 2 },
+      // became one blank each) and "Niềng răng" joined Phương pháp điều trị; "PHTL" took the
+      // empty cell after "Ghép mô mềm" (BA 2026-12-21, R-1392).
+      { form: "Phiếu tư vấn và xác nhận đồng ý điều trị", blanks: 76, boxes: 18, pages: 2 },
       // The reference's 49, plus a blank after "Tê môi, tê lưỡi" (BA, 2026-11-02, R-1132).
       { form: "Giấy đồng ý thực hiện phẫu thuật/thủ thuật", blanks: 50, boxes: 26, pages: 2 },
       // 38 of the reference's, plus our drawing blank for "Lược đồ" and, since the
@@ -1487,6 +1488,38 @@ test.describe("Bệnh án", () => {
     expect(await line("consultation.text.22")).toBe("none");
     expect(await line("consultation.text.3")).toBe("dotted");
     await page.emulateMedia({ media: "screen" });
+  });
+
+  /**
+   * "PHTL" in the empty cell after "Ghép mô mềm" (BA 2026-12-21, R-1392): a box
+   * of its own, under "Niềng răng", that reveals nothing and keeps its tick. Its
+   * id is 23, not a free number in 10–14: those were the old material boxes, and
+   * saved sheets still carry their values.
+   */
+  test("mẫu 5 PHTL is a method of its own that survives a reload", async ({ page }) => {
+    await openMedicalRecord(page);
+    await openFreshSheet(page, "Phiếu tư vấn và xác nhận đồng ý điều trị");
+    const document = sheet(page);
+    const phtl = blank(page, "consultation.checkbox.23");
+
+    const cell = document.locator("tr", { has: blank(page, "consultation.checkbox.8") }).locator("td").last();
+    await expect(cell).toHaveText("PHTL");
+    await expect(cell.locator("input")).toHaveAttribute("data-medical-record-field", "consultation.checkbox.23");
+    const [phtlBox, bracesBox] = await Promise.all([
+      phtl.boundingBox(),
+      blank(page, "consultation.checkbox.22").boundingBox(),
+    ]);
+    expect(phtlBox?.x).toBeCloseTo(bracesBox?.x ?? -1, 0);
+
+    const shown = await document.locator("[data-show-when]:visible").count();
+    await phtl.check();
+    await expect(document.locator("[data-show-when]:visible")).toHaveCount(shown);
+    await save(page);
+
+    await page.reload();
+    await openSheet(page, "Phiếu tư vấn và xác nhận đồng ý điều trị");
+    await expect(blank(page, "consultation.checkbox.23")).toBeChecked();
+    await expect(blank(page, "consultation.checkbox.8")).not.toBeChecked();
   });
 
   /**
