@@ -300,10 +300,12 @@ test.describe("Bệnh án", () => {
       { form: "Bìa hồ sơ bệnh án", blanks: 58, boxes: 20, pages: 3 },
       // The reference's 142 as the clinic's Word copy draws them (2026-12-01): every dotted
       // line, Thôn, phố and Huyện back, "II. Lý do vào viện" on one line, and Word's five
-      // pairs of code boxes (Nghề nghiệp, Dân tộc, Ngoại kiều, Huyện, Tỉnh) blanks of their own.
-      { form: "Bệnh án ngoại trú Răng Hàm Mặt", blanks: 146, boxes: 18, pages: 3 },
-      // Plus "Tôi …" and the patient's name under NGƯỜI BỆNH/THÂN NHÂN (clinic, 2026-11-10, R-1191).
-      { form: "Bệnh án chỉnh nha", blanks: 184, boxes: 64, pages: 3 },
+      // pairs of code boxes (Nghề nghiệp, Dân tộc, Ngoại kiều, Huyện, Tỉnh) blanks of their own;
+      // plus the line "1. Quá trình bệnh lý" took from the gap under mục 13 (R-1372).
+      { form: "Bệnh án ngoại trú Răng Hàm Mặt", blanks: 147, boxes: 18, pages: 3 },
+      // Plus "Tôi …" and the patient's name under NGƯỜI BỆNH/THÂN NHÂN (clinic, 2026-11-10, R-1191),
+      // and the < / > blank in "Bất cân xứng (Phải … Trái)" (BA 2026-12-21, R-1390).
+      { form: "Bệnh án chỉnh nha", blanks: 185, boxes: 64, pages: 3 },
       { form: "Phiếu Tư Vấn Tổng Quát", blanks: 22, boxes: 0, pages: 1 },
       // The reference's 82, less the cost table's eighth line: seven and Tổng, as on paper (2026-10-16).
       // Since 2026-10-16: "Loại" comes from Danh mục (Zirconia…Khác and the implant's typed type
