@@ -134,6 +134,7 @@ export function StaffPage() {
       maxDiscountAmount: values.maxDiscountAmount ?? null,
       position: values.position,
       jobTitle: values.jobTitle,
+      professionalTitle: values.professionalTitle,
       practiceCertificateNumber: values.practiceCertificateNumber,
       practiceCertificateIssuedOn: values.practiceCertificateIssuedOn,
       practiceCertificateIssuedPlace: values.practiceCertificateIssuedPlace,

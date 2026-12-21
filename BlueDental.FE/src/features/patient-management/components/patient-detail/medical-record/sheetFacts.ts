@@ -135,7 +135,7 @@ function planLines(facts: SheetFactsDto, teeth: TeethLabel): string[] {
 /**
  * Bệnh án chỉnh nha, IX; past the seven printed lines the sheet grows lines of
  * its own. The name under BÁC SĨ at the foot is the oldest slip's doctor, by
- * Chức danh (clinic, 2026-11-10, R-1197) — with no slip it stays the clinic's
+ * Danh xưng (clinic, 2026-11-10, R-1197) — with no slip it stays the clinic's
  * default (SHEET_DEFAULT_VALUES).
  */
 function orthodonticValues(facts: SheetFactsDto, values: FieldValues, teeth: TeethLabel) {
@@ -145,13 +145,27 @@ function orthodonticValues(facts: SheetFactsDto, values: FieldValues, teeth: Tee
 
 /**
  * Phiếu Tư Vấn Tổng Quát: "Chúng tôi là: 1. Bác sĩ … Chức vụ …" — the doctor
- * of the oldest slip only, with the Chức vụ of their staff record (not Chức
- * danh). Line 2 is left for the pen (owner, 2026-10-19).
+ * of the oldest slip only, with the Chức vụ of their staff record (not the
+ * Danh xưng). Line 2 is left for the pen (owner, 2026-10-19).
  */
 function generalConsultationValues(facts: SheetFactsDto, values: FieldValues) {
   const [first] = facts.plans;
   put(values, "general-consultation.text.6", first?.dentistName);
   put(values, "general-consultation.text.7", first?.dentistPosition);
+}
+
+/**
+ * Giấy đồng ý thực hiện phẫu thuật/thủ thuật (mẫu 6), I. BÁC SỸ PHẪU
+ * THUẬT/THỦ THUẬT — the oldest slip's doctor, as on mẫu 3, 4 and 5 (BA
+ * 2026-12-21, R-1393): "Tôi tên là" their name without the degrees in front
+ * ("BS.CKII. BÙI VĂN TỚI" → "BÙI VĂN TỚI"), "Chức danh" their Chức danh, and
+ * under "PHẪU THUẬT VIÊN (Ký, ghi rõ họ tên)" their Danh xưng in full.
+ */
+function surgeryConsentValues(facts: SheetFactsDto, values: FieldValues) {
+  const [first] = facts.plans;
+  put(values, "surgery-consent.text.1", first?.dentistPlainName);
+  put(values, "surgery-consent.text.2", first?.dentistProfessionalTitle);
+  put(values, "surgery-consent.text.16", first?.dentistName);
 }
 
 /**
@@ -312,6 +326,7 @@ export function sheetFactFieldValues(facts: SheetFactsDto | undefined, formats: 
   outpatientArrivalValues(facts, values);
   orthodonticValues(facts, values, formats.teeth);
   generalConsultationValues(facts, values);
+  surgeryConsentValues(facts, values);
   treatmentTrackingValues(facts, values, formats.teeth);
   // Hợp đồng thỏa thuận niềng răng (mẫu 10) takes nothing from the slips: it
   // is for braces alone, and the slips carry every other service too — its

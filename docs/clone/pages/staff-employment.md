@@ -24,3 +24,13 @@ certificate issued in the future · `0011` unknown contract type.
 - Reminders when a contract or a certificate is about to expire.
 - A chức vụ column on the staff list (the list is a clone of the reference and
   left as it is).
+
+## Danh xưng và Chức danh (BA 2026-12-21, R-1393)
+
+| Field | Chosen |
+|-------|--------|
+| Danh xưng | The old "Chức danh" box, renamed (property `JobTitle` kept). Free text ≤ 100, e.g. `BS.CKII. BÙI VĂN TỚI`; every printed doctor name uses it |
+| Chức danh | New, property `ProfessionalTitle`. Free text ≤ 100 with suggestions of the titles in use (`GET /api/v1/app/staff/professional-titles`), e.g. `Bác sĩ phụ trách chuyên môn`. Printed only on mẫu 6 |
+| Layout | One row, three equal columns: Chức vụ · Chức danh · Danh xưng. No column on the staff list |
+
+Mẫu 6: Tôi tên là = Danh xưng after its last "." (staff name when none), Chức danh = Chức danh, PHẪU THUẬT VIÊN = full Danh xưng.

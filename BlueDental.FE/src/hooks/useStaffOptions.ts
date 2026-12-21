@@ -11,7 +11,7 @@ import { api } from "@/lib/axios";
 export interface StaffOption {
   value: string;
   label: string;
-  /** "Chức danh" — only the dentist picker carries it, for the printed records. */
+  /** "Danh xưng" (the staff field "Chức danh" until R-1393) — only the dentist picker carries it, for the printed records. */
   jobTitle?: string;
 }
 

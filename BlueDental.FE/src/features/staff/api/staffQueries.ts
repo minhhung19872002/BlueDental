@@ -39,6 +39,15 @@ export function useStaffPositions() {
   });
 }
 
+/** "Chức danh" the clinic already uses (R-1393). */
+export function useStaffProfessionalTitles() {
+  return useQuery({
+    queryKey: [...staffKeys.all, "professional-titles"],
+    queryFn: () => staffApi.professionalTitles(),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useStaffRoleNames() {
   return useQuery({
     queryKey: [...staffKeys.all, "roles"],

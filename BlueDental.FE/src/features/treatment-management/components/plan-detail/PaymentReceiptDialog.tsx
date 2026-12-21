@@ -23,7 +23,7 @@ interface Props {
   /** The letterhead on the printed sheet; undefined while it loads. */
   clinic: BranchInfo | undefined;
   dentistName: string | null;
-  /** Their Chức danh — the printed sheet names the doctor by it. */
+  /** Their Danh xưng — the printed sheet names the doctor by it. */
   dentistJobTitle: string | null;
   /** The advises the slip's lines were written from — the "Chẩn đoán" column. */
   advises: PatientAdviseDto[];

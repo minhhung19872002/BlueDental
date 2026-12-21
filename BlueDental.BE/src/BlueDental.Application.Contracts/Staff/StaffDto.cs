@@ -63,11 +63,19 @@ public class StaffDto : EntityDto<Guid>, IStaffEmploymentFields
     public string? Position { get; set; }
 
     /// <summary>
-    /// "Chức danh" — the professional title printed on the medical records
-    /// (Giấy đồng ý phẫu thuật/thủ thuật), e.g. "Bác sĩ chuyên khoa I".
+    /// "Danh xưng" — how the printed sheets name the person, in place of their
+    /// name, e.g. "BS.CKII. BÙI VĂN TỚI". It was labelled "Chức danh" until
+    /// BA 2026-12-21 (R-1393); the stored property keeps its old name.
     /// </summary>
     [StringLength(100)]
     public string? JobTitle { get; set; }
+
+    /// <summary>
+    /// "Chức danh" — the professional title, e.g. "Bs phụ trách chuyên môn",
+    /// printed beside "Chức danh:" on Giấy đồng ý phẫu thuật/thủ thuật (R-1393).
+    /// </summary>
+    [StringLength(100)]
+    public string? ProfessionalTitle { get; set; }
 
     [StringLength(50)]
     public string? PracticeCertificateNumber { get; set; }
@@ -195,11 +203,19 @@ public class CreateStaffDto : IStaffEmploymentFields
     public string? Position { get; set; }
 
     /// <summary>
-    /// "Chức danh" — the professional title printed on the medical records
-    /// (Giấy đồng ý phẫu thuật/thủ thuật), e.g. "Bác sĩ chuyên khoa I".
+    /// "Danh xưng" — how the printed sheets name the person, in place of their
+    /// name, e.g. "BS.CKII. BÙI VĂN TỚI". It was labelled "Chức danh" until
+    /// BA 2026-12-21 (R-1393); the stored property keeps its old name.
     /// </summary>
     [StringLength(100)]
     public string? JobTitle { get; set; }
+
+    /// <summary>
+    /// "Chức danh" — the professional title, e.g. "Bs phụ trách chuyên môn",
+    /// printed beside "Chức danh:" on Giấy đồng ý phẫu thuật/thủ thuật (R-1393).
+    /// </summary>
+    [StringLength(100)]
+    public string? ProfessionalTitle { get; set; }
 
     [StringLength(50)]
     public string? PracticeCertificateNumber { get; set; }
@@ -278,11 +294,19 @@ public class UpdateStaffDto : IStaffEmploymentFields
     public string? Position { get; set; }
 
     /// <summary>
-    /// "Chức danh" — the professional title printed on the medical records
-    /// (Giấy đồng ý phẫu thuật/thủ thuật), e.g. "Bác sĩ chuyên khoa I".
+    /// "Danh xưng" — how the printed sheets name the person, in place of their
+    /// name, e.g. "BS.CKII. BÙI VĂN TỚI". It was labelled "Chức danh" until
+    /// BA 2026-12-21 (R-1393); the stored property keeps its old name.
     /// </summary>
     [StringLength(100)]
     public string? JobTitle { get; set; }
+
+    /// <summary>
+    /// "Chức danh" — the professional title, e.g. "Bs phụ trách chuyên môn",
+    /// printed beside "Chức danh:" on Giấy đồng ý phẫu thuật/thủ thuật (R-1393).
+    /// </summary>
+    [StringLength(100)]
+    public string? ProfessionalTitle { get; set; }
 
     [StringLength(50)]
     public string? PracticeCertificateNumber { get; set; }
@@ -310,6 +334,7 @@ public interface IStaffEmploymentFields
 {
     string? Position { get; }
     string? JobTitle { get; }
+    string? ProfessionalTitle { get; }
     string? PracticeCertificateNumber { get; }
     DateOnly? PracticeCertificateIssuedOn { get; }
     string? PracticeCertificateIssuedPlace { get; }

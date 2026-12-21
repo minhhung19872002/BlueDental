@@ -39,8 +39,10 @@ export interface StaffDto {
   maxDiscountAmount: number | null;
   /** Hồ sơ công việc (Cụm 11 mục 1). Dates are "YYYY-MM-DD". */
   position: string | null;
-  /** "Chức danh" — printed on the medical records. */
+  /** "Danh xưng" (labelled "Chức danh" until R-1393) — printed on the medical records. */
   jobTitle: string | null;
+  /** "Chức danh", e.g. "Bs phụ trách chuyên môn" — mẫu 6 prints it (R-1393). */
+  professionalTitle: string | null;
   practiceCertificateNumber: string | null;
   practiceCertificateIssuedOn: string | null;
   practiceCertificateIssuedPlace: string | null;
@@ -97,6 +99,7 @@ export interface CreateStaffInput {
   maxDiscountAmount?: number | null;
   position?: string | null;
   jobTitle?: string | null;
+  professionalTitle?: string | null;
   practiceCertificateNumber?: string | null;
   practiceCertificateIssuedOn?: string | null;
   practiceCertificateIssuedPlace?: string | null;
@@ -135,6 +138,7 @@ export interface UpdateStaffInput {
   maxDiscountAmount?: number | null;
   position?: string | null;
   jobTitle?: string | null;
+  professionalTitle?: string | null;
   practiceCertificateNumber?: string | null;
   practiceCertificateIssuedOn?: string | null;
   practiceCertificateIssuedPlace?: string | null;
@@ -163,6 +167,10 @@ export const staffApi = {
   /** "Chức vụ" already in use, for the field's suggestions. */
   positions: (): Promise<string[]> =>
     api.get<string[]>(`${BASE}/positions`).then((r) => r.data),
+
+  /** "Chức danh" already in use, for the field's suggestions (R-1393). */
+  professionalTitles: (): Promise<string[]> =>
+    api.get<string[]>(`${BASE}/professional-titles`).then((r) => r.data),
 
   create: (input: CreateStaffInput): Promise<StaffDto> =>
     api.post<StaffDto>(BASE, input).then((r) => r.data),

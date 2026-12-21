@@ -201,6 +201,8 @@ export function patientFieldValues(facts: SheetPatientFacts): FieldValues {
 
   // Giấy đồng ý phẫu thuật/thủ thuật: "… cho người bệnh:".
   alias("surgery-consent.text.3", "patient.name");
+  // …and the name under "NGƯỜI BỆNH/THÂN NHÂN (Ký, ghi rõ họ tên)" (BA 2026-12-21, R-1393).
+  alias("surgery-consent.text.20", "patient.name");
 
   return values;
 }
