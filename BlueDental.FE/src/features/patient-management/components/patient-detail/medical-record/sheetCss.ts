@@ -468,6 +468,9 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:not(:first-of-type,:last-of-type)>tbody>tr>:is(td,th)>p{line-height:16.867px!important;margin:0 -6px 0 0;min-height:0;font-size-adjust:none}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:not(:first-of-type,:last-of-type)>tbody>tr>:is(td,th)>p:has(.nfc-medical-record-text-field){line-height:18px!important;margin-top:3.07px}
 .nfc-tpl.nfc-tpl[data-form="3"] :is([data-medical-record-field="orthodontic.text.11"],[data-medical-record-field="orthodontic.text.12"],[data-medical-record-field="orthodontic.text.13"],[data-medical-record-field="orthodontic.text.14"]){width:28.5px!important;min-width:28.5px!important}
+/* "Bất cân xứng (Phải … Trái)" holds one sign, < or > (BA 2026-12-21, R-1390): two characters wide, centred, and the line stays on one line. */
+.nfc-tpl.nfc-tpl[data-form="3"] [data-medical-record-field="orthodontic.text.115"]{width:2ch!important;min-width:2ch!important;max-width:2ch!important;text-align:center;white-space:nowrap;overflow:clip}
+.nfc-tpl.nfc-tpl[data-form="3"] p:has(>span>[data-medical-record-field="orthodontic.text.115"]){white-space:nowrap}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:nth-of-type(4){margin-top:6px}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:nth-of-type(4)>tbody>tr:first-child>:first-child>p{margin-top:-5.06px!important}
 .nfc-tpl.nfc-tpl[data-form="3"]>table:nth-of-type(5){margin-top:-0.5px}

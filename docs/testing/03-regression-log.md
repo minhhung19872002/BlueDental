@@ -17361,3 +17361,15 @@ Yêu cầu của owner: trên các tài liệu in được (mẫu bệnh án, h�
     - `receipt-page:84`, `payment-receipt-pdf:78`: DB local còn 3 iPad đã ghép (4234, 4324, Ipad 3), nên `SendIfFreeAsync` tự gửi phiếu mới tới iPad (logic cũ). Tạm thu hồi trong lúc chạy, sau đó trả lại → 10/10 xanh.
   - `report.spec`: nới regex mã phiếu thu (THANHTOAN cũ hoặc TT- mới). 4 xanh; `report:294` vẫn đỏ có sẵn (tiêu đề Excel "Hình thức" từ 2eec1e9e), không do R-1389.
 - Mức retest: 3 (đổi quan hệ phiếu thu ↔ phiếu điều trị, mã phiếu thu, ledger và voucher dùng chung). Có migration — DbMigrator trước host.
+
+## R-1390 — Bệnh án chỉnh nha: ô điền "<" / ">" trong "Bất cân xứng (Phải … Trái)" (BA 2026-12-21)
+
+- Yêu cầu BA (ảnh khoanh mục VI. PHÂN TÍCH PHIM › PHIM TOÀN CẢNH, dòng "Xương hàm dưới"): "thêm ô để điền", "chỗ đó để điền <, > á". Chủ dự án: "cho rộng khoảng 2 ký tự cũng đc và center đi … nhớ làm k bị rớt dòng".
+- Mẫu 3 (`templates/orthodontic.ts`): dấu "..." in sẵn trong "Bất cân xứng (Phải...Trái)" thay bằng ô `orthodontic.text.115`. Ô **mới, nối sau 114** — không đánh số lại ô nào, bệnh án đã lưu không lệch; phiếu cũ thấy ô trống.
+- `sheetCss.ts` (mẫu 3): ô rộng `2ch` (cố định, `!important` để `capBlanks` không nới), chữ canh giữa, `white-space:nowrap`, `overflow:clip` (giữ baseline); đoạn chứa ô `white-space:nowrap` → dòng không rớt. Đi vào bản in qua `PRINT_COPY_CSS`.
+- Ô độc lập với ô tick "Bất cân xứng" (như "Tiêu đầu lồi cầu"). Không ánh xạ sang hợp đồng mẫu 10 (`contractFromOrthodontic` chỉ lấy text.95/99–103, checkbox 61–64).
+- Kiểm tra (app local thật, BE :5000 + DB thật, không chặn API):
+  - Bệnh nhân hồ sơ, Bản 01 mẫu 3: ô trống / gõ "<" / gõ ">" — ô 23,3px, `text-align:center`, chữ của dòng nằm trên **1** dòng, dòng 223px trong ô bảng 234px; "<" Lưu → tải lại vẫn còn; giả lập media print vẫn một dòng. Cuối cùng xoá trắng + Lưu trả Bản 01 như cũ.
+  - Spec xem trước tạm lỡ tạo 3 bản mẫu 3 thừa (đếm thẻ trước khi danh sách tải xong) → đã Hủy phiếu qua API; spec tạm không commit.
+  - FE `tsc -b` sạch. Hồi quy mức 2 trên build production (`vite preview` :8193, workers=1): `medical-record-contract-from-orthodontic` + `medical-record-sheet-facts` + `patient-medical-record` = 59 test, 56 xanh lần đầu. 3 đỏ: (1) "every form draws the whole of its printed original" — mẫu 2 đếm 147 ô, spec còn 146 từ trước R-1372 (dòng "1. Quá trình bệnh lý"; `outpatientDental.ts` không đổi so với HEAD) → spec sửa 146→147 và mẫu 3 184→185 (ô 115), chạy lại xanh; (2) "Toàn bộ shows every sheet…" — `net::ERR_NO_BUFFER_SPACE` lúc `page.goto` (mạng máy), chạy lại xanh; (3) "picking the day prints it on the sheet" (mẫu 5) — đỏ có sẵn đã ghi ở R-1052/R-1097/R-1331, không liên quan mẫu 3.
+- Mức retest: 2 (một mẫu bệnh án). Không migration — chỉ deploy lại FE.
