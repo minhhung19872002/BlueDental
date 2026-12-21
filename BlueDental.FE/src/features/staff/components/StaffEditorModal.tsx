@@ -52,6 +52,7 @@ export interface StaffFormValues {
   maxDiscountAmount?: number | null;
   position: string | null;
   jobTitle: string | null;
+  professionalTitle: string | null;
   practiceCertificateNumber: string | null;
   practiceCertificateIssuedOn: string | null;
   practiceCertificateIssuedPlace: string | null;
@@ -138,6 +139,7 @@ export function StaffEditorModal({
           maxDiscountAmount: staff.maxDiscountAmount ?? undefined,
           position: staff.position ?? undefined,
           jobTitle: staff.jobTitle ?? undefined,
+          professionalTitle: staff.professionalTitle ?? undefined,
           practiceCertificateNumber: staff.practiceCertificateNumber ?? undefined,
           practiceCertificateIssuedOn: toDay(staff.practiceCertificateIssuedOn),
           practiceCertificateIssuedPlace: staff.practiceCertificateIssuedPlace ?? undefined,
@@ -188,6 +190,7 @@ export function StaffEditorModal({
         maxDiscountAmount: values.maxDiscountAmount ?? null,
         position: values.position?.trim() || null,
         jobTitle: values.jobTitle?.trim() || null,
+        professionalTitle: values.professionalTitle?.trim() || null,
         practiceCertificateNumber: values.practiceCertificateNumber?.trim() || null,
         practiceCertificateIssuedOn: fromDay(values.practiceCertificateIssuedOn),
         practiceCertificateIssuedPlace: values.practiceCertificateIssuedPlace?.trim() || null,
@@ -495,7 +498,7 @@ export function StaffEditorModal({
           </Col>
         </Row>
 
-        {/* Chức danh checkboxes */}
+        {/* Role checkboxes (Bác sĩ / Phụ tá / …) — not the "Chức danh" field */}
         <div style={{ display: "flex", gap: 24 }}>
             <Form.Item name="isDentist" valuePropName="checked" noStyle>
               <Checkbox>{t("Staff:RoleDoctor")}</Checkbox>

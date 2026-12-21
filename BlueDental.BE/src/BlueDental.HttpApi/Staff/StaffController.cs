@@ -26,6 +26,9 @@ public sealed class StaffController(IStaffAppService service) : BlueDentalContro
     [HttpGet("positions")]
     public Task<List<string>> GetPositionsAsync() => service.GetPositionsAsync();
 
+    [HttpGet("professional-titles")]
+    public Task<List<string>> GetProfessionalTitlesAsync() => service.GetProfessionalTitlesAsync();
+
     [HttpGet("{id:guid}")]
     public Task<StaffDto> GetAsync(Guid id) => service.GetAsync(id);
 

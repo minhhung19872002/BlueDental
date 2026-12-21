@@ -202,11 +202,19 @@ public class StaffAppService(
     /// list grows as people type new ones, without a separate catalogue.
     /// </summary>
     [Authorize(BlueDentalAbilityPermissions.Staff.Read)]
-    public async Task<List<string>> GetPositionsAsync()
+    public Task<List<string>> GetPositionsAsync() => ValuesInUseAsync(PositionProperty);
+
+    /// <summary>"Chức danh" already in use, for the field's suggestions, as Chức vụ (R-1393).</summary>
+    [Authorize(BlueDentalAbilityPermissions.Staff.Read)]
+    public Task<List<string>> GetProfessionalTitlesAsync() =>
+        ValuesInUseAsync(StaffJobTitles.ProfessionalTitleProperty);
+
+    /// <summary>The values of a text property the accounts hold, once each, A–Z.</summary>
+    private async Task<List<string>> ValuesInUseAsync(string property)
     {
         var users = await userRepository.GetListAsync();
         return users
-            .Select(u => u.ExtraProperties.GetOrDefault(PositionProperty) as string)
+            .Select(u => (u.ExtraProperties.GetOrDefault(property) as string)?.Trim())
             .OfType<string>()
             .Where(p => p.Length > 0)
             .Distinct(StringComparer.CurrentCultureIgnoreCase)
@@ -595,6 +603,7 @@ public class StaffAppService(
             // Hồ sơ công việc (Cụm 11 mục 1)
             Position                       = user.ExtraProperties.GetOrDefault(PositionProperty) as string,
             JobTitle                       = user.ExtraProperties.GetOrDefault(StaffJobTitles.Property) as string,
+            ProfessionalTitle              = user.ExtraProperties.GetOrDefault(StaffJobTitles.ProfessionalTitleProperty) as string,
             PracticeCertificateNumber      = user.ExtraProperties.GetOrDefault(CertificateNumberProperty) as string,
             PracticeCertificateIssuedOn    = ReadDate(user, CertificateIssuedOnProperty),
             PracticeCertificateIssuedPlace = user.ExtraProperties.GetOrDefault(CertificateIssuedPlaceProperty) as string,
@@ -630,6 +639,7 @@ public class StaffAppService(
 
         user.ExtraProperties[PositionProperty] = StaffEmployment.Clean(input.Position);
         user.ExtraProperties[StaffJobTitles.Property] = StaffEmployment.Clean(input.JobTitle);
+        user.ExtraProperties[StaffJobTitles.ProfessionalTitleProperty] = StaffEmployment.Clean(input.ProfessionalTitle);
         user.ExtraProperties[CertificateNumberProperty] = StaffEmployment.Clean(input.PracticeCertificateNumber);
         user.ExtraProperties[CertificateIssuedOnProperty] = input.PracticeCertificateIssuedOn?.ToString(DateFormat);
         user.ExtraProperties[CertificateIssuedPlaceProperty] = StaffEmployment.Clean(input.PracticeCertificateIssuedPlace);

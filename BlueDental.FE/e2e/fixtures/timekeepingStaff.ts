@@ -107,8 +107,10 @@ export async function createRunStaff(
     branchIds?: string[];
     /** "Mức độ ưu tiên": a lower number comes first in staff pickers. */
     priority?: number;
-    /** "Chức danh" — what printed sheets name a doctor by. */
+    /** "Danh xưng" (labelled "Chức danh" until R-1393) — what printed sheets name a doctor by. */
     jobTitle?: string;
+    /** "Chức danh" — mẫu 6 prints it (R-1393). */
+    professionalTitle?: string;
     /** Profile working hours ("HH:mm"), as the Nhân viên editor saves them. */
     morningStartTime?: string;
     morningEndTime?: string;

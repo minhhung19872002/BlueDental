@@ -62,7 +62,7 @@ export interface PatientDiagnosisDto {
   diagnosisName: string | null;
   staffName: string | null;
   secondStaffName: string | null;
-  /** Chức danh of the doctors above — what printed sheets name them by. */
+  /** Danh xưng of the doctors above — what printed sheets name them by. */
   staffJobTitle: string | null;
   secondStaffJobTitle: string | null;
   creationTime: string;
@@ -108,7 +108,7 @@ export interface PatientAdviseDto {
   serviceCode: string | null;
   staffName: string | null;
   secondStaffName: string | null;
-  /** Chức danh of the doctors above — what printed sheets name them by. */
+  /** Danh xưng of the doctors above — what printed sheets name them by. */
   staffJobTitle: string | null;
   secondStaffJobTitle: string | null;
   diagnosisName: string | null;

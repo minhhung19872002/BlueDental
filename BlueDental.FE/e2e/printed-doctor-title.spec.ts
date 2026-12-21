@@ -4,11 +4,11 @@ import { CONSENT_FORM, SETS_API, clickAddSheet, openBenhAn, seedPatientWithSlips
 import { call, clinicToday, createRunStaff, deleteStaff, firstBranchId } from "./fixtures/timekeepingStaff";
 
 /**
- * Feature: printed sheets name a doctor by the Chức danh on their staff record,
+ * Feature: printed sheets name a doctor by the Danh xưng (labelled Chức danh until R-1393) on their staff record,
  * and by their name only when none is set (owner, 2026-10-19). Screens keep the
  * name.
  *
- * Real stack: a doctor of the run's own, with a Chức danh, diagnoses, advises
+ * Real stack: a doctor of the run's own, with a Danh xưng, diagnoses, advises
  * and treats a patient of the run's own through the real API; the sheets are
  * read off the real UI. Nothing is intercepted.
  */
@@ -45,10 +45,10 @@ async function openSlipPrint(page: Page, patientId: string, planId: string) {
   return dialog;
 }
 
-test.describe("Printed sheets name the doctor by Chức danh", () => {
+test.describe("Printed sheets name the doctor by Danh xưng", () => {
   test.describe.configure({ timeout: 180_000 });
 
-  test("slips, công đoạn, consulting and the Bệnh án print the Chức danh, and the name once it is cleared", async ({
+  test("slips, công đoạn, consulting and the Bệnh án print the Danh xưng, and the name once it is cleared", async ({
     page,
   }) => {
     await login(page);
@@ -63,7 +63,7 @@ test.describe("Printed sheets name the doctor by Chức danh", () => {
       const [first] = patient.slips;
       const asBranch = { branchId: patient.branchId };
 
-      // Every record a printed sheet reads carries the Chức danh beside the name.
+      // Every record a printed sheet reads carries the Danh xưng beside the name.
       const slip = (await call<Slip>(page, `/api/v1/app/patient-treatments/${first.id}`, asBranch)).body;
       expect(slip.dentistJobTitle).toBe(title);
       expect(slip.dentistName).not.toBe(title);
@@ -101,7 +101,7 @@ test.describe("Printed sheets name the doctor by Chức danh", () => {
       expect(stage.status, JSON.stringify(stage.body)).toBe(200);
       expect(stage.body.staffJobTitle).toBe(title);
 
-      // Phiếu điều trị: the sheet prints the Chức danh in the Bác sĩ column and
+      // Phiếu điều trị: the sheet prints the Danh xưng in the Bác sĩ column and
       // under "Người lập phiếu"; the read-out on screen keeps the name.
       let dialog = await openSlipPrint(page, patient.id, first.id);
       const sheet = dialog.locator(".pdt-sheet");
@@ -137,7 +137,7 @@ test.describe("Printed sheets name the doctor by Chức danh", () => {
       await expect(field("consultation.text.52")).toHaveText(title);
       await expect(field("consultation.text.57")).toHaveText(title);
 
-      // No Chức danh: back to the name.
+      // No Danh xưng: back to the name.
       await setJobTitle(page, doctor.id, null);
       dialog = await openSlipPrint(page, patient.id, first.id);
       await expect(dialog.locator(".pdt-sheet .pdt-slip-sheet-signs strong").first()).toHaveText(name);

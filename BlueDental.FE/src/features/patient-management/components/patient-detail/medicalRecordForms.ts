@@ -56,14 +56,9 @@ export interface MedicalRecordFormSpec {
   dateFieldKeys?: string[];
   /**
    * Where the paper writes that date as "Ngày … tháng … năm 20…": the three
-   * blanks it is split over, the year as its last two digits (mẫu 11).
+   * blanks it is split over, the year as its last two digits (mẫu 6, mẫu 11).
    */
   datePartKeys?: { day: string; month: string; year: string };
-  /**
-   * The blanks the doctor picked above the sheet is printed into: the name,
-   * and the Chức danh kept on their staff record (clinic, 2026-10-16).
-   */
-  doctorFieldKeys?: { name: string[]; jobTitle: string[] };
 }
 
 export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
@@ -121,7 +116,13 @@ export const MEDICAL_RECORD_FORMS: MedicalRecordFormSpec[] = [
     form: MEDICAL_RECORD_FORM.SurgeryConsent,
     fillable: true,
     dateLabel: "Patient:MedRecord:PerformedDate",
-    doctorFieldKeys: { name: ["surgery-consent.text.1"], jobTitle: ["surgery-consent.text.2"] },
+    // "Ngày … tháng … năm 20…" above NGƯỜI BỆNH/THÂN NHÂN (BA 2026-12-21, R-1393).
+    // Its doctor comes from the set's slips — see sheetFacts' surgeryConsentValues.
+    datePartKeys: {
+      day: "surgery-consent.text.17",
+      month: "surgery-consent.text.18",
+      year: "surgery-consent.text.19",
+    },
     index: 6,
     label: "Giấy đồng ý thực hiện phẫu thuật/thủ thuật",
     tint: "#f2fcf5",

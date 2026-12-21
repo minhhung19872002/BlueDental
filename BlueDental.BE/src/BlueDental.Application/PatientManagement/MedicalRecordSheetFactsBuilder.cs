@@ -129,6 +129,8 @@ public class MedicalRecordSheetFactsBuilder : ITransientDependency
                     AttachedAt = linkOf[plan.Id].AttachedAt,
                     DentistName = dentist?.PrintedName,
                     DentistPosition = dentist?.Position,
+                    DentistPlainName = dentist?.PlainName,
+                    DentistProfessionalTitle = dentist?.ProfessionalTitle,
                     EndDate = planEnds[plan.Id],
                     // As the slip's own totals read on Kế hoạch điều trị.
                     GrossAmount = plan.ServicesGrossTotal,
@@ -262,9 +264,14 @@ public class MedicalRecordSheetFactsBuilder : ITransientDependency
             user => user.Id,
             user => new Person(
                 StaffJobTitles.PrintedName(user),
-                (user.ExtraProperties.GetOrDefault(PositionProperty) as string)?.Trim() is { Length: > 0 } position ? position : null));
+                (user.ExtraProperties.GetOrDefault(PositionProperty) as string)?.Trim() is { Length: > 0 } position ? position : null,
+                StaffJobTitles.PlainName(user),
+                StaffJobTitles.ProfessionalTitleOf(user)));
     }
 
-    /// <summary>Named as the sheets print a doctor: the Chức danh, else the name (owner, 2026-10-19).</summary>
-    private sealed record Person(string PrintedName, string? Position);
+    /// <summary>
+    /// Named as the sheets print a doctor: the Danh xưng, else the name (owner,
+    /// 2026-10-19); and, for mẫu 6, the name without the degrees and the Chức danh (R-1393).
+    /// </summary>
+    private sealed record Person(string PrintedName, string? Position, string PlainName, string? ProfessionalTitle);
 }

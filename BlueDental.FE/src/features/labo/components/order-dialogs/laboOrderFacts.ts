@@ -49,7 +49,7 @@ function bySurface(tooth: LaboOrderToothDto, field: SurfaceField, own: string | 
 export function laboOrderFacts(order: LaboOrderDto, patient: LaboDetailPatient) {
   return {
     dentist: order.dentistName ?? "",
-    /** The printed sheet names the doctor by their Chức danh. */
+    /** The printed sheet names the doctor by their Danh xưng. */
     printedDentist: printedDoctorName(order.dentistName, order.dentistJobTitle) ?? "",
     // The code stays on the printed sheet's own "Mã KH" line.
     customer: patient.name,

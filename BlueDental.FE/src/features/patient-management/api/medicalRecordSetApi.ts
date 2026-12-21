@@ -74,10 +74,14 @@ export interface SheetFactsPlanDto {
   planCode: string;
   creationTime: string;
   attachedAt: string;
-  /** Bác sĩ điều trị — the slip's doctor. */
+  /** Bác sĩ điều trị — the slip's doctor, by Danh xưng in full, else their name. */
   dentistName: string | null;
   /** Chức vụ on the staff record. */
   dentistPosition: string | null;
+  /** Their name without the degrees: the Danh xưng after its last ".", else the name (R-1393). */
+  dentistPlainName: string | null;
+  /** Their Chức danh on the staff record (R-1393). */
+  dentistProfessionalTitle: string | null;
   /** `YYYY-MM-DD`; null while the slip is still being treated. */
   endDate: string | null;
   /** The lines at their giá gốc, before anything is taken off. */

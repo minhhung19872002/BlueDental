@@ -153,12 +153,21 @@ public class MedicalRecordSheetPlanDto
 
     /// <summary>
     /// Bác sĩ điều trị — the slip's doctor (Bác sĩ tiếp nhận), as the sheets print a
-    /// doctor: their Chức danh, else their name. Every name in these facts reads so.
+    /// doctor: their Danh xưng (in full), else their name. Every name in these facts reads so.
     /// </summary>
     public string? DentistName { get; set; }
 
-    /// <summary>Their Chức vụ from the staff record (not the Chức danh).</summary>
+    /// <summary>Their Chức vụ from the staff record (not the Chức danh, not the Danh xưng).</summary>
     public string? DentistPosition { get; set; }
+
+    /// <summary>
+    /// Their name without the degrees in front — the Danh xưng after its last ".",
+    /// else their name: mẫu 6's "Tôi tên là" (BA 2026-12-21, R-1393).
+    /// </summary>
+    public string? DentistPlainName { get; set; }
+
+    /// <summary>Their Chức danh from the staff record: mẫu 6's "Chức danh" (R-1393).</summary>
+    public string? DentistProfessionalTitle { get; set; }
 
     /// <summary>The day the slip's last service was finished; null while it is still being treated.</summary>
     public DateOnly? EndDate { get; set; }

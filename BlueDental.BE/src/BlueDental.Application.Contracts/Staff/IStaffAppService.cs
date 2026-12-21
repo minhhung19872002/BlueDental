@@ -19,6 +19,9 @@ public interface IStaffAppService : IApplicationService
 
     /// <summary>"Chức vụ" already in use, for the field's suggestions (Cụm 11 mục 1).</summary>
     Task<List<string>> GetPositionsAsync();
+
+    /// <summary>"Chức danh" already in use, for the field's suggestions (R-1393).</summary>
+    Task<List<string>> GetProfessionalTitlesAsync();
     Task<AvatarResultDto> UploadAvatarAsync(Guid id, RemoteStreamContent file);
     Task DeleteAvatarAsync(Guid id);
     Task<Stream> GetAvatarContentAsync(Guid id);
