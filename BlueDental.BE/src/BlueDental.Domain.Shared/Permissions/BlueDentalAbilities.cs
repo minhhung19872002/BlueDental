@@ -250,7 +250,7 @@ public static class BlueDentalAbilities
         ["reportTelesale"] = [Actions.Read, Actions.Export],
         ["reportCare"] = [Actions.Read, Actions.Export],
         ["rolePermission"] = [Actions.Read, Actions.Create, Actions.Update, Actions.Delete],
-        ["patientMedicalRecord"] = [Actions.Read, Actions.Create, Actions.Update, Actions.Delete, Actions.Print],
+        ["patientMedicalRecord"] = [Actions.Read, Actions.Create, Actions.Update, Actions.Delete, Actions.Print, Actions.Manage],
         ["staff"] = [Actions.Read, Actions.Create, Actions.Update, Actions.Delete, Actions.Export],
         // BlueDental-local: Chế tài nhân viên has no counterpart on the reference.
         ["staffPenalty"] = [Actions.Read, Actions.Create, Actions.Update, Actions.Delete, Actions.Approve],

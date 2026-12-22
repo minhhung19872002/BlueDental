@@ -89,6 +89,7 @@ public class BlueDentalDbContext :
     public DbSet<PatientImageFolder> PatientImageFolders { get; set; }
     public DbSet<PatientMedicalRecord> PatientMedicalRecords { get; set; }
     public DbSet<MedicalRecordSet> MedicalRecordSets { get; set; }
+    public DbSet<MedicalRecordDrawingTemplate> MedicalRecordDrawingTemplates { get; set; }
 
     // Appointments
     public DbSet<Appointment> Appointments { get; set; }

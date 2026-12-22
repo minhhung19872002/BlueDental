@@ -1,5 +1,6 @@
 import type { Item, Point } from "./sketch";
 import { boundsOf } from "./sketchPaint";
+import { containsPoint } from "./sketchPictureItem";
 
 /** How close, in page pixels, a press must land to an item's ink to pick it. */
 export const HIT_SLOP = 10;
@@ -27,6 +28,8 @@ export function distanceToPolyline(point: Point, points: readonly Point[]): numb
  * is under it must stay reachable — while words are picked anywhere in their box.
  */
 export function touches(item: Item, point: Point, slop = HIT_SLOP): boolean {
+  // A picture is picked anywhere on it, as in Paint.
+  if (item.kind === "picture") return containsPoint(item, point, slop);
   if (item.kind === "text") {
     const box = boundsOf(item);
     return (

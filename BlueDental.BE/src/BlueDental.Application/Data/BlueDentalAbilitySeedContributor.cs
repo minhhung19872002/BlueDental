@@ -114,6 +114,8 @@ public class BlueDentalAbilitySeedContributor(
             BlueDentalPermissions.SystemAdministration.PatientRoster,
             // Xóa công đoạn is admin only (BA 2026-11-02).
             BlueDentalAbilityPermissions.TreatmentStage.Delete,
+            // Mẫu lược đồ are saved by admin only (BA 2026-12-22, R-1395).
+            BlueDentalAbilityPermissions.PatientMedicalRecord.Manage,
         };
 
         var permissions = allPermissionNames
@@ -154,6 +156,7 @@ public class BlueDentalAbilitySeedContributor(
             BlueDentalPermissions.SystemAdministration.DataMigration,
             BlueDentalPermissions.SystemAdministration.PatientRoster,
             BlueDentalAbilityPermissions.TreatmentStage.Delete,
+            BlueDentalAbilityPermissions.PatientMedicalRecord.Manage,
         };
 
         var permissions = allPermissionNames
