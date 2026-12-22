@@ -46,6 +46,8 @@ function compact(whole: Item): Item {
   const item = whole.cuts?.length ? { ...whole, cuts: whole.cuts.map((cut) => ({ ...cut, points: cut.points.map(round) })) } : whole;
   if (item.kind === "stroke") return { ...item, points: item.points.map(round) };
   if (item.kind === "shape") return { ...item, from: round(item.from), to: round(item.to) };
+  // Never written: a page with a picture on it is saved flat (useSketchCanvas.toPng).
+  if (item.kind === "picture") return item;
   return { ...item, at: round(item.at), width: Math.round(item.width), height: Math.round(item.height) };
 }
 

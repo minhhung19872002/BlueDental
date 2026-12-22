@@ -1,4 +1,5 @@
 import { SKETCH_HEIGHT, SKETCH_WIDTH, type Cut, type Item, type Point, type Scene } from "./sketch";
+import { paintPicture, pictureBounds } from "./sketchPictureItem";
 import { paintText, textBoxOf } from "./sketchText";
 
 /** How much of the page shows through a highlighter. */
@@ -60,7 +61,9 @@ function shapePath(ctx: CanvasRenderingContext2D, item: Extract<Item, { kind: "s
 
 function paintInk(ctx: CanvasRenderingContext2D, item: Item) {
   ctx.save();
-  if (item.kind === "text") {
+  if (item.kind === "picture") {
+    paintPicture(ctx, item);
+  } else if (item.kind === "text") {
     paintText(ctx, item);
   } else {
     ctx.lineCap = "round";
@@ -136,15 +139,11 @@ export function leavesInk(item: Item): boolean {
 }
 
 /** The whole drawing afresh; `hidden` is left out — the item being typed over. */
-export function paintScene(
-  ctx: CanvasRenderingContext2D,
-  backdrop: CanvasImageSource | null,
-  scene: Scene,
-  hidden?: string,
-) {
+export function paintScene(ctx: CanvasRenderingContext2D, scene: Scene, hidden?: string) {
   const { width, height } = ctx.canvas;
   ctx.clearRect(0, 0, width, height);
-  if (scene.backdrop && backdrop) {
+  const { backdrop } = scene;
+  if (backdrop) {
     const cuts = scene.backdropCuts ?? [];
     const lay = (on: CanvasRenderingContext2D) => on.drawImage(backdrop, 0, 0, width, height);
     const sheet = cuts.length ? cutOut(width, height, lay, cuts) : null;
@@ -156,6 +155,7 @@ export function paintScene(
 
 export function boundsOf(item: Item): Bounds {
   if (item.kind === "text") return textBoxOf(item);
+  if (item.kind === "picture") return pictureBounds(item);
   const points = item.kind === "stroke" ? item.points : [item.from, item.to];
   const reach = item.kind === "shape" && item.shape === "arrow" ? Math.max(12, item.size * 3.5) : item.size / 2;
   const xs = points.map((point) => point.x);

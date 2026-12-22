@@ -312,7 +312,7 @@ public class PatientMedicalRecordAppService : ApplicationService, IPatientMedica
         await GuardBranchAccessAsync(record);
         await EnsureWritableAsync(record);
 
-        var bytes = input.File is null ? [] : await ReadAtMostAsync(input.File.GetStream(), MedicalRecordDrawing.MaxSizeInBytes + 1);
+        var bytes = input.File is null ? [] : await BoundedUpload.ReadAtMostAsync(input.File.GetStream(), MedicalRecordDrawing.MaxSizeInBytes + 1);
         MedicalRecordDrawing.EnsureValid(bytes);
 
         var drawingId = GuidGenerator.Create();
@@ -360,20 +360,6 @@ public class PatientMedicalRecordAppService : ApplicationService, IPatientMedica
                 await _blobContainer.DeleteAsync(MedicalRecordDrawing.BlobNameOf(record.Id, drawingId));
             }
         });
-    }
-
-    /// <summary>Reads up to <paramref name="limit"/> bytes, so an oversized upload is never held whole.</summary>
-    private static async Task<byte[]> ReadAtMostAsync(Stream stream, int limit)
-    {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[81920];
-        int read;
-        while (buffer.Length < limit && (read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, limit - buffer.Length)))) > 0)
-        {
-            buffer.Write(chunk, 0, read);
-        }
-
-        return buffer.ToArray();
     }
 
     /// <summary>

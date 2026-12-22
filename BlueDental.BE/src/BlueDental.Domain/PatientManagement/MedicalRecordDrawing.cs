@@ -21,8 +21,11 @@ namespace BlueDental.PatientManagement;
 /// </summary>
 public static class MedicalRecordDrawing
 {
-    /// <summary>A sketch of the A4 cell at twice its size is well under this.</summary>
-    public const int MaxSizeInBytes = 2 * 1024 * 1024;
+    /// <summary>
+    /// A bare sketch is well under 1MB; one drawn over an uploaded photo
+    /// (R-1395) is a PNG of that photo, hence the room.
+    /// </summary>
+    public const int MaxSizeInBytes = 5 * 1024 * 1024;
 
     public const string ContentType = "image/png";
 
@@ -52,7 +55,7 @@ public static class MedicalRecordDrawing
         {
             throw new BusinessException(
                 BlueDentalDomainErrorCodes.PatientManagement.InvalidMedicalRecordDrawing,
-                "A drawing must be a PNG image of at most 2MB.");
+                "A drawing must be a PNG image of at most 5MB.");
         }
     }
 

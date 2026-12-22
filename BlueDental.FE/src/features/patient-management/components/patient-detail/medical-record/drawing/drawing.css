@@ -160,11 +160,33 @@
 /*
  * The page keeps the proportions of the cell it is printed into, and is
  * never taller than the window leaves room for — on a 720px-high screen too,
- * where a part hidden under the dialog's foot could not be drawn on.
+ * where a part hidden under the dialog's foot could not be drawn on. 392px is
+ * what the dialog's frame, head, tools, text strip and foot take (388px,
+ * measured) and a little to spare. Set on the dialog itself, whose width is
+ * worked out from it (DrawingDialog's DIALOG_WIDTH).
  */
+.sketch-dialog {
+  --sketch-page-width: max(360px, calc((100vh - 392px) * 1002 / 657));
+}
+
+/* Less frame than other dialogs: every pixel of height given back widens the page by 1.5. */
+@media (min-width: 641px) {
+  .ant-modal-wrap .ant-modal.sketch-dialog {
+    padding: 0;
+  }
+
+  .ant-modal.sketch-dialog .ant-modal-container {
+    max-height: calc(100vh - 16px);
+  }
+
+  .ant-modal.sketch-dialog .ant-modal-body {
+    padding: 14px 20px;
+  }
+}
+
 .sketch-page {
   position: relative;
-  width: min(100%, max(360px, calc((100vh - 454px) * 1002 / 657)));
+  width: min(100%, var(--sketch-page-width));
   aspect-ratio: 1002 / 657;
   margin: 0 auto;
   border: 1px solid var(--bd-border);
@@ -202,6 +224,27 @@
 
 .sketch-canvas--select[data-hover="item"] {
   cursor: move;
+}
+
+/* A selected picture's handles, as in Paint. */
+.sketch-canvas--select[data-hover="ew"] {
+  cursor: ew-resize;
+}
+
+.sketch-canvas--select[data-hover="ns"] {
+  cursor: ns-resize;
+}
+
+.sketch-canvas--select[data-hover="nwse"] {
+  cursor: nwse-resize;
+}
+
+.sketch-canvas--select[data-hover="nesw"] {
+  cursor: nesw-resize;
+}
+
+.sketch-canvas--select[data-hover="rotate"] {
+  cursor: grab;
 }
 
 .sketch-canvas--eraser {
@@ -428,6 +471,11 @@
   top: calc(var(--sel-top) * 100% - 52px);
 }
 
+/* A picture filling the page: the bar sits inside its bottom edge. */
+.sketch-selection-bar--inside {
+  top: calc(var(--sel-bottom) * 100% - 52px);
+}
+
 .sketch-selection-size {
   width: 140px;
   margin: 6px 8px;
@@ -508,14 +556,356 @@
   stroke-opacity: 0.4;
 }
 
+
+/*
+ * "Tải ảnh lên" and the saved templates (R-1395): a column right beside the
+ * page, the two centred together, as tall as the page — it never makes the
+ * page smaller nor the dialog scroll — and only its list scrolls. The column
+ * is 168–200px: it takes up what the dialog has to spare before any gap is
+ * left at the sides.
+ */
+.sketch-body {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+
+.sketch-main {
+  /* As wide as the page wants, narrower when the dialog is. */
+  flex: 0 1 var(--sketch-page-width);
+  min-width: 0;
+}
+
+.sketch-templates {
+  display: flex;
+  flex: 1 0 168px;
+  max-width: 200px;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  /* Takes the page's height, not its own. */
+  contain: size;
+}
+
+.sketch-templates-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sketch-templates-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sketch-template-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--bd-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--bd-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sketch-template-btn:hover:not(:disabled) {
+  border-color: var(--bd-primary);
+  color: var(--bd-primary);
+}
+
+.sketch-template-btn:disabled {
+  color: var(--bd-muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sketch-template-btn--primary {
+  border-color: var(--bd-primary);
+  background: var(--bd-primary);
+  color: #fff;
+}
+
+.sketch-template-btn--primary:hover:not(:disabled) {
+  color: #fff;
+  filter: brightness(1.08);
+}
+
+.sketch-template-btn--primary:disabled {
+  border-color: var(--bd-line);
+  background: var(--bd-bg-soft);
+}
+
+/* "Đang sửa mẫu": the template the page came from, and whether it has been changed since. */
+.sketch-editing {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--bd-primary);
+  border-radius: 8px;
+  background: var(--bd-blue-pale);
+}
+
+.sketch-editing-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.sketch-editing-label {
+  color: var(--bd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.sketch-editing-close {
+  width: 22px;
+  height: 22px;
+}
+
+.sketch-editing-name {
+  overflow: hidden;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sketch-editing-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  color: var(--bd-muted);
+  font-size: 12px;
+}
+
+.sketch-editing-state--edited {
+  color: var(--bd-orange);
+  font-weight: 600;
+}
+
+.sketch-editing-state--edited::before,
+.sketch-template-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bd-amber);
+  content: "";
+}
+
+.sketch-template-dot {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.sketch-templates-title {
+  margin: 4px 0 0;
+  color: var(--bd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.sketch-templates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px 2px 0;
+  list-style: none;
+}
+
+.sketch-template {
+  position: relative;
+}
+
+.sketch-template-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 4px;
+  border: 1px solid var(--bd-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--bd-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sketch-template-pick:hover:not(:disabled),
+.sketch-template-pick:focus-visible {
+  border-color: var(--bd-primary);
+  background: var(--bd-blue-pale);
+}
+
+.sketch-template-pick:disabled {
+  cursor: progress;
+}
+
+/* The template the page came from. */
+.sketch-template--active .sketch-template-pick {
+  border-color: var(--bd-primary);
+  box-shadow: 0 0 0 1px var(--bd-primary);
+}
+
+.sketch-template-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1002 / 657;
+  border-radius: 4px;
+  background: var(--bd-bg-soft);
+  object-fit: contain;
+}
+
+.sketch-template-name {
+  overflow: hidden;
+  padding: 0 2px;
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Rename and delete, over the thumbnail's corner while it is pointed at. */
+.sketch-template-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.sketch-template:hover .sketch-template-tools,
+.sketch-template:focus-within .sketch-template-tools {
+  opacity: 1;
+}
+
+.sketch-template-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--bd-line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--bd-ink);
+  cursor: pointer;
+}
+
+.sketch-template-tool:hover {
+  border-color: var(--bd-primary);
+  color: var(--bd-primary);
+}
+
+.sketch-template-tool--danger:hover {
+  border-color: var(--bd-red);
+  color: var(--bd-red);
+}
+
+.sketch-templates-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  color: var(--bd-muted);
+  font-size: 13px;
+}
+
+.sketch-template-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sketch-template-label {
+  font-weight: 600;
+}
+
+.sketch-template-error {
+  margin: 6px 0 0;
+  color: var(--bd-red);
+  font-size: 13px;
+}
+
+.sketch-template-note {
+  margin: 10px 0 0;
+  color: var(--bd-muted);
+  font-size: 13px;
+}
+
 @media (max-width: 1100px) {
   .sketch-history {
     margin-left: 0;
+  }
+
+  /* The tools may take two rows here (52px more). */
+  .sketch-dialog {
+    --sketch-page-width: max(360px, calc((100vh - 444px) * 1002 / 657));
   }
 }
 
 @media (max-width: 640px) {
   .sketch-page {
     width: 100%;
+  }
+
+  /* On a phone the templates go above the page, in a strip that scrolls sideways. */
+  .sketch-body {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sketch-main {
+    flex: none;
+  }
+
+  .sketch-templates {
+    flex: none;
+    max-width: none;
+    contain: none;
+  }
+
+  .sketch-templates-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .sketch-editing {
+    flex-basis: 100%;
+  }
+
+  .sketch-templates-scroll {
+    padding-right: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .sketch-templates-list {
+    flex-direction: row;
+    padding-bottom: 6px;
+  }
+
+  .sketch-template {
+    flex: none;
+    width: 120px;
   }
 }

@@ -1369,6 +1369,15 @@ public static class BlueDentalDbContextModelCreatingExtensions
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        // Mẫu lược đồ (R-1395): system-wide, no branch; the picture is in blob storage.
+        builder.Entity<MedicalRecordDrawingTemplate>(entity =>
+        {
+            entity.ToTable("bd_medical_record_drawing_templates");
+            entity.ConfigureByConvention();
+            entity.Property(x => x.Name).HasMaxLength(MedicalRecordDrawingTemplate.MaxNameLength).IsRequired();
+            entity.HasIndex(x => x.CreationTime);
+        });
+
         // Bo ho so benh an
         builder.Entity<MedicalRecordSet>(entity =>
         {

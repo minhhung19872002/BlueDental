@@ -21,6 +21,17 @@ import { finishRuns, textOf } from "./richText";
 import { eraseScene } from "./sketchErase";
 import { itemAt } from "./sketchHit";
 import { boundsOf, hasInk, paintCut, paintItem, paintScene, paintSelection } from "./sketchPaint";
+import { loadImage } from "./sketchPicture";
+import {
+  cursorOf,
+  dragPicture,
+  flipPicture,
+  gripAt,
+  newPicture,
+  paintPictureFrame,
+  type PictureGrip,
+  type PictureItem,
+} from "./sketchPictureItem";
 import { readItems, withItems } from "./sketchPng";
 import type { RichTextHandle } from "./useRichText";
 
@@ -50,14 +61,16 @@ type Gesture =
   | { kind: "draw"; item: Item; inked: number }
   | { kind: "erase"; cut: Cut; rubbed: number }
   | { kind: "move"; id: string; from: Point; dx: number; dy: number }
-  | { kind: "box"; from: Point; to: Point };
+  | { kind: "box"; from: Point; to: Point }
+  /** A part of a picture's frame dragged: `item` is how the drag leaves it so far. */
+  | { kind: "transform"; grip: PictureGrip; start: PictureItem; from: Point; item: PictureItem };
 
 interface History {
   versions: Scene[];
   at: number;
 }
 
-const BLANK: History = { versions: [{ items: [], backdrop: false }], at: 0 };
+const BLANK: History = { versions: [{ items: [], backdrop: null }], at: 0 };
 
 /**
  * A canvas the browser may show without waiting for the next composited frame
@@ -66,6 +79,16 @@ const BLANK: History = { versions: [{ items: [], backdrop: false }], at: 0 };
  * shown half-redrawn, which is how an earlier try made the pen tip twitch.
  */
 const LOW_LATENCY: CanvasRenderingContext2DSettings = { desynchronized: true };
+
+/** Page pixels to one CSS pixel of the canvas as it shows now. */
+function unitOf(canvas: HTMLCanvasElement): number {
+  return canvas.clientWidth > 0 ? canvas.width / canvas.clientWidth : 1;
+}
+
+function pictureOf(items: readonly Item[], id: string | null): PictureItem | null {
+  const item = id ? items.find((entry) => entry.id === id) : undefined;
+  return item?.kind === "picture" ? item : null;
+}
 
 /**
  * The drawing pad: its canvases, what each tool does with the pointer, and the
@@ -92,7 +115,6 @@ export function useSketchCanvas(
 
   const [history, setHistory] = useState<History>(BLANK);
   const scene = history.versions[history.at];
-  const [backdrop, setBackdrop] = useState<HTMLImageElement | null>(null);
   const [loading, setLoading] = useState(Boolean(source));
   const [loadFailed, setLoadFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -123,19 +145,15 @@ export function useSketchCanvas(
       .then((items) => {
         if (!open) return;
         if (items) {
-          setHistory({ versions: [{ items, backdrop: false }], at: 0 });
+          setHistory({ versions: [{ items, backdrop: null }], at: 0 });
           setLoading(false);
           return;
         }
-        const picture = new Image();
-        picture.onload = () => {
+        return loadImage(source).then((picture) => {
           if (!open) return;
-          setBackdrop(picture);
-          setHistory({ versions: [{ items: [], backdrop: true }], at: 0 });
+          setHistory({ versions: [{ items: [], backdrop: picture }], at: 0 });
           setLoading(false);
-        };
-        picture.onerror = fail;
-        picture.src = source;
+        });
       })
       .catch(fail);
     return () => {
@@ -147,9 +165,9 @@ export function useSketchCanvas(
 
   const paintPage = useCallback(
     (shown: Scene) => {
-      if (pageCtx) paintScene(pageCtx, backdrop, shown, editingId);
+      if (pageCtx) paintScene(pageCtx, shown, editingId);
     },
-    [pageCtx, backdrop, editingId],
+    [pageCtx, editingId],
   );
 
   const paintOverlay = useCallback(() => {
@@ -169,8 +187,10 @@ export function useSketchCanvas(
     const { scene: shown, selectedId: picked, settings: set } = live.current;
     const item = picked ? shown.items.find((entry) => entry.id === picked) : undefined;
     if (item && item.id !== editingId) {
-      const moved = now?.kind === "move" ? moveItem(item, now.dx, now.dy) : item;
-      paintSelection(overlayCtx, boundsOf(moved));
+      let moved = now?.kind === "move" ? moveItem(item, now.dx, now.dy) : item;
+      if (now?.kind === "transform") moved = now.item;
+      if (moved.kind === "picture") paintPictureFrame(overlayCtx, moved, unitOf(overlayCtx.canvas));
+      else paintSelection(overlayCtx, boundsOf(moved));
     }
 
     const ring = ringAt.current;
@@ -331,7 +351,11 @@ export function useSketchCanvas(
       }
 
       event.currentTarget.setPointerCapture(event.pointerId);
-      if (set.tool === "select") {
+      const picked = set.tool === "select" ? pictureOf(current.items, live.current.selectedId) : null;
+      const grip = picked && gripAt(picked, at, unitOf(event.currentTarget));
+      if (picked && grip) {
+        gesture.current = { kind: "transform", grip, start: picked, from: at, item: picked };
+      } else if (set.tool === "select") {
         const hit = itemAt(current.items, at);
         setSelectedId(hit?.id ?? null);
         live.current.selectedId = hit?.id ?? null;
@@ -359,7 +383,7 @@ export function useSketchCanvas(
         const at = pointOf(event);
         ringAt.current = at;
         const { scene: current, settings: set } = live.current;
-        if (set.tool === "select") canvas.dataset.hover = itemAt(current.items, at) ? "item" : "";
+        if (set.tool === "select") canvas.dataset.hover = hoverOf(current.items, live.current.selectedId, at, canvas);
         if (set.tool === "eraser") paintOverlay();
         return;
       }
@@ -384,6 +408,10 @@ export function useSketchCanvas(
       } else if (now.kind === "erase") {
         now.cut.points.push(...points);
         rubOut();
+      } else if (now.kind === "transform") {
+        now.item = dragPicture(now.start, now.grip, now.from, at, event.shiftKey);
+        const { scene: current } = live.current;
+        paintPage({ ...current, items: replaceItem(current.items, now.item) });
       } else {
         now.dx = at.x - now.from.x;
         now.dy = at.y - now.from.y;
@@ -413,6 +441,8 @@ export function useSketchCanvas(
       const erased = eraseScene(current, now.cut);
       if (erased) commit(erased);
       else paintPage(current);
+    } else if (now?.kind === "transform" && now.item !== now.start) {
+      commit({ ...current, items: replaceItem(current.items, now.item) });
     } else if (now?.kind === "move" && Math.hypot(now.dx, now.dy) > 1) {
       const item = current.items.find((entry) => entry.id === now.id);
       if (item) commit({ ...current, items: replaceItem(current.items, moveItem(item, now.dx, now.dy)) });
@@ -440,7 +470,8 @@ export function useSketchCanvas(
     (patch: { color?: string; size?: number }) => {
       const { scene: current, selectedId: picked } = live.current;
       const item = current.items.find((entry) => entry.id === picked);
-      if (!item) return;
+      // A picture has no colour or line of its own.
+      if (!item || item.kind === "picture") return;
       const { color, size } = patch;
       let next: Item = item;
       if (next.kind === "text") {
@@ -471,16 +502,65 @@ export function useSketchCanvas(
 
   const clear = useCallback(() => {
     setSelectedId(null);
-    commit({ items: [], backdrop: false });
+    commit({ items: [], backdrop: null });
   }, [commit]);
+
+  /**
+   * Puts a picture on the page in place of everything on it — an image from
+   * the computer or a template (R-1395). One step: undo brings the page back.
+   * Words still being typed go with the rest. Returns the version it made,
+   * for whoever wants to know later whether the page has moved on from it.
+   */
+  const replaceBackdrop = useCallback(
+    (picture: CanvasImageSource): Scene => {
+      const next: Scene = { items: [], backdrop: picture };
+      setSelectedId(null);
+      setTyping(null);
+      commit(next);
+      return next;
+    },
+    [commit],
+  );
+
+  /**
+   * Puts an image from the computer on the page as a picture, picked out to be
+   * sized and turned straight away, as Paint does (R-1395). It goes over the
+   * pictures already there and under what is drawn, so what is drawn stays on top.
+   */
+  const addPicture = useCallback(
+    (image: HTMLCanvasElement) => {
+      const { scene: current } = live.current;
+      const item = newPicture(newItemId(), image);
+      const above = current.items.findLastIndex((entry) => entry.kind === "picture") + 1;
+      commit({ ...current, items: [...current.items.slice(0, above), item, ...current.items.slice(above)] });
+      adopt({ tool: "select" });
+      setSelectedId(item.id);
+    },
+    [commit, adopt],
+  );
+
+  const flipSelected = useCallback(
+    (axis: "x" | "y") => {
+      const { scene: current, selectedId: picked } = live.current;
+      const item = pictureOf(current.items, picked);
+      if (item) commit({ ...current, items: replaceItem(current.items, flipPicture(item, axis)) });
+    },
+    [commit],
+  );
+
+  /** The page as one flat picture — what a template keeps; "" when the page is bare. */
+  const toFlatPng = useCallback((): string => {
+    if (!page || !pageCtx || !hasInk(pageCtx)) return "";
+    return page.toDataURL("image/png");
+  }, [page, pageCtx]);
 
   /** The finished drawing, its items written inside it; "" when the page is bare. */
   const toPng = useCallback((): string => {
-    if (!page || !pageCtx || !hasInk(pageCtx)) return "";
-    const png = page.toDataURL("image/png");
-    // A picture still showing under the items cannot be split back out of them.
-    return scene.backdrop ? png : withItems(png, scene.items);
-  }, [page, pageCtx, scene]);
+    const png = toFlatPng();
+    // A picture under the items, or among them, is kept only as what is on the page.
+    const flat = scene.backdrop || scene.items.some((item) => item.kind === "picture");
+    return !png || flat ? png : withItems(png, scene.items);
+  }, [toFlatPng, scene]);
 
   return {
     pageRef: setPage,
@@ -504,7 +584,15 @@ export function useSketchCanvas(
     undo,
     redo,
     clear,
+    replaceBackdrop,
+    addPicture,
+    flipSelected,
+    /** The version shown now — the same object for as long as nothing changes it. */
+    scene,
+    /** Nothing on the page and nothing being typed — a picture may go on it without asking. */
+    blank: scene.items.length === 0 && !scene.backdrop && !typing,
     toPng,
+    toFlatPng,
     handlers: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,
@@ -514,6 +602,14 @@ export function useSketchCanvas(
       onDoubleClick: handleDoubleClick,
     },
   };
+}
+
+/** What the select tool's cursor is over: a part of the picked picture's frame, an item, or nothing. */
+function hoverOf(items: readonly Item[], selectedId: string | null, at: Point, canvas: HTMLCanvasElement): string {
+  const picked = pictureOf(items, selectedId);
+  const grip = picked && gripAt(picked, at, unitOf(canvas));
+  if (picked && grip) return cursorOf(picked, grip);
+  return itemAt(items, at) ? "item" : "";
 }
 
 export type SketchPad = ReturnType<typeof useSketchCanvas>;

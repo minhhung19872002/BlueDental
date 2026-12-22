@@ -32,6 +32,16 @@ public class MedicalRecordDrawingTests
     }
 
     [Fact]
+    public void A_Drawing_Over_An_Uploaded_Photo_Has_Five_Megabytes()
+    {
+        Assert.Equal(5 * 1024 * 1024, MedicalRecordDrawing.MaxSizeInBytes);
+
+        var atTheLimit = new byte[MedicalRecordDrawing.MaxSizeInBytes];
+        Png.CopyTo(atTheLimit, 0);
+        MedicalRecordDrawing.EnsureValid(atTheLimit);
+    }
+
+    [Fact]
     public void A_Png_Over_The_Limit_Is_Refused()
     {
         var huge = new byte[MedicalRecordDrawing.MaxSizeInBytes + 1];

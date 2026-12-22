@@ -5,8 +5,10 @@
  * A drawing is a list of *items* — strokes, shapes and pieces of text — each of
  * which can be picked out again with the select tool, moved, recoloured,
  * thickened or deleted, and text typed over. Undo steps back through whole
- * versions of that list. A picture saved before the items were kept is the
- * backdrop they are drawn over; it cannot be picked apart.
+ * versions of that list. An image from the computer is an item too (R-1395):
+ * moved, sized, turned and flipped as Paint does a picture pasted in. A
+ * picture that is not — one saved before the items were kept, or a saved
+ * template — is the backdrop they are drawn over; it cannot be picked apart.
  *
  * The eraser rubs out as Paint's does, only where it passes: what it takes
  * from an item is kept on the item as *cuts*, so the gap moves with it, and an
@@ -59,6 +61,22 @@ export type Item = (
    * and it grows taller than `height` when they need the room.
    */
   | { id: string; kind: "text"; at: Point; width: number; height: number; align: TextAlign; runs: TextRun[] }
+  /**
+   * A picture from the computer (R-1395), laid as Paint lays one pasted in:
+   * `width` × `height` page pixels, turned by `angle` (radians) about its
+   * `center`, and mirrored inside its frame by the flips.
+   */
+  | {
+      id: string;
+      kind: "picture";
+      image: HTMLCanvasElement;
+      center: Point;
+      width: number;
+      height: number;
+      angle: number;
+      flipX: boolean;
+      flipY: boolean;
+    }
 ) & {
   /** What the eraser has rubbed out of it, in page pixels. */
   cuts?: Cut[];
@@ -74,8 +92,11 @@ export type TextItem = Extract<Item, { kind: "text" }>;
 
 export interface Scene {
   items: Item[];
-  /** Whether the picture the drawing was opened with still shows under the items. */
-  backdrop: boolean;
+  /**
+   * The picture under the items, if any. Kept in each version, so undo after
+   * picking another picture brings the one before back.
+   */
+  backdrop: CanvasImageSource | null;
   /** What the eraser has rubbed out of that picture. */
   backdropCuts?: Cut[];
 }
@@ -169,6 +190,7 @@ export function moveItem(item: Item, dx: number, dy: number): Item {
   const cuts = item.cuts?.map((cut) => ({ ...cut, points: cut.points.map(shift) }));
   if (item.kind === "stroke") return { ...item, cuts, points: item.points.map(shift) };
   if (item.kind === "shape") return { ...item, cuts, from: shift(item.from), to: shift(item.to) };
+  if (item.kind === "picture") return { ...item, cuts, center: shift(item.center) };
   return { ...item, cuts, at: shift(item.at) };
 }
 

@@ -189,6 +189,12 @@ public static class BlueDentalDomainErrorCodes
 
         /// <summary>Bác sĩ chỉ định must be an active staff account marked Bác sĩ (F-99).</summary>
         public const string DesignatedDentistInvalid = "BlueDental:Patient:0042";
+
+        /// <summary>A mẫu lược đồ needs a name of 1–128 characters (R-1395).</summary>
+        public const string DrawingTemplateNameInvalid = "BlueDental:Patient:0043";
+
+        /// <summary>Another mẫu lược đồ already has this name (R-1395).</summary>
+        public const string DuplicateDrawingTemplateName = "BlueDental:Patient:0044";
     }
 
     public static class Appointments

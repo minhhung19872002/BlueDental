@@ -4294,11 +4294,37 @@ theo Snipping Tool của Windows (ảnh mẫu kèm yêu cầu).
     Lưu ý: ảnh chụp headless của Playwright có thể hiện khung cũ của lớp mực — đọc điểm ảnh thay vì chụp.
 - "Áp dụng" chỉ đưa ảnh lên phiếu (PNG trong bộ nhớ). Ảnh được tải lên khi bấm **Lưu** phiếu
   (`POST …/{id}/drawings`, multipart), rồi phiếu lưu đường dẫn. Xoá cũng chỉ có hiệu lực khi Lưu.
-- BE: chỉ nhận PNG (kiểm theo chữ ký file, ≤ 2 MB, lỗi `BlueDental:Patient:0024`); ảnh nằm trong MinIO dưới
+- BE: chỉ nhận PNG (kiểm theo chữ ký file, ≤ 5 MB từ R-1395 — trước đó 2 MB, lỗi `BlueDental:Patient:0024`); ảnh nằm trong MinIO dưới
   `patient-medical-records/{id}/drawings/`. Upload cần `patientMedicalRecord.update`, đọc cần `.read`,
   phiếu ngoài chi nhánh → 404. Ảnh không bao giờ sửa tại chỗ (sửa = ảnh mới, cache `immutable`);
   khi phiếu lưu xong mà không còn trỏ tới ảnh cũ, ảnh cũ bị xoá khỏi kho.
 - In: bản sao để in chờ ảnh tải xong (`copiedPicturesReady`) mới gọi `window.print()`.
+
+#### 11a. Tải ảnh lên + mẫu lược đồ dùng chung (BA 2026-12-22, R-1395 / F-102)
+
+**Tự phát triển, không phải hành vi bản gốc.** Cột trái của dialog (cột vẽ rộng, danh sách hẹp, chỉ danh sách cuộn; dialog vừa mọi màn hình):
+
+- **"Tải ảnh lên"**: ảnh từ máy (JPG, PNG, WEBP, GIF, BMP — đọc được là nhận) đặt lên trang như **ảnh kiểu Paint**:
+  vừa khung (tối đa 80% trang, không phóng to), ở giữa, đang chọn sẵn: khung nét đứt, 8 tay nắm đổi cỡ,
+  nút xoay phía trên, kéo để di chuyển; thanh dưới ảnh: "Lật ngang", "Lật dọc", Xoá. Ảnh là một đối tượng
+  của bản vẽ (Hoàn tác/Làm lại, mở lại vẫn chọn được). File không đọc được → toast, trang không đổi.
+- **"Mẫu đã lưu"**: danh sách ảnh PNG phẳng, **chung toàn hệ thống** (không theo chi nhánh), mới nhất trên cùng.
+  Bấm một mẫu: trang trống → lấy ngay; trang đã vẽ → hỏi "Thay bản vẽ hiện tại?" (Thay thế / Huỷ), Hoàn tác lấy lại.
+- **Chỉ người có `patientMedicalRecord.manage`** ("Quản lý mẫu lược đồ", mặc định chỉ admin) được
+  "Lưu làm mẫu", đổi tên, xoá, cập nhật; người khác chỉ thấy danh sách để dùng (server từ chối, nút không hiện).
+- **Đang sửa mẫu**: sau khi lấy hoặc lưu một mẫu, trang gắn với mẫu đó — thẻ "Đang sửa mẫu" (tên, "Chưa có thay đổi" /
+  "Có thay đổi chưa lưu", nút "Cập nhật mẫu" chỉ bật khi có thay đổi, × "Thôi sửa mẫu này"); mẫu trong danh sách được
+  tô viền, có chấm cam khi trang đã khác mẫu. Hoàn tác về đúng lúc gắn → hết "thay đổi". "Lưu làm mẫu" đổi thành
+  "Lưu thành mẫu mới". Lưu xong **không xoá trang** — vẫn gắn với mẫu vừa lưu; × để bỏ gắn mà giữ nguyên trang.
+  Mẫu bị xoá (ở đây hay chỗ khác) → tự bỏ gắn. Đóng dialog khi còn thay đổi chưa cập nhật vào mẫu: không hỏi
+  (thay đổi vẫn đi vào phiếu khi Áp dụng).
+- Tên mẫu: bắt buộc, cắt khoảng trắng, ≤ 128 ký tự (`BlueDental:Patient:0043`), không trùng không phân biệt hoa thường
+  (`BlueDental:Patient:0044`). Ảnh: PNG ≤ 5 MB (`BlueDental:Patient:0024`).
+- Phiếu đã vẽ từ mẫu giữ bản sao riêng: xoá/cập nhật mẫu không đổi phiếu cũ.
+- API `/api/v1/app/medical-record-drawing-templates`: `GET` (read), `POST` multipart name+file, `PUT {id}/image`
+  multipart file ("Cập nhật mẫu"), `PUT {id}/name`, `DELETE {id}` (xoá mềm, ảnh xoá sau commit), `GET {id}/image`
+  (cache immutable; `imageUrl` mang `?v={PictureVersion}`, tăng mỗi lần cập nhật ảnh nên trình duyệt tải ảnh mới).
+  Ảnh trong MinIO `medical-record-drawing-templates/{id}.png`. Bảng `bd_medical_record_drawing_templates`.
 
 ## Chẩn đoán & Tư vấn — bác sĩ chẩn đoán mặc định (yêu cầu BA, 2026-10-03)
 

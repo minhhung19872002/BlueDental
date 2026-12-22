@@ -960,6 +960,12 @@ public static class BlueDentalAbilityPermissions
         public const string Update = "BlueDental.patientMedicalRecord.update";
         public const string Delete = "BlueDental.patientMedicalRecord.delete";
         public const string Print = "BlueDental.patientMedicalRecord.print";
+
+        /// <summary>
+        /// "Quản lý mẫu lược đồ" (R-1395): save, rename and delete the drawing
+        /// templates every branch picks from. Admin only by default.
+        /// </summary>
+        public const string Manage = "BlueDental.patientMedicalRecord.manage";
     }
 
     /// <summary>Subject <c>treatmentLabo</c>.</summary>
