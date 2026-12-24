@@ -1251,12 +1251,13 @@ test.describe("Chi tiết kế hoạch điều trị", () => {
     await expect(dialog.locator(".pd-newpay-empty")).toBeVisible();
   });
 
-  test("Đơn giá reads the giá gốc, a lowered price is Giảm dịch vụ, and it never rises above it", async ({
+  test("Đơn giá reads the giá gốc, a lowered price is Giảm dịch vụ, and a raised one is its own Đơn giá", async ({
     page,
   }) => {
     // Staging 2026-09-28 (R-605): a 1.000.000 line edited to 910.000 still
-    // prints Đơn giá 1.000.000, "Giảm giá" breaks down into four lines, and a
-    // price above the giá gốc is refused. The row has no inline edit any more
+    // prints Đơn giá 1.000.000, "Giảm giá" breaks down into four lines; a price
+    // above the giá gốc is taken and printed as is (R-1396, over R-605's
+    // refusal). The row has no inline edit any more
     // (R-957 — an edit dialog comes in its own task), so the price is set
     // through the real API and the table read back.
     await page.setViewportSize({ width: 1600, height: 900 });
@@ -1354,13 +1355,22 @@ test.describe("Chi tiết kế hoạch điều trị", () => {
         { planId, plans: PLANS_API, price },
       );
 
-    // Above the giá gốc: the server holds the line.
-    const refused = await putPrice(list + 100_000);
-    expect(refused.status).toBe(403);
-    expect(refused.code).toBe("BlueDental:Treatment:0040");
-    expect(refused.message).toBe("Đơn giá không được lớn hơn giá gốc của dịch vụ.");
+    // Above the giá gốc (BA 2026-12-24, R-1396): written, and the row lists the
+    // raised price as its Đơn giá — no negative Giảm dịch vụ, only the slip's own.
+    const raised = list + 100_000;
+    const raisedPut = await putPrice(raised);
+    expect(raisedPut.status, raisedPut.message).toBe(200);
+    await page.reload();
+    await expect(page.locator(".pdt-crumb--current")).toHaveText(planCode);
+    await expect.poll(() => amountOf("Đơn giá")).toBe(raised);
+    await expect.poll(() => amountOf("Giảm giá")).toBe(20_000);
+    await expect.poll(() => amountOf("Thành tiền")).toBe(raised - 20_000);
+    await cell("Giảm giá").locator(".pdt-discount").hover();
+    await expect(page.locator(".ant-tooltip:visible .pdt-discount-tip p").first()).toHaveText("Giảm dịch vụ: 0 đ");
+    await page.mouse.move(0, 0);
 
-    // Under it: written, and the cut reads as Giảm dịch vụ.
+    // Back under the giá gốc: written, Đơn giá reads the giá gốc again, and
+    // the cut reads as Giảm dịch vụ.
     expect((await putPrice(lowered)).status).toBe(200);
     await page.reload();
     await expect(page.locator(".pdt-crumb--current")).toHaveText(planCode);

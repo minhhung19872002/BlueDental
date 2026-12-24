@@ -26,10 +26,10 @@ export const owing = (line: TreatmentServiceDto) => line.outstandingAmount > 0;
  * "Giá gốc" of a line: the giá gốc the slip holds for it times the quantity —
  * the price the plan was made at, not Danh mục's price today, which may have
  * moved since (owner 2026-11-01, R-1102, over R-1045's catalog price). A line
- * with no giá gốc falls back to its price, as the server does.
+ * with no giá gốc, or priced above it (R-1396), reads its price, as the server does.
  */
 export function listAmount(line: TreatmentServiceDto): number {
-  return (line.originalPrice || line.price) * line.quantity;
+  return Math.max(line.originalPrice, line.price) * line.quantity;
 }
 
 /** "Voucher dịch vụ" and "Voucher KHDT": what the slip's vouchers took off the line. */

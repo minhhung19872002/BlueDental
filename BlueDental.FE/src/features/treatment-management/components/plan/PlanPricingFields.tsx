@@ -5,7 +5,6 @@ import { FloatingField } from "@/components/FloatingField";
 import { t } from "@/lib/i18n";
 import { formatMoneyUnit } from "@/utils/format";
 import { DISCOUNT_TYPE } from "../../api/consultingApi";
-import { unitPriceError } from "../plan-detail/planDetailTypes";
 import type { CreatePlanValues, PlanTotals } from "./useCreatePlanForm";
 
 const DISCOUNT_UNITS = [
@@ -16,11 +15,6 @@ const DISCOUNT_UNITS = [
 interface Props {
   form: FormInstance<CreatePlanValues>;
   totals: PlanTotals;
-  /**
-   * The line's giá gốc — a new line's is the service's Giá sau giảm (R-1235),
-   * a saved line's what it was sold at: the ceiling "Đơn giá" may not rise above (0 = none).
-   */
-  originalPrice: number;
   /** "Chỉnh sửa" on a line in treatment: price and discount stay as they are (Treatment:0038). */
   locked?: boolean;
 }
@@ -30,11 +24,10 @@ interface Props {
  * the payment summary.
  *
  * "Đơn giá" and "Số lượng" start from the picked service and are open to edit
- * (BA, R-930). The price may go below the giá gốc but never above it — the
- * slip's plan line refuses that (Treatment:0040), the same rule plan detail's
- * rows check on ✓.
+ * (BA, R-930). The price may go below the giá gốc or above it (BA 2026-12-24,
+ * R-1396, which lifted the old "Đơn giá không được lớn hơn giá gốc" ceiling).
  */
-export function PlanPricingFields({ form, totals, originalPrice, locked = false }: Props) {
+export function PlanPricingFields({ form, totals, locked = false }: Props) {
   const discountType = Form.useWatch("discountType", form) ?? DISCOUNT_TYPE.Percentage;
 
   return (
@@ -44,15 +37,7 @@ export function PlanPricingFields({ form, totals, originalPrice, locked = false 
           name="price"
           label={t("Treatment:Pricing:UnitPrice")}
           required
-          rules={[
-            { required: true, message: t("Treatment:Pricing:UnitPriceRequired") },
-            {
-              validator: (_, value?: number) => {
-                const error = value === undefined ? null : unitPriceError(value, originalPrice);
-                return error ? Promise.reject(new Error(error)) : Promise.resolve();
-              },
-            },
-          ]}
+          rules={[{ required: true, message: t("Treatment:Pricing:UnitPriceRequired") }]}
         >
           <CurrencyInput disabled={locked} />
         </FloatingField>

@@ -261,10 +261,12 @@ reference also lists up to two of the **line's own** coupon codes as badges
   the carried-over line discount; the slip's `ServicesGrossTotal` is summed at
   giá gốc, so Tổng phiếu / Giảm giá / `payment.discount` read 1.000.000 /
   190.000 as on the reference. What the patient owes is unchanged.
-- The unit price may not rise above the giá gốc: `Revise` and `AddService`
-  refuse with `403 BlueDental:Treatment:0040` "Đơn giá không được lớn hơn giá
-  gốc của dịch vụ."; the inline row refuses it on ✓ first, red input and the
-  same message, and clears it once the price is back under.
+- ~~The unit price may not rise above the giá gốc (`403 BlueDental:Treatment:0040`).~~
+  **R-1396 (BA 2026-12-24) — deliberately differs from the reference:** the unit
+  price may rise above the giá gốc, on add and on edit alike. The giá gốc stays;
+  the line is listed at `max(giá gốc, đơn giá)` (`TreatmentService.ListUnitPrice`),
+  so a raised line prints its own price as Đơn giá with Giảm dịch vụ 0.
+  `Treatment:0040` is retired, not reused.
 - `TreatmentServiceDto` adds `originalPrice`, `serviceDiscountAmount`,
   `planDiscountShare` ("Giảm KHDT") and `planVoucherShare` ("Voucher KHDT") —
   `TreatmentPlan.DiscountShareParts()` splits each line's existing share, so

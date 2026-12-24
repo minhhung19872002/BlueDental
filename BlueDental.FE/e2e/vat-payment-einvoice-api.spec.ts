@@ -81,7 +81,7 @@ async function addToOpenSlip(page: Page, serviceId: string): Promise<{ slip: Sli
   for (const slip of open) {
     const added = await call(page, `/api/v1/app/patient-treatments/${slip.id}/services`, {
       method: "POST",
-      // The picker offers the catalog's giá sau giảm; the catalog price is the ceiling.
+      // The picker offers the catalog's giá sau giảm; any price is taken (R-1396).
       json: { serviceId, price: 900_000, quantity: 1, discountType: 0, discountValue: 0, teeth: [] },
     });
     if (added.status !== 200) continue;

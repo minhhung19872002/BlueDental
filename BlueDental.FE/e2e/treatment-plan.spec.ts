@@ -151,7 +151,8 @@ test.describe("Kế hoạch điều trị", () => {
     await service.click();
 
     // The service fills the money in, and both figures stay open to type over
-    // (BA, R-930) — the price down to anything, up no further than the giá gốc.
+    // (BA, R-930) — the price down to anything, and above the giá gốc too
+    // (BA 2026-12-24, R-1396).
     const price = dialog.getByRole("textbox", { name: "Đơn giá" });
     const quantity = dialog.getByRole("spinbutton", { name: "Số lượng" });
     await expect(price).toBeEnabled();
@@ -162,7 +163,8 @@ test.describe("Kế hoạch điều trị", () => {
     const priceField = dialog.locator(".floating-field", { hasText: "Đơn giá" });
     await price.fill(String(money(listed) + 1_000));
     await dialog.getByRole("button", { name: "Lưu" }).click();
-    await expect(priceField).toContainText("Đơn giá không được lớn hơn giá gốc của dịch vụ.");
+    await expect(dialog.locator(".tp-create-error")).toHaveText("Vui lòng chọn ít nhất 1 răng");
+    await expect(priceField).not.toContainText("Đơn giá không được lớn hơn giá gốc của dịch vụ.");
     await price.fill("");
     await expect(priceField).toContainText("Vui lòng nhập đơn giá");
     await price.fill(String(money(listed)));

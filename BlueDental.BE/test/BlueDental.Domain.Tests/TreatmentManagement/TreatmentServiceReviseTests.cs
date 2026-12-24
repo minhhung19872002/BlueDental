@@ -166,37 +166,91 @@ public class TreatmentServiceReviseTests
         (line.ListAmount - line.ServiceDiscountAmount).ShouldBe(line.EffectiveAmount);
     }
 
+    // BA 2026-12-24 (R-1396): the giá gốc is no ceiling any more. A raised
+    // price is listed as it is — Đơn giá = the price, no Giảm dịch vụ — and the
+    // giá gốc stays, so a later cut below it is still measured from it.
+
     [Fact]
-    public void The_unit_price_never_rises_above_the_original()
+    public void The_unit_price_may_rise_above_the_original()
     {
         var line = Line();
         line.Revise(910_000m, 2, Teeth(11, 21), null, 0m, NothingStaged);
 
-        Should.Throw<BusinessException>(() =>
-                line.Revise(1_100_000m, 2, Teeth(11, 21), null, 0m, NothingStaged))
-            .Code.ShouldBe(BlueDentalDomainErrorCodes.TreatmentManagement.UnitPriceAboveOriginal);
+        line.Revise(1_100_000m, 2, Teeth(11, 21), null, 0m, NothingStaged);
 
-        // Back up to the giá gốc is fine — the discount goes away.
+        line.Price.ShouldBe(1_100_000m);
+        line.OriginalPrice.ShouldBe(1_000_000m);
+        line.ListUnitPrice.ShouldBe(1_100_000m);
+        line.ListAmount.ShouldBe(2_200_000m);
+        line.ServiceDiscountAmount.ShouldBe(0m);
+        line.EffectiveAmount.ShouldBe(2_200_000m);
+        (line.ListAmount - line.ServiceDiscountAmount).ShouldBe(line.EffectiveAmount);
+
+        // Back below the giá gốc: the cut is measured from the giá gốc, not the raise.
+        line.Revise(910_000m, 2, Teeth(11, 21), null, 0m, NothingStaged);
+        line.ListUnitPrice.ShouldBe(1_000_000m);
+        line.ServiceDiscountAmount.ShouldBe(180_000m);
+
+        // Exactly the giá gốc: nothing taken off, nothing added.
         line.Revise(1_000_000m, 2, Teeth(11, 21), null, 0m, NothingStaged);
+        line.ListAmount.ShouldBe(2_000_000m);
         line.ServiceDiscountAmount.ShouldBe(0m);
     }
 
     [Fact]
-    public void A_new_line_cannot_open_above_its_original_price()
+    public void A_raised_price_still_takes_its_own_discount_off_the_raised_amount()
+    {
+        var line = Line();
+
+        line.Revise(1_200_000m, 2, Teeth(11, 21), null, 0m, NothingStaged, (DiscountType.Percentage, 10m));
+
+        line.GrossAmount.ShouldBe(2_400_000m);
+        line.ListAmount.ShouldBe(2_400_000m);
+        line.DiscountAmount.ShouldBe(240_000m);
+        line.ServiceDiscountAmount.ShouldBe(240_000m);
+        line.EffectiveAmount.ShouldBe(2_160_000m);
+        (line.ListAmount - line.ServiceDiscountAmount).ShouldBe(line.EffectiveAmount);
+    }
+
+    [Fact]
+    public void A_new_line_may_open_above_its_original_price()
     {
         var plan = TreatmentPlan.Open(
             Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "DT01", "Kế hoạch");
 
-        Should.Throw<BusinessException>(() => plan.AddService(
-                Guid.NewGuid(), Guid.NewGuid(), null, 1_100_000m, 1, DiscountType.None, 0m,
-                originalPrice: 1_000_000m))
-            .Code.ShouldBe(BlueDentalDomainErrorCodes.TreatmentManagement.UnitPriceAboveOriginal);
+        var raised = plan.AddService(
+            Guid.NewGuid(), Guid.NewGuid(), null, 1_100_000m, 1, DiscountType.None, 0m,
+            originalPrice: 1_000_000m);
+        raised.OriginalPrice.ShouldBe(1_000_000m);
+        raised.ListAmount.ShouldBe(1_100_000m);
+        raised.ServiceDiscountAmount.ShouldBe(0m);
 
-        var line = plan.AddService(
+        var lowered = plan.AddService(
             Guid.NewGuid(), Guid.NewGuid(), null, 910_000m, 1, DiscountType.None, 0m,
             originalPrice: 1_000_000m);
-        line.OriginalPrice.ShouldBe(1_000_000m);
-        line.ServiceDiscountAmount.ShouldBe(90_000m);
+        lowered.OriginalPrice.ShouldBe(1_000_000m);
+        lowered.ServiceDiscountAmount.ShouldBe(90_000m);
+
+        // The slip adds up: Tổng tiền − Giảm dịch vụ = what the lines charge.
+        plan.ServicesGrossTotal.ShouldBe(2_100_000m);
+        plan.ServicesDiscountAmount.ShouldBe(90_000m);
+        (plan.ServicesGrossTotal - plan.ServicesDiscountAmount)
+            .ShouldBe(raised.EffectiveAmount + lowered.EffectiveAmount);
+    }
+
+    [Fact]
+    public void A_line_with_no_original_price_opens_at_its_own_price()
+    {
+        var plan = TreatmentPlan.Open(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "DT01", "Kế hoạch");
+
+        var line = plan.AddService(
+            Guid.NewGuid(), Guid.NewGuid(), null, 750_000m, 2, DiscountType.None, 0m,
+            originalPrice: 0m);
+
+        line.OriginalPrice.ShouldBe(750_000m);
+        line.ListAmount.ShouldBe(1_500_000m);
+        line.ServiceDiscountAmount.ShouldBe(0m);
     }
 
     [Fact]

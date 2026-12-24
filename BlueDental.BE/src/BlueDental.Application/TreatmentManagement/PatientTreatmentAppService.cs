@@ -202,10 +202,11 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
                 advise.DiscountType,
                 advise.DiscountValue,
                 advise.Teeth.ToList(),
-                // The consulting line's list price is the line's giá gốc; an
-                // agreed price above it (never offered on the reference) is
-                // its own ceiling rather than a refusal at the last step.
-                originalPrice: Math.Max(advise.OriginalPrice, advise.Price));
+                // The consulting line's list price is the line's giá gốc, kept
+                // as it is even under an agreed price above it: the line lists
+                // at the higher of the two (R-1396), and a later cut below the
+                // giá gốc still reads as Giảm dịch vụ.
+                originalPrice: advise.OriginalPrice);
             opened.Add(line);
             consultedAs[line.Id] = advise.SoldAs;
 
@@ -324,8 +325,8 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
         var slipBefore = PlanDiscountOf(plan);
 
         // The price the picker offered — Danh mục's "Giá sau giảm", as Phiếu tư
-        // vấn and Chuyển đổi sell it (R-1235) — is the line's giá gốc and its
-        // ceiling: the row may lower it, never raise it (Treatment:0040).
+        // vấn and Chuyển đổi sell it (R-1235) — is the line's giá gốc. The row
+        // may lower it (Giảm dịch vụ) or raise it (R-1396, listed at its price).
         var salePrice = await CatalogPriceAsync(input.ServiceId);
 
         var line = plan.AddService(

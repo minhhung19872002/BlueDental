@@ -229,7 +229,10 @@ export interface TreatmentServiceDto {
   serviceId: string;
   sourceAdviseId: string | null;
   code: string;
-  /** "Giá gốc" — what Đơn giá prints, and the ceiling for `price` (Treatment:0040). */
+  /**
+   * "Giá gốc" — what Đơn giá prints, or `price` when that was raised above it
+   * (R-1396: no ceiling any more); a lower `price` is Giảm dịch vụ.
+   */
   originalPrice: number;
   /**
    * The service's price in Danh mục now, before the catalog's own discount.

@@ -1436,6 +1436,7 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.Ignore(x => x.GrossAmount);
             entity.Ignore(x => x.DiscountAmount);
             entity.Ignore(x => x.EffectiveAmount);
+            entity.Ignore(x => x.ListUnitPrice);
             entity.Ignore(x => x.ListAmount);
             entity.Ignore(x => x.ServiceDiscountAmount);
             entity.Ignore(x => x.CountedAmount);

@@ -88,7 +88,7 @@ async function freshLines(
           headers,
           body: JSON.stringify({
             serviceId: source.serviceId,
-            // Never above the catalog's own price (Treatment:0040).
+            // At most the catalog's own price, so no line here is listed above it.
             price: Math.min(100000, source.originalPrice),
             quantity: spec.teeth.length,
             discountType: 0,

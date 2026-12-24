@@ -492,12 +492,13 @@ test.describe("Chẩn đoán & Tư vấn — rà soát P2909", () => {
     await totals.screenshot({ path: "test-results/quote-detail-totals.png" });
   });
 
-  test("Cập nhật phiếu dịch vụ saves a typed Đơn giá and Số lượng, never above the giá gốc", async ({
+  test("Cập nhật phiếu dịch vụ saves a typed Đơn giá and Số lượng, above or below the giá gốc", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1700, height: 950 });
     const { patientId, adviseId } = await provision(page);
     const LOWER = 800_000;
+    const RAISED = PRICE + 100_000;
 
     await openConsulting(page, patientId);
     await page.getByRole("tab", { name: "Phiếu tư vấn" }).click();
@@ -513,22 +514,32 @@ test.describe("Chẩn đoán & Tư vấn — rà soát P2909", () => {
     await expect(price).toHaveValue(PRICE.toLocaleString("vi-VN"));
     await expect(quantity).toHaveValue("1");
 
-    // Above the giá gốc is refused under the field, and nothing is sent.
-    const puts: string[] = [];
-    page.on("request", (req) => {
-      if (req.method() === "PUT" && req.url().includes(`/api/v1/app/patient-advises/${adviseId}`)) puts.push(req.url());
-    });
-    await price.fill(String(PRICE + 100_000));
-    await dialog.getByRole("button", { name: "Lưu" }).click();
-    await expect(dialog.locator(".floating-field", { hasText: "Đơn giá" })).toContainText(
-      "Đơn giá không được lớn hơn giá gốc của dịch vụ.",
+    // Above the giá gốc is taken (BA 2026-12-24, R-1396): no error, saved as typed,
+    // and the giá gốc stays where it was.
+    const summary = dialog.locator(".tp-create-summary");
+    await price.fill(String(RAISED));
+    await expect(summary.locator("p", { hasText: "Thành tiền" }).locator("b")).toHaveText(money(RAISED));
+    await expect(dialog.getByText("Đơn giá không được lớn hơn giá gốc của dịch vụ.")).toHaveCount(0);
+    const raisedSave = page.waitForResponse(
+      (res) => res.url().includes(`/api/v1/app/patient-advises/${adviseId}`) && res.request().method() === "PUT",
     );
-    expect(puts).toHaveLength(0);
+    await dialog.getByRole("button", { name: "Lưu" }).click();
+    expect((await raisedSave).status()).toBe(200);
+    await expect(dialog).toBeHidden();
+    const raised = await api<{ price: number; originalPrice: number; effectiveAmount: number }>(
+      page, "GET", `/api/v1/app/patient-advises/${adviseId}`,
+    );
+    expect(raised.price).toBe(RAISED);
+    expect(raised.originalPrice).toBe(PRICE);
+    expect(raised.effectiveAmount).toBe(RAISED);
+
+    await page.locator(".pd-advise-table tbody tr.ant-table-row").first().locator(".pd-cell-strong").click();
+    await expect(dialog).toBeVisible();
+    await expect(price).toHaveValue(RAISED.toLocaleString("vi-VN"));
 
     // Lower and two of them: the summary follows as it is typed.
     await price.fill(String(LOWER));
     await quantity.fill("2");
-    const summary = dialog.locator(".tp-create-summary");
     await expect(summary.locator("p", { hasText: "Tổng cộng" }).locator("b")).toHaveText(money(LOWER * 2));
     await expect(summary.locator("p", { hasText: "Thành tiền" }).locator("b")).toHaveText(money(LOWER * 2));
 
