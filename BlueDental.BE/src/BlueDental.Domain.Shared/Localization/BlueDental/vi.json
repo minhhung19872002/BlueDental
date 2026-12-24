@@ -3056,7 +3056,6 @@
     "Treatment:Pricing:Tip:ServiceVoucher": "Voucher dịch vụ: {0} đ",
     "Treatment:Pricing:Tip:PlanDiscount": "Giảm KHDT: {0} đ",
     "Treatment:Pricing:Tip:PlanVoucher": "Voucher KHDT: {0} đ",
-    "Treatment:Pricing:UnitPriceAboveOriginal": "Đơn giá không được lớn hơn giá gốc của dịch vụ.",
     "Treatment:Pricing:Advance": "Tạm ứng",
     "Treatment:Pricing:TotalPayments": "Tổng thanh toán dịch vụ",
     "Treatment:Pricing:TotalPlanPayments": "Tổng phiếu",

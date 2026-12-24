@@ -352,8 +352,9 @@ public static class BlueDentalDomainErrorCodes
         public const string StagedToothLocked = "BlueDental:Treatment:0039";
 
         /// <summary>
-        /// A line's unit price may be lowered below its "giá gốc" but never raised
-        /// above it — the reference's "Đơn giá không được lớn hơn giá gốc của dịch vụ."
+        /// RETIRED (BA 2026-12-24, R-1396): a line's unit price was once never raised
+        /// above its "giá gốc" — the reference's "Đơn giá không được lớn hơn giá gốc
+        /// của dịch vụ." Nothing throws it any more; the id is kept so it is not reused.
         /// </summary>
         public const string UnitPriceAboveOriginal = "BlueDental:Treatment:0040";
 

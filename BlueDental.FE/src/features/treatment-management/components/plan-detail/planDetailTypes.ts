@@ -153,9 +153,13 @@ export function discountTooltipLines(parts: DiscountParts): string[] {
   ];
 }
 
-/** "Đơn giá" of a saved line: its giá gốc, before anything is taken off. */
+/**
+ * "Đơn giá" of a saved line: its giá gốc, before anything is taken off — or its
+ * price when that was raised above the giá gốc (R-1396), as the server lists it.
+ * A line with no giá gốc (0) reads its price.
+ */
 export function listUnitPrice(service: TreatmentServiceDto): number {
-  return service.originalPrice > 0 ? service.originalPrice : service.price;
+  return Math.max(service.originalPrice, service.price);
 }
 
 /**
@@ -169,15 +173,6 @@ export function lineNetAmount(service: TreatmentServiceDto): number {
     service.planDiscountShare -
     service.planVoucherShare
   );
-}
-
-/**
- * Staging's check on ✓ for both the new row and an edited line: the unit
- * price may be lowered below the giá gốc, never raised above it. No giá gốc
- * (0) means no ceiling. Returns the message to print under the input.
- */
-export function unitPriceError(price: number, originalPrice: number): string | null {
-  return originalPrice > 0 && price > originalPrice ? t("Treatment:Pricing:UnitPriceAboveOriginal") : null;
 }
 
 /** Service names a receipt covers, in slip order — "Dịch vụ điều trị". */

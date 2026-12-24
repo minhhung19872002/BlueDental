@@ -111,10 +111,23 @@ export interface SavedLine {
   price: number;
   originalPrice: number;
   effectiveAmount: number;
+  serviceDiscountAmount: number;
 }
 
 /** The slip read back on a separate request. */
 export async function slipLines(page: Page, branch: string, slipId: string): Promise<SavedLine[]> {
   const saved = await api<{ services: SavedLine[] }>(page, branch, { method: "GET", url: `${PLANS_API}/${slipId}` });
   return saved.services;
+}
+
+export interface SlipMoney {
+  servicesGrossTotal: number;
+  servicesDiscountAmount: number;
+  totalDiscountAmount: number;
+  totalAmount: number;
+}
+
+/** The slip's own totals, read back on a separate request. */
+export async function slipMoney(page: Page, branch: string, slipId: string): Promise<SlipMoney> {
+  return api<SlipMoney>(page, branch, { method: "GET", url: `${PLANS_API}/${slipId}` });
 }

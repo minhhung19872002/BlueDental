@@ -131,7 +131,7 @@ export async function createSlipViaApi(
       price: number | null;
       serviceConfig?: { priceAfterDiscount: number; taxRate: number } | null;
     }[];
-    // The picker's price — "Giá sau giảm" where the service has one — is the ceiling (Treatment:0040).
+    // The picker's price — "Giá sau giảm" where the service has one — is what the line sells at.
     const salePrice = (entry: (typeof services)[number]) => entry.serviceConfig?.priceAfterDiscount ?? entry.price ?? 0;
     // The list keeps soft-deleted entries (Danh mục shows them greyed), and a line
     // on one prints no service name. Nor one another spec made for its run (a

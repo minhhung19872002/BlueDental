@@ -8,7 +8,7 @@ import { withAdviseService } from "./adviseEditing";
 import { isPricingLocked, lineAdvisors, lineServiceOption, type LineEditTarget } from "./lineEditing";
 import { PlanAdvisorFields } from "./PlanAdvisorFields";
 import { PlanPricingFields } from "./PlanPricingFields";
-import { PlanServicePicker, sellingPrice } from "./PlanServicePicker";
+import { PlanServicePicker } from "./PlanServicePicker";
 import { ServerSearchSelect } from "@/components/ServerSearchSelect";
 import { useDentistOptions } from "@/hooks/usePickerOptions";
 import { ToothPickerDialog } from "./ToothPickerDialog";
@@ -194,7 +194,6 @@ export function CreatePlanDialog({ open, patientId, branchId, advise, quote, pla
           <PlanPricingFields
             form={form}
             totals={totals}
-            originalPrice={state.selectedService ? sellingPrice(state.selectedService) : 0}
             locked={Boolean(lineService && isPricingLocked(lineService))}
           />
         </div>

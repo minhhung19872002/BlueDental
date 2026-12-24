@@ -69,7 +69,10 @@ public class TreatmentServiceDto : EntityDto<Guid>
     public Guid? SourceAdviseId { get; set; }
     public string Code { get; set; } = string.Empty;
 
-    /// <summary>"Giá gốc" — what the plan table's Đơn giá prints; the ceiling for <see cref="Price"/>.</summary>
+    /// <summary>
+    /// "Giá gốc". The plan table's Đơn giá prints the higher of it and
+    /// <see cref="Price"/> — a price raised above it is no discount (R-1396).
+    /// </summary>
     public decimal OriginalPrice { get; set; }
 
     /// <summary>

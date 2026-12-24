@@ -225,7 +225,7 @@ export function useCreatePlanForm({
   /**
    * The add-to-slip path: one `POST services` on the slip, which takes the
    * discount, teeth and advising staff the form holds. The catalog price is
-   * the ceiling there too (Treatment:0040).
+   * the line's giá gốc, not a ceiling (R-1396).
    */
   const submitToPlan = async (targetPlanId: string, values: CreatePlanValues) => {
     if (!values.serviceId) return;

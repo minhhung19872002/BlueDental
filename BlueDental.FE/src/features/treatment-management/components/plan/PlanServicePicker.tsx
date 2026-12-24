@@ -41,7 +41,8 @@ interface ServiceOption {
 /**
  * The price a service is sold at — Danh mục's "Giá sau giảm" (R-1184/R-1185
  * for Chuyển đổi, R-1235 for Thêm dịch vụ and Thêm dịch vụ phát sinh). A new
- * line starts at it, and it is the ceiling of the line's Đơn giá.
+ * line starts at it and keeps it as its giá gốc; Đơn giá may then go either
+ * way (R-1396).
  */
 export function sellingPrice(service: CatalogOption): number {
   return service.salePrice ?? service.price ?? 0;

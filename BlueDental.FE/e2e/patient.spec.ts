@@ -546,8 +546,7 @@ async function addLine<
       headers,
       body: JSON.stringify({
         serviceId: source.serviceId,
-        // The line only has to exist. Its source may be priced above today's
-        // catalog price, which a new line may not be (Treatment:0040).
+        // The line only has to exist; its price plays no part here.
         price: 0,
         quantity: 1,
         discountType: 0,

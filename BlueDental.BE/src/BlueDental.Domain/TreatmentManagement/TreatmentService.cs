@@ -40,9 +40,10 @@ public class TreatmentService : FullAuditedEntity<Guid>
     /// <summary>
     /// "Giá gốc" — the price the line was opened at, kept beside the unit price
     /// actually charged (the reference's <c>originalPrice</c>, staging
-    /// 2026-09-28). The plan table's Đơn giá prints it; lowering
-    /// <see cref="Price"/> below it is the line's own discount there, and the
-    /// unit price may never rise above it.
+    /// 2026-09-28). Lowering <see cref="Price"/> below it is the line's own
+    /// discount. The unit price may also rise above it (BA 2026-12-24, R-1396,
+    /// over the reference and R-1235): the giá gốc stays as it was, and the
+    /// line is then listed at its price — see <see cref="ListUnitPrice"/>.
     /// </summary>
     public decimal OriginalPrice { get; private set; }
 
@@ -115,17 +116,23 @@ public class TreatmentService : FullAuditedEntity<Guid>
 
     public decimal EffectiveAmount => GrossAmount - DiscountAmount;
 
-    /// <summary>The line at its <see cref="OriginalPrice"/>, before anything is taken off.</summary>
-    public decimal ListAmount => OriginalPrice * Quantity;
+    /// <summary>
+    /// "Đơn giá" of the plan table: the giá gốc, or the unit price when it was
+    /// raised above it (R-1396) — a raise is no discount, so it is listed as is.
+    /// </summary>
+    public decimal ListUnitPrice => Math.Max(OriginalPrice, Price);
+
+    /// <summary>The line at its <see cref="ListUnitPrice"/>, before anything is taken off.</summary>
+    public decimal ListAmount => ListUnitPrice * Quantity;
 
     /// <summary>
     /// "Giảm dịch vụ" — the reference's <c>serviceDiscount</c>: what lowering the
-    /// unit price below the giá gốc took off, plus any discount the consulting
-    /// line carried over. <see cref="ListAmount"/> less this is
-    /// <see cref="EffectiveAmount"/>.
+    /// unit price below the giá gốc took off (nothing when it was raised), plus
+    /// any discount the consulting line carried over. <see cref="ListAmount"/>
+    /// less this is <see cref="EffectiveAmount"/>.
     /// </summary>
     public decimal ServiceDiscountAmount =>
-        Math.Max(OriginalPrice - Price, 0m) * Quantity + DiscountAmount;
+        (ListUnitPrice - Price) * Quantity + DiscountAmount;
 
     /// <summary>A cancelled line is worth nothing, however it was priced.</summary>
     public decimal CountedAmount =>
@@ -234,9 +241,8 @@ public class TreatmentService : FullAuditedEntity<Guid>
 
         // No giá gốc known (or none set in the catalog): the line opens at its
         // own price, as the reference falls back to `price` when
-        // `originalPrice` is 0.
-        var ceiling = originalPrice is > 0m ? originalPrice.Value : price;
-        EnsureWithinOriginal(price, ceiling);
+        // `originalPrice` is 0. A price above the giá gốc is allowed (R-1396).
+        var listPrice = originalPrice is > 0m ? originalPrice.Value : price;
 
         var line = new TreatmentService
         {
@@ -247,7 +253,7 @@ public class TreatmentService : FullAuditedEntity<Guid>
             ServiceId = serviceId,
             SourceAdviseId = sourceAdviseId,
             Code = code,
-            OriginalPrice = ceiling,
+            OriginalPrice = listPrice,
             Price = price,
             Quantity = quantity,
             DiscountType = discountType,
@@ -257,16 +263,6 @@ public class TreatmentService : FullAuditedEntity<Guid>
 
         line._teeth.AddRange(teeth?.ToList() ?? new List<ToothSelection>());
         return line;
-    }
-
-    private static void EnsureWithinOriginal(decimal price, decimal originalPrice)
-    {
-        if (price > originalPrice)
-        {
-            throw new BusinessException(
-                BlueDentalDomainErrorCodes.TreatmentManagement.UnitPriceAboveOriginal,
-                "A service line's unit price cannot rise above its original price.");
-        }
     }
 
     /// <summary>The inline row's own columns; null clears a field.</summary>
@@ -352,7 +348,6 @@ public class TreatmentService : FullAuditedEntity<Guid>
                 "A service line needs at least one unit.");
         }
 
-        EnsureWithinOriginal(price, OriginalPrice);
         if (discount is not null)
         {
             AdvisePricing.EnsureDiscountValid(AdvisePricing.Gross(price, quantity), discountType, discountValue);
