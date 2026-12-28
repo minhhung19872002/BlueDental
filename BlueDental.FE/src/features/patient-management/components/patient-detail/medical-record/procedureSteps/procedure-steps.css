@@ -1,0 +1,104 @@
+/* Trình tự phẫu thuật/ thủ thuật đã lưu, mẫu 7 (R-1397). */
+
+.mr-steps {
+  --mr-steps-row: 32px;
+  position: fixed;
+  right: var(--mr-steps-right);
+  top: var(--mr-steps-top);
+  bottom: var(--mr-steps-bottom);
+  z-index: 1060;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  max-height: min(var(--mr-steps-room), 420px);
+  border: 1px solid var(--bd-border);
+  border-radius: var(--bd-radius-sm);
+  background: var(--bd-card);
+  box-shadow: var(--bd-shadow-pop);
+  color: var(--bd-ink);
+  font-size: 14px;
+}
+
+.mr-steps-head {
+  flex: none;
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid var(--bd-border);
+  color: var(--bd-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.mr-steps-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mr-steps-option {
+  flex: none;
+  overflow: hidden;
+  height: var(--mr-steps-row);
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 20px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mr-steps-option:hover,
+.mr-steps-option:focus-visible {
+  outline: none;
+  background: var(--bd-hover-tint);
+}
+
+.mr-steps-option--picked {
+  color: var(--bd-primary);
+  font-weight: 600;
+}
+
+.mr-steps-state {
+  padding: 6px 12px;
+  color: var(--bd-ink-4);
+  font-size: 13px;
+}
+
+.mr-steps-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--bd-border);
+}
+
+.mr-steps-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mr-steps-field-label {
+  font-weight: 600;
+}
+
+.mr-steps-field-error {
+  margin: 6px 0 0;
+  color: var(--bd-red);
+  font-size: 13px;
+}
+
+.mr-steps-field-note {
+  margin: 10px 0 0;
+  color: var(--bd-muted);
+  font-size: 13px;
+}

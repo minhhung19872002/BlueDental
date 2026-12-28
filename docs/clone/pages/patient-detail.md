@@ -4326,6 +4326,31 @@ theo Snipping Tool của Windows (ảnh mẫu kèm yêu cầu).
   (cache immutable; `imageUrl` mang `?v={PictureVersion}`, tăng mỗi lần cập nhật ảnh nên trình duyệt tải ảnh mới).
   Ảnh trong MinIO `medical-record-drawing-templates/{id}.png`. Bảng `bd_medical_record_drawing_templates`.
 
+#### 11b. Mẫu trình tự phẫu thuật/ thủ thuật (BA 2026-12-28, R-1397 / F-103)
+
+**Tự phát triển, không phải hành vi bản gốc.** Mẫu 7 "Phiếu phẫu thuật/ thủ thuật", ô **TRÌNH TỰ PHẪU THUẬT/ THỦ THUẬT**:
+
+- Nút biểu tượng danh sách (list-ordered) ở góc phải trên của ô, đặt như nút bút của Lược đồ; tooltip "Trình tự đã lưu".
+  Hai dòng đầu chừa chỗ bên phải cho nút. Nút **không in** (ẩn trong `@media print` và bị gỡ khỏi bản sao in, để
+  việc đo trang in không lệch). Chỉ hiện khi phiếu đang sửa được; mẫu khác không có.
+- Bấm nút mở popup "Trình tự đã lưu": **"Tự điền"** đầu tiên (xoá trắng mọi dòng ngay, không hỏi — Ctrl+Z lấy lại),
+  sau đó các trình tự đã lưu (mới nhất trên cùng, tên dài cắt "…"). Chọn một trình tự → điền từng dòng vào ô
+  (thiếu dòng thì thêm dòng như khi gõ, thừa dòng thêm thì bỏ). Popup đóng khi bấm ra ngoài, Esc, cuộn, đổi cỡ.
+- Điền / xoá trắng chỉ sửa phiếu; phải bấm **Lưu** của phiếu mới lưu vào bệnh án. Mỗi lần chọn là một bước Hoàn tác.
+- Người có `patientMedicalRecord.manage` (mặc định chỉ admin) thấy chân popup:
+  - chưa chọn mẫu (hoặc vừa chọn "Tự điền"): **Lưu** → hộp "Tên trình tự phẫu thuật/ thủ thuật" (Huỷ / Lưu) → lưu các
+    dòng đang ghi thành mẫu mới;
+  - vừa chọn một mẫu: **Xoá** (hỏi "Xoá trình tự …?", nội dung trên phiếu giữ nguyên) và **Cập nhật** (mở lại hộp tên
+    điền sẵn tên cũ → lưu tên mới + các dòng hiện tại).
+  Người khác chỉ chọn mẫu, popup đóng sau khi chọn; server từ chối ghi (403).
+- Ô trống mà bấm Lưu → báo "Chưa có nội dung …", không gọi API.
+- Lưu theo dòng: mỗi dòng bỏ xuống dòng (CR/LF → khoảng trắng), cắt khoảng trắng cuối; dòng trống ở giữa giữ, dòng
+  trống cuối bỏ. Tên bắt buộc, cắt khoảng trắng, ≤ 128 (`BlueDental:Patient:0045`), không trùng không phân biệt hoa
+  thường (`0046`); phải có ít nhất một dòng có chữ (`0047`); ≤ 200 dòng, mỗi dòng ≤ 2000 ký tự (`0048`).
+- Dùng chung toàn hệ thống (không theo chi nhánh). Xoá mềm; tên đã xoá dùng lại được.
+- API `/api/v1/app/medical-record-procedure-step-templates`: `GET` (read), `POST {name, lines}`, `PUT {id} {name, lines}`,
+  `DELETE {id}` (manage). Bảng `bd_medical_record_procedure_step_templates` (`lines text[]`).
+
 ## Chẩn đoán & Tư vấn — bác sĩ chẩn đoán mặc định (yêu cầu BA, 2026-10-03)
 
 Đây **không** phải hành vi quan sát từ bản gốc. Xem R-665 trong `docs/testing/03-regression-log.md`.

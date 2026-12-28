@@ -1147,6 +1147,15 @@ ${SHEET_FONT_FACE_CSS}
 .nfc-tpl .nfc-medical-record-drawing-btn--delete:hover,.nfc-tpl .nfc-medical-record-drawing-btn--delete:focus-visible{border-color:#dc2626;color:#dc2626}
 .nfc-tpl .nfc-medical-record-drawing-btn[data-tooltip]::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 6px);right:0;z-index:2;padding:4px 8px;border-radius:6px;background:rgba(0,0,0,.85);color:#fff;font:400 12px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .12s}
 .nfc-tpl .nfc-medical-record-drawing-btn[data-tooltip]:hover::after,.nfc-tpl .nfc-medical-record-drawing-btn[data-tooltip]:focus-visible::after{opacity:1}
+/* Mẫu 7, TRÌNH TỰ (R-1397): the saved sequences' button on the cell's top right
+   corner, as Lược đồ's; the first two lines keep clear of it while it shows. */
+.nfc-tpl td.nfc-medical-record-steps-cell{position:relative}
+.nfc-tpl .nfc-medical-record-steps-tools{position:absolute;top:6px;right:6px;z-index:1;display:flex}
+.nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td.nfc-medical-record-steps-cell>p:nth-of-type(-n+2){padding-right:46px}
+@media print{
+  .nfc-tpl .nfc-medical-record-steps-tools{display:none}
+  .nfc-tpl.nfc-tpl[data-form="7"]>table:not([data-borderless]) td.nfc-medical-record-steps-cell>p:nth-of-type(-n+2){padding-right:7.2px}
+}
 @media print{
   .nfc-tpl .nfc-medical-record-drawing-tools{display:none}
   .nfc-tpl:not([data-readonly]) .nfc-medical-record-drawing{background:transparent;outline:none}

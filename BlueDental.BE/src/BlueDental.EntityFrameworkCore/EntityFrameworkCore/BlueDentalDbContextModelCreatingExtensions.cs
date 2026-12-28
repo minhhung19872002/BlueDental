@@ -1378,6 +1378,16 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.HasIndex(x => x.CreationTime);
         });
 
+        // Mẫu trình tự phẫu thuật/ thủ thuật (R-1397): system-wide like the mẫu lược đồ; lines are a text[].
+        builder.Entity<MedicalRecordProcedureStepTemplate>(entity =>
+        {
+            entity.ToTable("bd_medical_record_procedure_step_templates");
+            entity.ConfigureByConvention();
+            entity.Property(x => x.Name).HasMaxLength(MedicalRecordProcedureStepTemplate.MaxNameLength).IsRequired();
+            entity.PrimitiveCollection(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field).IsRequired();
+            entity.HasIndex(x => x.CreationTime);
+        });
+
         // Bo ho so benh an
         builder.Entity<MedicalRecordSet>(entity =>
         {

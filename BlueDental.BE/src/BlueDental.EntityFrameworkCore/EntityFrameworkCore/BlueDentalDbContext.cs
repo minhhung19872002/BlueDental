@@ -90,6 +90,7 @@ public class BlueDentalDbContext :
     public DbSet<PatientMedicalRecord> PatientMedicalRecords { get; set; }
     public DbSet<MedicalRecordSet> MedicalRecordSets { get; set; }
     public DbSet<MedicalRecordDrawingTemplate> MedicalRecordDrawingTemplates { get; set; }
+    public DbSet<MedicalRecordProcedureStepTemplate> MedicalRecordProcedureStepTemplates { get; set; }
 
     // Appointments
     public DbSet<Appointment> Appointments { get; set; }

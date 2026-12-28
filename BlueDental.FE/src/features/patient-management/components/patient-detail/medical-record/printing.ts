@@ -1,6 +1,7 @@
 import { holdLines } from "./holdLines";
 import { fitOrthodonticSignatures } from "./orthodonticSignatureFit";
 import { fitProcedureRecords } from "./procedurePageFit";
+import { stripStepsButton } from "./procedureSteps/procedureStepsCell";
 import { PRINT_COPY_CSS } from "./sheetCss";
 import { typeReady } from "./sheetFont";
 
@@ -73,6 +74,7 @@ export function copySheetsForPrint(frames: readonly HTMLIFrameElement[]): () => 
     // From another document, so it has to be imported rather than adopted.
     const copy = document.importNode(sheet, true);
     carryTickBoxes(sheet, copy);
+    stripStepsButton(copy);
     holder.append(copy);
   }
 
