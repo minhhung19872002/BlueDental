@@ -20,6 +20,8 @@ import {
 } from "./materials/materialField";
 import { MaterialTypeDialog } from "./materials/MaterialTypeDialog";
 import { useSheetMaterials } from "./materials/useSheetMaterials";
+import { SheetProcedureSteps } from "./procedureSteps/SheetProcedureSteps";
+import { useSheetProcedureSteps } from "./procedureSteps/useSheetProcedureSteps";
 import { attachSections } from "./sheetSections";
 import { capBlanksToLines } from "./capBlanks";
 import { fitBlanksToLines } from "./fitBlanks";
@@ -186,8 +188,21 @@ export function MedicalRecordDocument({
   const attachMaterials = materials.attach;
   const suggestions = useSheetSuggestions(frame, form, editable);
   const attachSuggestions = suggestions.attach;
+  // Mẫu 7: the saved TRÌNH TỰ sequences; see useSheetProcedureSteps.
+  const steps = useSheetProcedureSteps(frame, editable && form === MEDICAL_RECORD_FORM.SurgeryRecord);
+  const attachSteps = steps.attach;
 
   const layOut = useCallback((doc: Document) => {
+    // Mẫu 7: the button on TRÌNH TỰ goes on first, so its lines are fitted with
+    // the room kept for it. Filling or clearing them is a step for Ctrl+Z, and
+    // an edit; history and changed are made further down, before any click.
+    const detachSteps = editable
+      ? attachSteps(doc, (action) => {
+          history.record(action);
+          changed();
+        })
+      : () => undefined;
+
     // Height only: the width of a sheet of A4 does not depend on what is on it,
     // and measuring it would read a scrollbar's width off a long record.
     // Laid out now: the lines keep to one line in the larger letters, then a
@@ -272,12 +287,13 @@ export function MedicalRecordDocument({
         detachPaste();
         detachUndo();
         detachSuggestions();
+        detachSteps();
         detachMaterials();
         detachSections();
       },
       { once: true },
     );
-  }, [collect, editable, canAddRows, canDeleteRows, attachDrawing, attachMaterials, attachSuggestions]);
+  }, [collect, editable, canAddRows, canDeleteRows, attachDrawing, attachMaterials, attachSuggestions, attachSteps]);
 
   // The lines are fitted by measuring them, so in the letters they are drawn
   // in — where those had to be fetched, once they are in (sheetFont).
@@ -353,6 +369,7 @@ export function MedicalRecordDocument({
       />
       {editable && <SheetDrawingDialogs drawing={drawing} />}
       {editable && <MaterialTypeDialog materials={materials} />}
+      {editable && <SheetProcedureSteps steps={steps} />}
       {editable && (
         <SheetSuggestions
           open={suggestions.open}

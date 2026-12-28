@@ -195,6 +195,18 @@ public static class BlueDentalDomainErrorCodes
 
         /// <summary>Another mẫu lược đồ already has this name (R-1395).</summary>
         public const string DuplicateDrawingTemplateName = "BlueDental:Patient:0044";
+
+        /// <summary>A mẫu trình tự phẫu thuật/ thủ thuật needs a name of 1–128 characters (R-1397).</summary>
+        public const string ProcedureStepTemplateNameInvalid = "BlueDental:Patient:0045";
+
+        /// <summary>Another mẫu trình tự already has this name (R-1397).</summary>
+        public const string DuplicateProcedureStepTemplateName = "BlueDental:Patient:0046";
+
+        /// <summary>A mẫu trình tự must hold at least one written line (R-1397).</summary>
+        public const string ProcedureStepTemplateEmpty = "BlueDental:Patient:0047";
+
+        /// <summary>A mẫu trình tự holds at most 200 lines of 2000 characters (R-1397).</summary>
+        public const string ProcedureStepTemplateTooLong = "BlueDental:Patient:0048";
     }
 
     public static class Appointments
