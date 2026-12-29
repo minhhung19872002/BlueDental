@@ -6115,12 +6115,20 @@ namespace BlueDental.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<int>("Ordering")
+                        .HasColumnType("integer");
+
                     b.Property<int>("PictureVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Side")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("CreationTime");
+
+                    b.HasIndex("Side", "Ordering");
 
                     b.ToTable("bd_medical_record_drawing_templates", (string)null);
                 });

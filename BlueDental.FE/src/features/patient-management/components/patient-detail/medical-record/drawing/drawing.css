@@ -730,8 +730,32 @@
   list-style: none;
 }
 
+/* Trái / Phải (R-1398): the two halves share the column. */
+.sketch-template-tabs.seg-tabs {
+  flex: none;
+  width: 100%;
+  height: 36px;
+}
+
+.sketch-template-tabs .seg-tabs-item {
+  flex: 1;
+  justify-content: center;
+  padding: 0 8px;
+}
+
 .sketch-template {
   position: relative;
+  transform: var(--sketch-drag-transform, none);
+  transition: var(--sketch-drag-transition, none);
+}
+
+.sketch-template--dragging {
+  z-index: 2;
+}
+
+.sketch-template--dragging .sketch-template-pick {
+  border-color: var(--bd-primary);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--bd-ink) 18%, transparent);
 }
 
 .sketch-template-pick {
@@ -794,8 +818,15 @@
 }
 
 .sketch-template:hover .sketch-template-tools,
-.sketch-template:focus-within .sketch-template-tools {
+.sketch-template:focus-within .sketch-template-tools,
+.sketch-template--dragging .sketch-template-tools {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .sketch-template-tools {
+    opacity: 1;
+  }
 }
 
 .sketch-template-tool {
@@ -816,6 +847,16 @@
   color: var(--bd-primary);
 }
 
+/* The only drag handle, so picking a template never starts a drag. */
+.sketch-template-tool--grip {
+  cursor: grab;
+  touch-action: none;
+}
+
+.sketch-template--dragging .sketch-template-tool--grip {
+  cursor: grabbing;
+}
+
 .sketch-template-tool--danger:hover {
   border-color: var(--bd-red);
   color: var(--bd-red);
@@ -834,6 +875,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.sketch-template-field--side {
+  margin-top: 14px;
 }
 
 .sketch-template-label {

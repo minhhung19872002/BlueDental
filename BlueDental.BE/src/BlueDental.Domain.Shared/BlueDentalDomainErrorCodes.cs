@@ -207,6 +207,9 @@ public static class BlueDentalDomainErrorCodes
 
         /// <summary>A mẫu trình tự holds at most 200 lines of 2000 characters (R-1397).</summary>
         public const string ProcedureStepTemplateTooLong = "BlueDental:Patient:0048";
+
+        /// <summary>A mẫu lược đồ sits under "Trái" or "Phải", nothing else (R-1398).</summary>
+        public const string DrawingTemplateSideInvalid = "BlueDental:Patient:0049";
     }
 
     public static class Appointments

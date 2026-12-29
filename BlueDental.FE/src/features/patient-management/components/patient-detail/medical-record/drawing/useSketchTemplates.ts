@@ -4,6 +4,8 @@ import { useAbility } from "@/hooks/useAbility";
 import { t } from "@/lib/i18n";
 import { notifyApiError, notifyError } from "@/lib/notify";
 import {
+  DRAWING_TEMPLATE_SIDE,
+  type DrawingTemplateSide,
   useCreateDrawingTemplate,
   useDeleteDrawingTemplate,
   useDrawingTemplates,
@@ -14,7 +16,9 @@ import type { Scene } from "./sketch";
 import type { SketchTemplate, SketchTemplateActions, SketchTemplateListState } from "./SketchTemplateList";
 import type { TemplateNaming } from "./SketchTemplateNameDialog";
 import { pictureOfFile, pictureOfUrl, pngBlobOf } from "./sketchPicture";
+import { tabOfSide, templateSideLabel } from "./sketchTemplateSides";
 import type { SketchPad } from "./useSketchCanvas";
+import { useSketchTemplateTabs } from "./useSketchTemplateTabs";
 
 /** The template the page came from or was last saved as, and the page as it was then. */
 interface Link {
@@ -41,6 +45,11 @@ interface Replacing {
  * another one. Saving, renaming, updating and deleting are for "Quản lý mẫu
  * lược đồ" alone; the server refuses anyone else, and the buttons are not
  * offered to them.
+ *
+ * R-1398: the list shows one tab at a time, Trái or Phải. A new template is
+ * saved into the tab picked in the naming dialog (the open one to start with),
+ * on top, and that tab is shown; the pencil also moves a template to the other
+ * tab, on top there.
  */
 export function useSketchTemplates(pad: SketchPad) {
   const canManage = useAbility("patientMedicalRecord").can("manage");
@@ -62,6 +71,8 @@ export function useSketchTemplates(pad: SketchPad) {
   const latest = useRef(0);
 
   const templates = useMemo(() => list.data ?? [], [list.data]);
+  const tabs = useSketchTemplateTabs(templates);
+  const showTab = tabs.setSide;
   // Gone from the list — deleted here or elsewhere — and the page is no longer tied to it.
   const linked = (link && templates.find((template) => template.id === link.id)) ?? null;
   const edited = Boolean(linked && link && pad.scene !== link.baseline);
@@ -120,12 +131,15 @@ export function useSketchTemplates(pad: SketchPad) {
     onSave: () => {
       // Words still being typed are put down first, so the picture taken has them.
       if (live.current.typing) live.current.commitText();
-      setNaming({ mode: "create" });
+      setNaming({ mode: "create", side: tabs.side });
     },
     onUpdate: () => void updateLinked(),
     onUnlink: () => setLink(null),
-    onRename: (template) => setNaming({ mode: "rename", id: template.id, name: template.name }),
+    onRename: (template) =>
+      setNaming({ mode: "rename", id: template.id, name: template.name, side: template.side }),
     onDelete: setDeleting,
+    onTabChange: (tab) => tabs.setSide(DRAWING_TEMPLATE_SIDE[tab]),
+    onReorder: tabs.moveTemplate,
   };
 
   const confirmReplace = useCallback(() => {
@@ -134,12 +148,16 @@ export function useSketchTemplates(pad: SketchPad) {
   }, [replacing, applyTemplate]);
 
   const submitName = useCallback(
-    async (name: string) => {
+    async (name: string, side: DrawingTemplateSide) => {
       if (!naming) return;
       try {
         if (naming.mode === "rename") {
-          await rename.mutateAsync({ id: naming.id, name });
-          toast.success(t("Patient:MedRecord:TemplateRenamed"));
+          await rename.mutateAsync({ id: naming.id, name, side });
+          toast.success(
+            side === naming.side
+              ? t("Patient:MedRecord:TemplateRenamed")
+              : t("Patient:MedRecord:TemplateMoved", name, templateSideLabel(side)),
+          );
         } else {
           const { scene, toFlatPng } = live.current;
           const png = toFlatPng();
@@ -148,7 +166,9 @@ export function useSketchTemplates(pad: SketchPad) {
             notifyError(t("Patient:MedRecord:TemplateEmpty"));
             return;
           }
-          const saved = await create.mutateAsync({ name, png: pngBlobOf(png) });
+          const saved = await create.mutateAsync({ name, side, png: pngBlobOf(png) });
+          // The new template is shown where it went: on top of its tab.
+          showTab(saved.side);
           // What is drawn from here on is a change to the template just saved.
           setLink({ id: saved.id, baseline: scene });
           toast.success(t("Patient:MedRecord:TemplateSaved"));
@@ -158,7 +178,7 @@ export function useSketchTemplates(pad: SketchPad) {
         notifyApiError(error);
       }
     },
-    [naming, rename, create],
+    [naming, rename, create, showTab],
   );
 
   const confirmDelete = useCallback(async () => {
@@ -173,7 +193,8 @@ export function useSketchTemplates(pad: SketchPad) {
   }, [deleting, remove]);
 
   const state: SketchTemplateListState = {
-    templates,
+    tab: tabOfSide(tabs.side),
+    templates: tabs.tabTemplates,
     loading: list.isLoading,
     failed: list.isError,
     busy: reading || updating || pad.loading,
@@ -194,7 +215,7 @@ export function useSketchTemplates(pad: SketchPad) {
     naming: naming && {
       naming,
       saving: create.isPending || rename.isPending,
-      onSubmit: (name: string) => void submitName(name),
+      onSubmit: (name: string, side: DrawingTemplateSide) => void submitName(name, side),
       onClose: () => setNaming(null),
     },
     deleting: deleting && {

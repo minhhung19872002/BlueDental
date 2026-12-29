@@ -39,6 +39,7 @@ public class MedicalRecordDrawingTemplateAppServiceContractTests
     [InlineData("RenameAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Manage)]
     [InlineData("ReplaceImageAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Manage)]
     [InlineData("DeleteAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Manage)]
+    [InlineData("ReorderAsync", BlueDentalAbilityPermissions.PatientMedicalRecord.Manage)]
     public void Each_Method_Names_Its_Leaf(string method, string permission)
     {
         typeof(MedicalRecordDrawingTemplateAppService).GetMethods().Single(m => m.Name == method)

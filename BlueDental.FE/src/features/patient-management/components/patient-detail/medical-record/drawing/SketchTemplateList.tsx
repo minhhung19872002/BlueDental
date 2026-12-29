@@ -1,17 +1,24 @@
 import { useRef, type ChangeEvent } from "react";
 import { Spin } from "antd";
-import { ImagePlus, Pencil, Save, Trash2 } from "lucide-react";
+import { ImagePlus, Save } from "lucide-react";
+import { SegmentedTabs } from "@/components/SegmentedTabs/SegmentedTabs";
 import { t } from "@/lib/i18n";
+import type { DrawingTemplateSide } from "../../../../api/drawingTemplateApi";
 import { SketchTemplateEditing, type TemplateEditing } from "./SketchTemplateEditing";
+import { SketchTemplateItems } from "./SketchTemplateItems";
 import { PICTURE_ACCEPT } from "./sketchPicture";
+import { TEMPLATE_TABS, templateTabLabel, type TemplateTab } from "./sketchTemplateSides";
 
 export interface SketchTemplate {
   id: string;
   name: string;
   imageUrl: string;
+  side: DrawingTemplateSide;
 }
 
 export interface SketchTemplateListState {
+  /** The open tab, and its templates top first. */
+  tab: TemplateTab;
   templates: SketchTemplate[];
   loading: boolean;
   failed: boolean;
@@ -31,6 +38,9 @@ export interface SketchTemplateActions {
   onUnlink: () => void;
   onRename: (template: SketchTemplate) => void;
   onDelete: (template: SketchTemplate) => void;
+  onTabChange: (tab: TemplateTab) => void;
+  /** The open tab as it looks after a drop; resolves once the server has answered. */
+  onReorder: (order: string[], movedId: string) => Promise<void>;
 }
 
 interface Props {
@@ -48,6 +58,9 @@ interface Props {
  * and "Lưu làm mẫu" (or "Lưu thành mẫu mới" while one is being edited); then
  * the saved templates — one click puts one on the page, and the one it came
  * from stays picked out.
+ *
+ * R-1398: the saved templates are split into two tabs, Trái and Phải, each in
+ * its own order, which whoever manages templates drags into place.
  */
 export function SketchTemplateList({ state, canManage, canSave, actions }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -80,10 +93,18 @@ export function SketchTemplateList({ state, canManage, canSave, actions }: Props
       </div>
 
       <h3 className="sketch-templates-title">{t("Patient:MedRecord:Templates")}</h3>
+      <div role="group" aria-label={t("Patient:MedRecord:TemplateTabs")}>
+        <SegmentedTabs
+          className="sketch-template-tabs"
+          items={TEMPLATE_TABS.map((tab) => ({ key: tab, label: templateTabLabel(tab) }))}
+          activeKey={state.tab}
+          onChange={actions.onTabChange}
+        />
+      </div>
       {/* Only the list scrolls, never the dialog. */}
       <div className="sketch-templates-scroll">
         <Spin spinning={loading}>
-          <TemplateItems state={state} canManage={canManage} actions={actions} />
+          <SketchTemplateItems state={state} canManage={canManage} actions={actions} />
         </Spin>
         {failed && <p className="sketch-templates-empty">{t("Patient:MedRecord:TemplatesLoadFailed")}</p>}
         {!loading && !failed && templates.length === 0 && (
@@ -94,56 +115,5 @@ export function SketchTemplateList({ state, canManage, canSave, actions }: Props
         )}
       </div>
     </aside>
-  );
-}
-
-function TemplateItems({ state, canManage, actions }: Omit<Props, "canSave">) {
-  const active = state.editing?.template.id;
-  return (
-    <ul className="sketch-templates-list">
-      {state.templates.map((template) => (
-        <li key={template.id} className={template.id === active ? "sketch-template sketch-template--active" : "sketch-template"}>
-          <button
-            type="button"
-            className="sketch-template-pick"
-            disabled={state.busy}
-            title={template.name}
-            aria-label={t("Patient:MedRecord:UseTemplate", template.name)}
-            aria-current={template.id === active || undefined}
-            onClick={() => actions.onUse(template)}
-          >
-            <img className="sketch-template-thumb" src={template.imageUrl} alt="" loading="lazy" draggable={false} />
-            <span className="sketch-template-name">
-              {template.id === active && state.editing?.edited && (
-                <span className="sketch-template-dot" title={t("Patient:MedRecord:UnsavedChanges")} />
-              )}
-              {template.name}
-            </span>
-          </button>
-          {canManage && (
-            <div className="sketch-template-tools">
-              <button
-                type="button"
-                className="sketch-template-tool"
-                title={t("Patient:MedRecord:RenameTemplate")}
-                aria-label={`${t("Patient:MedRecord:RenameTemplate")} ${template.name}`}
-                onClick={() => actions.onRename(template)}
-              >
-                <Pencil size={14} />
-              </button>
-              <button
-                type="button"
-                className="sketch-template-tool sketch-template-tool--danger"
-                title={t("Patient:MedRecord:DeleteTemplate")}
-                aria-label={`${t("Patient:MedRecord:DeleteTemplate")} ${template.name}`}
-                onClick={() => actions.onDelete(template)}
-              >
-                <Trash2 size={14} />
-              </button>
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
   );
 }

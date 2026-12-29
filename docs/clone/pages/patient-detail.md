@@ -4325,6 +4325,7 @@ theo Snipping Tool của Windows (ảnh mẫu kèm yêu cầu).
   multipart file ("Cập nhật mẫu"), `PUT {id}/name`, `DELETE {id}` (xoá mềm, ảnh xoá sau commit), `GET {id}/image`
   (cache immutable; `imageUrl` mang `?v={PictureVersion}`, tăng mỗi lần cập nhật ảnh nên trình duyệt tải ảnh mới).
   Ảnh trong MinIO `medical-record-drawing-templates/{id}.png`. Bảng `bd_medical_record_drawing_templates`.
+- **Tab Trái / Phải + kéo thả sắp xếp (BA 2026-12-29, R-1398)**: trên danh sách có 2 tab **Trái** và **Phải**; mẫu có từ trước nằm ở Trái; dialog luôn mở ở Trái. "Lưu làm mẫu" / "Lưu thành mẫu mới" lưu vào tab đang mở (hộp tên có Radio "Tab" chọn sẵn tab đó), mẫu mới lên **đầu** tab, xem chuyển sang tab đã lưu. Bút chì mở "Sửa mẫu lược đồ" (tên + tab): chuyển tab → mẫu lên đầu tab kia, toast `Đã chuyển mẫu "…" sang tab …`, xem giữ tab hiện tại; đổi tên không đổi chỗ. Người có `patientMedicalRecord.manage` thấy tay nắm "Kéo thả để sắp xếp" (chuột hoặc Space + ↑↓); thứ tự lưu server, **chung toàn hệ thống**. API: `GET` trả `side` (1 Trái, 2 Phải) + `ordering` (1..n trong tab), `POST` thêm field `side`, `PUT {id}/name` thêm `side` tuỳ chọn (sai → `BlueDental:Patient:0049`), `PUT reorder {id, ordering}` (204, vị trí kẹp 1..n).
 
 #### 11b. Mẫu trình tự phẫu thuật/ thủ thuật (BA 2026-12-28, R-1397 / F-103)
 

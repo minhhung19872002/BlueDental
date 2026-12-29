@@ -23,14 +23,22 @@ public sealed class MedicalRecordDrawingTemplateController(IMedicalRecordDrawing
 
     /// <summary>Multipart, so the file is bound by hand rather than from a JSON body.</summary>
     [HttpPost]
-    public Task<MedicalRecordDrawingTemplateDto> CreateAsync([FromForm] string? name, [FromForm] IFormFile? file) =>
+    public Task<MedicalRecordDrawingTemplateDto> CreateAsync(
+        [FromForm] string? name,
+        [FromForm] DrawingTemplateSide? side,
+        [FromForm] IFormFile? file) =>
         service.CreateAsync(new CreateMedicalRecordDrawingTemplateDto
         {
             Name = name,
+            Side = side,
             File = file is null
                 ? null
                 : new RemoteStreamContent(file.OpenReadStream(), file.FileName, file.ContentType),
         });
+
+    /// <summary>"Kéo thả để sắp xếp" within one tab (R-1398).</summary>
+    [HttpPut("reorder")]
+    public Task ReorderAsync([FromBody] ReorderMedicalRecordDrawingTemplateDto input) => service.ReorderAsync(input);
 
     [HttpPut("{id:guid}")]
     public Task<MedicalRecordDrawingTemplateDto> RenameAsync(
