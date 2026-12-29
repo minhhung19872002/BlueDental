@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BlueDental.Permissions;
@@ -40,7 +41,10 @@ public class MedicalRecordDrawingTemplateAppService : BlueDentalAppService, IMed
     {
         var query = await _repository.GetQueryableAsync();
         var templates = await AsyncExecuter.ToListAsync(
-            query.OrderByDescending(x => x.CreationTime).ThenBy(x => x.Name));
+            query.OrderBy(x => x.Side)
+                .ThenBy(x => x.Ordering)
+                .ThenByDescending(x => x.CreationTime)
+                .ThenBy(x => x.Name));
 
         return new ListResultDto<MedicalRecordDrawingTemplateDto>(templates.Select(Map).ToList());
     }
@@ -48,18 +52,36 @@ public class MedicalRecordDrawingTemplateAppService : BlueDentalAppService, IMed
     /// <summary>
     /// The row and its picture go in one unit of work: the picture is stored
     /// first, so a refused name or a failed save leaves at worst an orphan PNG,
-    /// never a template with nothing to show.
+    /// never a template with nothing to show. It goes at the top of its tab
+    /// (R-1398), as the newest went first before the tabs.
     /// </summary>
     [Authorize(BlueDentalAbilityPermissions.PatientMedicalRecord.Manage)]
     public async Task<MedicalRecordDrawingTemplateDto> CreateAsync(CreateMedicalRecordDrawingTemplateDto input)
     {
-        var template = MedicalRecordDrawingTemplate.Create(GuidGenerator.Create(), input.Name);
+        var template = MedicalRecordDrawingTemplate.Create(
+            GuidGenerator.Create(), input.Name, input.Side ?? DrawingTemplateSide.Left);
         await EnsureNameFreeAsync(template.Name, exceptId: null);
 
         var bytes = await ReadPictureAsync(input.File);
+        var shifted = MedicalRecordDrawingTemplate.Place(template, await TabOfAsync(template.Side), 1);
+
         await _blobContainer.SaveAsync(MedicalRecordDrawingTemplate.BlobNameOf(template.Id), bytes);
         await _repository.InsertAsync(template, autoSave: true);
+        await UpdateManyAsync(shifted.Where(x => x.Id != template.Id));
         return Map(template);
+    }
+
+    /// <summary>
+    /// "Kéo thả để sắp xếp" (R-1398): the template takes the place it was
+    /// dropped on in its own tab. The tab is renumbered from what is stored,
+    /// so a template deleted in the meantime still leaves a sensible order.
+    /// </summary>
+    [Authorize(BlueDentalAbilityPermissions.PatientMedicalRecord.Manage)]
+    public async Task ReorderAsync(ReorderMedicalRecordDrawingTemplateDto input)
+    {
+        var template = await _repository.GetAsync(input.Id);
+        var changed = MedicalRecordDrawingTemplate.Place(template, await TabOfAsync(template.Side), input.Ordering);
+        await UpdateManyAsync(changed);
     }
 
     /// <summary>
@@ -85,6 +107,13 @@ public class MedicalRecordDrawingTemplateAppService : BlueDentalAppService, IMed
         var template = await _repository.GetAsync(id);
         template.Rename(input.Name);
         await EnsureNameFreeAsync(template.Name, exceptId: id);
+
+        // Moved to the other tab (R-1398): it goes on top there, like a new one.
+        if (input.Side is { } side && side != template.Side)
+        {
+            var changed = MedicalRecordDrawingTemplate.Place(template.MoveToSide(side), await TabOfAsync(side), 1);
+            await UpdateManyAsync(changed.Where(x => x.Id != template.Id));
+        }
 
         await _repository.UpdateAsync(template, autoSave: true);
         return Map(template);
@@ -145,10 +174,21 @@ public class MedicalRecordDrawingTemplateAppService : BlueDentalAppService, IMed
         }
     }
 
+    private Task<List<MedicalRecordDrawingTemplate>> TabOfAsync(DrawingTemplateSide side) =>
+        _repository.GetListAsync(x => x.Side == side);
+
+    private async Task UpdateManyAsync(IEnumerable<MedicalRecordDrawingTemplate> templates)
+    {
+        var list = templates.ToList();
+        if (list.Count > 0) await _repository.UpdateManyAsync(list, autoSave: true);
+    }
+
     private static MedicalRecordDrawingTemplateDto Map(MedicalRecordDrawingTemplate template) => new()
     {
         Id = template.Id,
         Name = template.Name,
+        Side = template.Side,
+        Ordering = template.Ordering,
         ImageUrl = $"/api/v1/app/medical-record-drawing-templates/{template.Id}/image?v={template.PictureVersion}",
         CreationTime = template.CreationTime,
     };

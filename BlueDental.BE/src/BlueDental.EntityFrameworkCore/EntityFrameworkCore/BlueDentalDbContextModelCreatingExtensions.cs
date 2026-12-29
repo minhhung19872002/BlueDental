@@ -1376,6 +1376,8 @@ public static class BlueDentalDbContextModelCreatingExtensions
             entity.ConfigureByConvention();
             entity.Property(x => x.Name).HasMaxLength(MedicalRecordDrawingTemplate.MaxNameLength).IsRequired();
             entity.HasIndex(x => x.CreationTime);
+            // Tabs "Trái"/"Phải" with an admin-dragged order (R-1398); rows saved before are "Trái".
+            entity.HasIndex(x => new { x.Side, x.Ordering });
         });
 
         // Mẫu trình tự phẫu thuật/ thủ thuật (R-1397): system-wide like the mẫu lược đồ; lines are a text[].

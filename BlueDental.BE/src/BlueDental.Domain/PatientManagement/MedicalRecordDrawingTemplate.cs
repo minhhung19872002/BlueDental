@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;
 
@@ -29,12 +31,68 @@ public class MedicalRecordDrawingTemplate : FullAuditedAggregateRoot<Guid>
     /// </summary>
     public int PictureVersion { get; private set; }
 
+    /// <summary>The tab it is listed under, "Trái" or "Phải" (R-1398).</summary>
+    public DrawingTemplateSide Side { get; private set; } = DrawingTemplateSide.Left;
+
+    /// <summary>
+    /// Its place in its tab, from 1 at the top. Set by <see cref="Place"/>,
+    /// which every tab shares, so the order an admin drags is the one every
+    /// branch sees (R-1398).
+    /// </summary>
+    public int Ordering { get; private set; }
+
     protected MedicalRecordDrawingTemplate() { }
 
-    public static MedicalRecordDrawingTemplate Create(Guid id, string? name)
+    public static MedicalRecordDrawingTemplate Create(Guid id, string? name, DrawingTemplateSide side = DrawingTemplateSide.Left)
     {
         var template = new MedicalRecordDrawingTemplate { Id = id };
-        return template.Rename(name);
+        return template.Rename(name).MoveToSide(side);
+    }
+
+    /// <summary>Moves it to the other tab; <see cref="Place"/> then gives it a place there.</summary>
+    public MedicalRecordDrawingTemplate MoveToSide(DrawingTemplateSide side)
+    {
+        if (!Enum.IsDefined(side))
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.PatientManagement.DrawingTemplateSideInvalid,
+                $"A drawing template sits under Left or Right, not {(int)side}.");
+        }
+
+        Side = side;
+        return this;
+    }
+
+    /// <summary>
+    /// Puts <paramref name="moved"/> at <paramref name="position"/> (1 = top,
+    /// clamped to the tab) among the templates of its tab and numbers the tab
+    /// 1, 2, 3… again. <paramref name="tab"/> is the tab as stored; it may or
+    /// may not hold <paramref name="moved"/> already, and templates of the other
+    /// tab in it are ignored. Returns the templates whose place changed, so
+    /// only those are written.
+    /// </summary>
+    public static IReadOnlyList<MedicalRecordDrawingTemplate> Place(
+        MedicalRecordDrawingTemplate moved,
+        IEnumerable<MedicalRecordDrawingTemplate> tab,
+        int position)
+    {
+        var sequence = tab
+            .Where(x => x.Side == moved.Side && x.Id != moved.Id)
+            .OrderBy(x => x.Ordering)
+            .ThenByDescending(x => x.CreationTime)
+            .ToList();
+
+        sequence.Insert(Math.Clamp(position, 1, sequence.Count + 1) - 1, moved);
+
+        var changed = new List<MedicalRecordDrawingTemplate>();
+        for (var index = 0; index < sequence.Count; index++)
+        {
+            if (sequence[index].Ordering == index + 1) continue;
+            sequence[index].Ordering = index + 1;
+            changed.Add(sequence[index]);
+        }
+
+        return changed;
     }
 
     public MedicalRecordDrawingTemplate Rename(string? name)
