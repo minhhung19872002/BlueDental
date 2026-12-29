@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using BlueDental.TreatmentManagement;
 using BlueDental.TreatmentManagement.Values;
 using Volo.Abp;
@@ -190,5 +191,74 @@ public class PatientAdviseTests
 
         advise.DetachImage(imageId);
         Assert.Empty(advise.ImageIds);
+    }
+
+    // R-1399: "Chuyển đổi dịch vụ" on the slip carries the consulting line along.
+    private (PatientAdvise Advise, TreatmentPlan Plan, TreatmentService Old) PullIntoSlip()
+    {
+        var advise = CreateAdvise(discountType: DiscountType.Money, discountValue: 100_000m);
+        var plan = TreatmentPlan.Open(Guid.NewGuid(), _patientId, _staffId, _branchId, "DT01", "Kế hoạch");
+        advise.Accept();
+        advise.ConvertTo(plan.Id);
+        var old = plan.AddService(Guid.NewGuid(), _serviceId, advise.Id, advise.Price, advise.Quantity,
+            advise.DiscountType, advise.DiscountValue, advise.Teeth);
+        return (advise, plan, old);
+    }
+
+    [Fact]
+    public void Should_Take_The_Converted_Service_Price_And_Teeth()
+    {
+        var (advise, plan, old) = PullIntoSlip();
+        var newServiceId = Guid.NewGuid();
+
+        var line = plan.ConvertService(old.Id, Guid.NewGuid(), newServiceId, 3_000_000m, 2, 5_000_000m,
+            new[] { new ToothSelection(11, selected: true), new ToothSelection(21, selected: true) });
+        advise.FollowConversion(line);
+
+        Assert.Equal(PatientAdviseStatus.Converted, advise.Status);
+        Assert.Equal(plan.Id, advise.TreatmentPlanId);
+        Assert.Equal(newServiceId, advise.ServiceId);
+        Assert.Equal(3_000_000m, advise.Price);
+        Assert.Equal(2, advise.Quantity);
+        Assert.Equal(DiscountType.Money, advise.DiscountType);
+        Assert.Equal(1_000_000m, advise.DiscountValue);
+        Assert.Equal(line.EffectiveAmount, advise.EffectiveAmount);
+        Assert.Equal(new[] { 11, 21 }, advise.Teeth.Select(t => t.ToothCode));
+        // What the consulting line was for stays: the diagnosis, the staff, the code.
+        Assert.Equal(_diagnosisId, advise.DiagnosisId);
+        Assert.Equal(_patientDiagnosisId, advise.PatientDiagnosisId);
+        Assert.Equal(_staffId, advise.StaffId);
+        Assert.Equal("TV26-0001", advise.Code);
+    }
+
+    [Fact]
+    public void Should_Follow_A_Chain_Of_Conversions_To_The_Last_One()
+    {
+        var (advise, plan, old) = PullIntoSlip();
+
+        var second = plan.ConvertService(old.Id, Guid.NewGuid(), Guid.NewGuid(), 2_000_000m, 1, 2_000_000m);
+        advise.FollowConversion(second);
+        var third = plan.ConvertService(second.Id, Guid.NewGuid(), Guid.NewGuid(), 700_000m, 1, 600_000m);
+        advise.FollowConversion(third);
+
+        Assert.Equal(advise.Id, third.SourceAdviseId);
+        Assert.Equal(third.ServiceId, advise.ServiceId);
+        Assert.Equal(600_000m, advise.EffectiveAmount);
+    }
+
+    [Fact]
+    public void Should_Only_Follow_A_Line_Of_Its_Own_Slip()
+    {
+        var (advise, plan, old) = PullIntoSlip();
+        var line = plan.ConvertService(old.Id, Guid.NewGuid(), Guid.NewGuid(), 500_000m, 1, 500_000m);
+
+        // A line opened from another consulting line.
+        var stranger = plan.AddService(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1m, 1, DiscountType.None, 0m);
+        Assert.Throws<BusinessException>(() => advise.FollowConversion(stranger));
+
+        // The same line, but the advise is no longer on that slip.
+        advise.ReleaseFromPlan();
+        Assert.Throws<BusinessException>(() => advise.FollowConversion(line));
+        Assert.Equal(1_000_000m, advise.Price);
     }
 }

@@ -506,7 +506,7 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
         var line = plan.RemoveService(serviceLineId);
 
         await GuardNothingWrittenAgainstAsync(plan.Id, line.Id);
-        await ReleaseAdviseAsync(line.SourceAdviseId);
+        await ReleaseAdviseAsync(plan.Id, line.SourceAdviseId);
 
         plan.CloseIfAllServicesDone();
         await EnsurePlanDiscountAsync(plan, slipBefore);
@@ -540,21 +540,47 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
         }
     }
 
-    private async Task ReleaseAdviseAsync(Guid? adviseId)
+    private async Task ReleaseAdviseAsync(Guid planId, Guid? adviseId)
     {
-        if (!adviseId.HasValue)
-        {
-            return;
-        }
-
-        var advise = await _adviseRepository.FindAsync(adviseId.Value);
-        if (advise is not { Status: PatientAdviseStatus.Converted })
+        var advise = await ConvertedAdviseOnAsync(planId, adviseId);
+        if (advise is null)
         {
             return;
         }
 
         advise.ReleaseFromPlan();
         await _adviseRepository.UpdateAsync(advise, autoSave: true);
+    }
+
+    /// <summary>
+    /// The consulting line of a converted slip line takes the new line's
+    /// service, price and teeth (BA 2026-12-29, R-1399), so Phiếu tư vấn shows
+    /// what the slip charges. A line raised without one changes nothing.
+    /// </summary>
+    private async Task FollowConversionAsync(Guid planId, TreatmentService line)
+    {
+        var advise = await ConvertedAdviseOnAsync(planId, line.SourceAdviseId);
+        if (advise is null)
+        {
+            return;
+        }
+
+        advise.FollowConversion(line);
+        await _adviseRepository.UpdateAsync(advise, autoSave: true);
+    }
+
+    /// <summary>The consulting line, while it is still pulled into this slip.</summary>
+    private async Task<PatientAdvise?> ConvertedAdviseOnAsync(Guid planId, Guid? adviseId)
+    {
+        if (!adviseId.HasValue)
+        {
+            return null;
+        }
+
+        var advise = await _adviseRepository.FindAsync(adviseId.Value);
+        return advise is { Status: PatientAdviseStatus.Converted } && advise.TreatmentPlanId == planId
+            ? advise
+            : null;
     }
 
     /// <summary>
@@ -717,6 +743,7 @@ public class PatientTreatmentAppService : BlueDentalAppService, IPatientTreatmen
             input.SecondConsultantStaffId);
 
         await _planRepository.UpdateAsync(plan, autoSave: true);
+        await FollowConversionAsync(plan.Id, line);
         await MoveCollectedMoneyAsync(plan, old.Id, line.Id, charge, input.DifferenceHandling);
 
         return (await MapManyAsync([plan])).Single();

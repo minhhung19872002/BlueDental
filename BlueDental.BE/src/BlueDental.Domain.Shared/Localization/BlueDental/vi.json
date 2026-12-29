@@ -4235,6 +4235,7 @@
     "Patient:Advise:ServiceRejected": "Đã từ chối dịch vụ tư vấn",
     "Patient:Advise:ServiceDeleted": "Đã xoá dịch vụ",
     "Patient:Advise:DeleteService": "Xoá dịch vụ tư vấn",
+    "Patient:Advise:InPlanNotDeletable": "Dịch vụ đã nằm trong phiếu điều trị nên không xoá được ở đây. Chuyển đổi dịch vụ trên phiếu thì dòng tư vấn sẽ cập nhật theo.",
     "Patient:Advise:ColumnConfig": "Cấu hình cột",
     "Patient:Advise:DisplayColumns": "Cột hiển thị",
     "Patient:Diagnosis:Create": "Tạo chẩn đoán",

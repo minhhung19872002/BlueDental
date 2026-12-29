@@ -10,6 +10,7 @@ import {
 import { Stethoscope } from "lucide-react";
 import { DataTable } from "@/components/DataTable";
 import {
+  ADVISE_STATUS,
   formatToothCodes,
   type PatientAdviseDto,
 } from "@/features/treatment-management/api/consultingApi";
@@ -325,17 +326,25 @@ export function PatientAdviseCard({
         width: 84,
         align: "center" as const,
         fixed: "right" as const,
-        render: (_: unknown, row: PatientAdviseDto) => (
-          <Tooltip title={t("Patient:Advise:DeleteService")}>
-            <Button
-              type="text"
-              danger
-              aria-label={t("Patient:Advise:DeleteService")}
-              icon={<DeleteOutlined />}
-              onClick={() => onDelete(row)}
-            />
-          </Tooltip>
-        ),
+        // A line pulled into a slip is that slip's line: the server refuses to
+        // delete it, so the bin says why instead (R-1399).
+        render: (_: unknown, row: PatientAdviseDto) => {
+          const inPlan = row.status === ADVISE_STATUS.Converted;
+          return (
+            <Tooltip
+              title={t(inPlan ? "Patient:Advise:InPlanNotDeletable" : "Patient:Advise:DeleteService")}
+            >
+              <Button
+                type="text"
+                danger
+                disabled={inPlan}
+                aria-label={t("Patient:Advise:DeleteService")}
+                icon={<DeleteOutlined />}
+                onClick={() => onDelete(row)}
+              />
+            </Tooltip>
+          );
+        },
       }] : []),
     ];
   }, [
