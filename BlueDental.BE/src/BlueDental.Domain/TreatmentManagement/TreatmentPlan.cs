@@ -465,7 +465,10 @@ public class TreatmentPlan : FullAuditedAggregateRoot<Guid>
                 $"No service line can be added to a plan in status {Status}.");
         }
 
-        if (sourceAdviseId.HasValue && _services.Any(s => s.SourceAdviseId == sourceAdviseId))
+        // A converted-away line still names its consulting line (R-1399); once the
+        // line that replaced it is deleted, the consulting line may come back.
+        if (sourceAdviseId.HasValue && _services.Any(s =>
+                s.SourceAdviseId == sourceAdviseId && s.Status != TreatmentServiceStatus.Replaced))
         {
             throw new BusinessException(
                 BlueDentalDomainErrorCodes.TreatmentManagement.InvalidAdviseTransition,
@@ -569,7 +572,9 @@ public class TreatmentPlan : FullAuditedAggregateRoot<Guid>
             PatientId,
             BranchId,
             newServiceId,
-            sourceAdviseId: null,
+            // The consulting line follows the conversion (R-1399): the new line
+            // answers it now, and the closed one keeps it for its own history.
+            sourceAdviseId: old.SourceAdviseId,
             NextLineCode(),
             unitPrice,
             quantity,

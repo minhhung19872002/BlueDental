@@ -101,7 +101,11 @@ public class PatientAdviseAppService : ApplicationService, IPatientAdviseAppServ
         foreach (var plan in plans)
         {
             var settled = LineSettlement.Of(plan, payments);
-            foreach (var line in plan.Services.Where(s => s.SourceAdviseId.HasValue))
+            // A converted-away line still names its consulting line, which now
+            // reads as the line that replaced it (R-1399): counting both would
+            // let the same money off twice.
+            foreach (var line in plan.Services.Where(s =>
+                         s.SourceAdviseId.HasValue && s.Status != TreatmentServiceStatus.Replaced))
             {
                 var relief = settled.GetValueOrDefault(line.Id, LineSettlement.None).Relief;
                 var adviseId = line.SourceAdviseId!.Value;

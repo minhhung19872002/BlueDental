@@ -68,7 +68,7 @@ What to retest when a shared piece changes. Levels are defined in
 | `CashManagementAppService` | 2 | F-05 |
 | `PatientAppService`, patient adapters/types | 2 | F-06, F-07 |
 | `ToothSelection` value object | 2 | F-07, F-09 |
-| `PatientAdvise` / `PatientDiagnosis` | 2 | F-07, F-09 |
+| `PatientAdvise` / `PatientDiagnosis` | 2 | F-07, F-09. Từ R-1399 `TreatmentPlan.ConvertService` / `PatientTreatmentAppService.ConvertServiceAsync` + `DeleteServiceAsync` cũng ghi vào advise (FollowConversion / ReleaseFromPlan) → đổi chuyển đổi dịch vụ hay xoá dòng phiếu thì chạy lại `advise-follows-conversion`, `consulting-*`, `convert-*`, `service-snapshot`; báo giá giữ giá riêng lúc lập nhưng đọc tên/răng từ advise (lệch sau chuyển đổi — R-1399 còn mở) |
 | `Voucher` domain | 2 | F-08, and F-09 (advises can carry a voucher discount) |
 | `BlueDentalOperationsDemoSeeder.SeedVouchersAsync(branchId)` | 2 | F-08 and F-09. Called once per branch from `BlueDentalDemoSeedContributor`; a branch it is not called for has an empty "Voucher áp dụng" picker, because the picker asks only for the branch in the URL. Seeding runs from **DbMigrator**, and only with `ASPNETCORE_ENVIRONMENT=Development` — without it the demo contributor returns early and nothing is seeded |
 | `CareRecord` / `CustomerCareAppService` | 2 | F-12 |

@@ -312,6 +312,45 @@ public class PatientAdvise : FullAuditedAggregateRoot<Guid>
         return this;
     }
 
+    /// <summary>
+    /// "Chuyển đổi dịch vụ" on the slip line this advise was pulled into (BA
+    /// 2026-12-29, R-1399): the consulting line now reads as the line that took
+    /// its place — service, name, giá gốc, đơn giá, số lượng, discount and teeth —
+    /// so Phiếu tư vấn stops showing the price that was corrected on the slip.
+    /// It stays converted: it is still that slip's line. What it was raised from
+    /// (chẩn đoán, staff, code, note, group) is kept. The line's money discount
+    /// already holds what the patient is charged, so a voucher share the advise
+    /// carried is dropped — the slip line never took it over.
+    /// </summary>
+    public PatientAdvise FollowConversion(TreatmentService line)
+    {
+        if (Status != PatientAdviseStatus.Converted
+            || TreatmentPlanId != line.TreatmentPlanId
+            || line.SourceAdviseId != Id)
+        {
+            throw new BusinessException(
+                BlueDentalDomainErrorCodes.TreatmentManagement.InvalidAdviseTransition,
+                "Only the slip line a converted advise was pulled into can be followed.");
+        }
+
+        ServiceId = line.ServiceId;
+        ServiceName = line.ServiceName;
+        ServiceUnit = line.ServiceUnit;
+        ServiceCode = line.ServiceCode;
+        OriginalPrice = line.OriginalPrice;
+        Price = line.Price;
+        Quantity = line.Quantity;
+        DiscountType = line.DiscountType;
+        DiscountValue = line.DiscountValue;
+        VoucherDiscountAmount = null;
+
+        // Fresh copies: an owned value belongs to one owner only.
+        _teeth.Clear();
+        _teeth.AddRange(line.Teeth.Select(t =>
+            new ToothSelection(t.ToothCode, t.Selected, t.Top, t.Right, t.Bottom, t.Left, t.Center)));
+        return this;
+    }
+
     public PatientAdvise Cancel()
     {
         if (Status == PatientAdviseStatus.Converted)

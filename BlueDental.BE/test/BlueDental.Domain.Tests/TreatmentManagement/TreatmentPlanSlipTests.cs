@@ -157,6 +157,48 @@ public class TreatmentPlanSlipTests
     }
 
     [Fact]
+    public void A_converted_consulting_line_still_cannot_be_pulled_in_again()
+    {
+        var plan = OpenPlan();
+        var adviseId = Guid.NewGuid();
+        var old = plan.AddService(Guid.NewGuid(), Guid.NewGuid(), adviseId, 500_000m, 1, DiscountType.None, 0m);
+
+        var line = plan.ConvertService(old.Id, Guid.NewGuid(), Guid.NewGuid(), 400_000m, 1, 400_000m);
+
+        // R-1399: the new line answers the consulting line now; the closed one keeps it.
+        line.SourceAdviseId.ShouldBe(adviseId);
+        old.SourceAdviseId.ShouldBe(adviseId);
+        Should.Throw<BusinessException>(() =>
+                plan.AddService(Guid.NewGuid(), Guid.NewGuid(), adviseId, 500_000m, 1, DiscountType.None, 0m))
+            .Code.ShouldBe(BlueDentalDomainErrorCodes.TreatmentManagement.InvalidAdviseTransition);
+    }
+
+    [Fact]
+    public void A_consulting_line_whose_converted_line_was_removed_can_be_pulled_in_again()
+    {
+        var plan = OpenPlan();
+        var adviseId = Guid.NewGuid();
+        var old = plan.AddService(Guid.NewGuid(), Guid.NewGuid(), adviseId, 500_000m, 1, DiscountType.None, 0m);
+        var line = plan.ConvertService(old.Id, Guid.NewGuid(), Guid.NewGuid(), 400_000m, 1, 400_000m);
+
+        plan.RemoveService(line.Id);
+
+        // Only the closed (Replaced) line still names it, and that one is no longer sold.
+        plan.AddService(Guid.NewGuid(), Guid.NewGuid(), adviseId, 500_000m, 1, DiscountType.None, 0m)
+            .SourceAdviseId.ShouldBe(adviseId);
+    }
+
+    [Fact]
+    public void A_line_converted_from_scratch_stays_unlinked()
+    {
+        var plan = OpenPlan();
+        var old = plan.AddService(Guid.NewGuid(), Guid.NewGuid(), null, 500_000m, 1, DiscountType.None, 0m);
+
+        plan.ConvertService(old.Id, Guid.NewGuid(), Guid.NewGuid(), 400_000m, 1, 400_000m)
+            .SourceAdviseId.ShouldBeNull();
+    }
+
+    [Fact]
     public void A_slip_discount_applies_on_top_of_the_line_discounts()
     {
         var plan = OpenPlan(DiscountType.Percentage, 10m);
